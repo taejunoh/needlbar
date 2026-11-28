@@ -1,5 +1,25 @@
 # Needlbar Development Status
 
+## 2026-11-28 v0.3.15 release preparation (not released)
+
+- **Plan.** `docs/superpowers/plans/2026-11-25-v0.3.15-release.md`, roadmap step 6. The version
+  stays 0.3.15 build 18: that number was never published, and the tagless validation builds that
+  carried it were installed only on the maintainer's Mac.
+- **Notes.** `docs/releases/v0.3.15.md` is rewritten for upgraders from v0.3.14: Claude Code must
+  be installed and signed in with a Claude plan, automatic checks are off by default, Codex still
+  reads `auth.json`, and the widget changes and the plan usage unavailable state are listed.
+- **Weekday log check.** For 2026-11-26, on the installed Developer ID tagless build (run
+  `45663037494` at `69d9ceb`) with automatic checks on: 96 completed `/usage` runs from
+  2026-11-26T05:08:08Z to 2026-11-27T04:47:43Z, triggers periodic 95, windowReset 1, outcomes success 96, median
+  7805 ms, longest 28516 ms, shortest gap before a periodic start
+  900 s, failure origins none. No trigger outside the allowed set appeared.
+- **Other gates.** Signed-out `claude`: done 2026-11-20. Anthropic inquiry: sent 2026-11-25, no
+  answer yet; the release does not wait for it, per the reading stated in the README. Manual checks
+  on the installed build: the user chose **Turn on** in the first-run window on 2026-11-25.
+  On 2026-11-25 screenshots taken at the user's request showed the Settings toggle and its caption, and the dashboard Claude row, in light and dark (automatic checks were on, so the row's off-state prompt was not shown); the first-run window was answered with **Turn on** but not photographed. The widget's **Sign in to Claude Code** caption was not seen, because it needs a signed-out `claude`.
+- **Turn-on trigger.** The log showed `automaticResumed` at 17:35:34 UTC on 2026-11-25 (success, 11.8 s) and then `periodic` after **Turn on**.
+- Nothing was tagged or released by this change.
+
 ## 2026-11-20 Claude plan usage unavailable state (prepared, not released)
 
 - **Observed.** On 2026-11-19 the terminal `claude` on the maintainer's Mac became signed out.
