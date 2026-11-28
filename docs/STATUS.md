@@ -16,7 +16,7 @@
 - **Other gates.** Signed-out `claude`: done 2026-11-20. Anthropic inquiry: sent 2026-11-25, no
   answer yet; the release does not wait for it, per the reading stated in the README. Manual checks
   on the installed build: the user chose **Turn on** in the first-run window on 2026-11-25.
-  On 2026-11-25 the user saw the Settings toggle and the dashboard Claude row prompt in light and dark; the first-run window was answered with **Turn on** but not photographed. The widget's **Sign in to Claude Code** caption was not seen, because it needs a signed-out `claude`.
+  On 2026-11-25 screenshots taken at the user's request showed the Settings toggle and its caption, and the dashboard Claude row, in light and dark (automatic checks were on, so the row's off-state prompt was not shown); the first-run window was answered with **Turn on** but not photographed. The widget's **Sign in to Claude Code** caption was not seen, because it needs a signed-out `claude`.
 - **Turn-on trigger.** The log showed `automaticResumed` at 17:35:34 UTC on 2026-11-25 (success, 11.8 s) and then `periodic` after **Turn on**.
 - Nothing was tagged or released by this change.
 
