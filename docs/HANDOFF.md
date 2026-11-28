@@ -261,8 +261,11 @@ that `/usage` reported zero tokens. The support AI's first answer, not authorita
 approach aligns with the credentials rule, that logo use needs written permission, and that the
 legal team must answer the rest. If Anthropic objects, the §11 fallback applies. A public release
 still needs a weekday log check, the signed-out `claude`
-check (*done 2026-11-20:* observed and handled by the plan usage unavailable state), the inquiry sent (*done 2026-11-25*), a new release plan and the user's separate request. No tag or release is authorized, and the
-v0.3.15 release plan of 2026-11-02 is superseded.
+check (*done 2026-11-20:* observed and handled by the plan usage unavailable state), the inquiry sent (*done 2026-11-25*), a new release plan (*done:*
+`docs/superpowers/plans/2026-11-25-v0.3.15-release.md`) and the user's separate request (*given
+2026-11-25* with the roadmap). The weekday log check is recorded in STATUS. The user chose to
+release without waiting for Anthropic's answer, on the stated reading. The v0.3.15 release plan of
+2026-11-02 is superseded.
 
 ## CI runners
 
