@@ -77,6 +77,22 @@ struct ClaudePlanUsageUnavailableRetryTests {
         await harness.coordinator.stop()
     }
 
+    @Test func aThrownBridgeFailureUsesTheFirstClaudeErrorWhenItCarriesTwo() async throws {
+        let harness = RetryHarness()
+        harness.probe.script(.failure(BridgeFailure.bridgeFailed([
+            BridgeError(provider: "claude", code: "requiresAuthentication", message: "fixture", action: nil),
+            BridgeError(provider: "claude", code: "schemaChanged", message: "fixture", action: nil),
+        ])))
+        await harness.startedAndIdle()
+        await harness.advance(minutes: 14)
+        await harness.advance(minutes: 1)
+        await harness.probe.waitUntilCallCount(2)
+        await harness.waitUntilCompletedRuns(2)
+        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup, .periodic],
+                "the first Claude error, which waits, decides; the second would have retried")
+        await harness.coordinator.stop()
+    }
+
     @Test func checkNowStillRunsAndTheSameReasonReturns() async throws {
         let harness = RetryHarness()
         harness.probe.script(.result(claudeFailure("requiresAuthentication")))
