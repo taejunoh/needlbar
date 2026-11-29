@@ -1,18 +1,11 @@
 # Claude continuation handoff
 
-**Checkpoint:** 2026-11-16, updated for opt-in automatic Claude checks, which are prepared and not
-released and not yet run on a real machine; before that 2026-11-13, for the Fable percent on the Overview widget, now beside the big Claude figure, which is
-not released and was seen installed on 2026-11-13 (`fef7cf7`, Developer ID, light and dark); before that 2026-11-12, for the
-`/usage` cadence and deadline change, which is
-prepared and not released and not yet run on a real machine; before that 2026-11-05, for the
-Claude usage report source, which is
-prepared and not released and passed about 38 hours of local observation; it replaces the Claude Keychain access action of
-2026-11-02, which was never released (first written
-2026-10-20, updated after the v0.3.10 release on 2026-10-21, for credential
-renewal increment 1, the v0.3.11 release and the status-line maximum age on
-2026-10-22, after the v0.3.12 release on 2026-10-23, after the v0.3.13
-release on 2026-10-29, and on 2026-10-30 for the Claude Keychain account
-match and background no-UI fix that v0.3.14 shipped).
+**Checkpoint:** 2026-11-29, after the v0.3.15 release, which shipped the Claude usage report
+source, its `/usage` cadence and deadline, opt-in automatic Claude checks, the Fable percent on
+the Overview widget and the plan usage unavailable state (see the 2026-11-29 `docs/STATUS.md`
+entry). Earlier checkpoints: 2026-11-16, 2026-11-13, 2026-11-12, 2026-11-05 and 2026-11-02
+(all for work that shipped in v0.3.15 or was dropped), and 2026-10-20 through 2026-10-30 for
+v0.3.10 to v0.3.14.
 This is a documentation handoff, not a new product approval or a claim of
 fresh installation/runtime verification.
 
@@ -32,7 +25,8 @@ for later. The competitor checkpoint behind it is
   and background no-UI fix in PR #38, the v0.3.14 candidate in PR #39, the
   `macos-15` runner move in PR #40, and the v0.3.14 public record in PR #41.
   The Claude Keychain access action is in PR #42 and the v0.3.15 release
-  candidate in PR #43. Do not assume other old branches have been merged.
+  candidate in PR #43. The v0.3.15 release preparation merged in PR #62, and v0.3.15
+  was tagged at `39b9728`. Do not assume other old branches have been merged.
 - For an isolated continuation, clone `main` into a new directory and
   initialize submodules as part of the clone:
 
@@ -43,11 +37,11 @@ for later. The competitor checkpoint behind it is
 
   Keep the existing primary checkout (stale `main` at `7ab113d`, with local
   notes) untouched. Do not pull, reset, stash, or clean it as part of handoff.
-- The public release is v0.3.14, build 17, for macOS 14+ on Apple Silicon,
-  published 2026-11-02. Its release and distribution checks are evidence
+- The public release is v0.3.15, build 18, for macOS 14+ on Apple Silicon,
+  published 2026-11-29. Its release and distribution checks are evidence
   recorded in `docs/STATUS.md`; they do not establish what is installed or
-  running later. The Homebrew Cask (`taejunoh/homebrew-tap` commit `4b0773d`)
-  points at v0.3.14.
+  running later. The Homebrew Cask (`taejunoh/homebrew-tap` commit `42b4786`)
+  points at v0.3.15.
 - Treat prior local runtime receipts in STATUS as private machine history.
   They are not part of this handoff and must not be copied into public docs.
 
@@ -144,7 +138,11 @@ notes first named a button that no longer existed and were corrected on
 implemented. Whether the dialog stays suppressed in the field is only what the
 local observation in STATUS 2026-11-02 shows; no Keychain item was inspected.
 
-## Claude usage report source (prepared for v0.3.15, not released)
+## What v0.3.15 adds: Claude usage report source
+
+*Released 2026-11-29 in v0.3.15* (STATUS, 2026-11-29). The items below marked prepared,
+not released, shipped in it: the usage report source, the cadence and deadline, opt-in automatic
+checks, the Fable percent on the widget and the plan usage unavailable state.
 
 Design: `docs/superpowers/specs/2026-11-03-claude-usage-report-source-design.md`. Plan:
 `docs/superpowers/plans/2026-11-03-claude-usage-report-source.md`. Needlbar no longer reads
@@ -265,7 +263,8 @@ check (*done 2026-11-20:* observed and handled by the plan usage unavailable sta
 `docs/superpowers/plans/2026-11-25-v0.3.15-release.md`) and the user's separate request (*given
 2026-11-25* with the roadmap). The weekday log check is recorded in STATUS. The user chose to
 release without waiting for Anthropic's answer, on the stated reading. The v0.3.15 release plan of
-2026-11-02 is superseded.
+2026-11-02 is superseded. *Released 2026-11-29:* v0.3.15 was tagged and published without
+waiting for Anthropic's answer, which is still pending.
 
 ## CI runners
 

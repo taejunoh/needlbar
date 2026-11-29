@@ -2,17 +2,17 @@
 
 Needlbar is a native macOS menu-bar monitor for Claude Code, Codex, and Cursor. It shows locally aggregated token usage, estimated cost, quota windows, and reset times.
 
-It puts system status (CPU, memory, disk, network, battery) and AI quota in one menu bar. Prepared for the next release: Needlbar reads no Claude credentials, tokens, or browser cookies. Claude quota comes from the usage report of the Claude Code you installed, which Needlbar runs only when you choose Check now, unless you turn on automatic checks.
+It puts system status (CPU, memory, disk, network, battery) and AI quota in one menu bar. Needlbar reads no Claude credentials, tokens, or browser cookies. Claude quota comes from the usage report of the Claude Code you installed, which Needlbar runs only when you choose Check now, unless you turn on automatic checks.
 
 Needlbar is local-first: it has no Needlbar account, backend, hosted sync, cloud analytics service, or telemetry.
 
 ## Availability and download
 
-Needlbar v0.3.14 is publicly available for macOS 14 or later on Apple Silicon.
+Needlbar v0.3.15 is publicly available for macOS 14 or later on Apple Silicon.
 
-[Download Needlbar v0.3.14 for Apple Silicon](https://github.com/taejunoh/needlbar/releases/download/v0.3.14/Needlbar-macos-arm64.zip)
+[Download Needlbar v0.3.15 for Apple Silicon](https://github.com/taejunoh/needlbar/releases/download/v0.3.15/Needlbar-macos-arm64.zip)
 
-[Download the SHA-256 checksum](https://github.com/taejunoh/needlbar/releases/download/v0.3.14/Needlbar-macos-arm64.zip.sha256)
+[Download the SHA-256 checksum](https://github.com/taejunoh/needlbar/releases/download/v0.3.15/Needlbar-macos-arm64.zip.sha256)
 
 The `Needlbar-macos-arm64.zip.sha256` file is the SHA-256 checksum sidecar for the ZIP. Verify both downloaded files from the same directory:
 
@@ -22,9 +22,9 @@ shasum -a 256 -c Needlbar-macos-arm64.zip.sha256
 
 The public artifact is Developer ID-signed and notarized.
 
-To install the public v0.3.14 release:
+To install the public v0.3.15 release:
 
-1. Download the ZIP and checksum sidecar from the v0.3.14 GitHub Release.
+1. Download the ZIP and checksum sidecar from the v0.3.15 GitHub Release.
 2. Run the checksum command from the directory containing both files.
 3. Open the verified ZIP and drag `Needlbar.app` into `/Applications`.
 4. Launch Needlbar from `/Applications`; it appears in the macOS menu bar.
@@ -196,9 +196,9 @@ bridge receives values only from interactive terminal Claude Code sessions.
 Native overnight, quota-reset, sustained unattended, and native macOS 14
 acceptance remain unverified.
 
-### Claude quota from the Claude Code usage report (v0.3.15 prepared)
+### Claude quota from the Claude Code usage report (v0.3.15)
 
-The prepared v0.3.15 changes replace how Needlbar gets Claude quota. Needlbar no
+The v0.3.15 changes replace how Needlbar gets Claude quota. Needlbar no
 longer reads Claude Code's Keychain item or credentials file and no longer calls
 the usage endpoint. It runs `/usage` through your installed `claude`
 (`~/.local/bin/claude`, `/opt/homebrew/bin/claude` or `/usr/local/bin/claude`,
@@ -227,7 +227,7 @@ Claude Code, suggests running `claude` in Terminal to check its sign-in if that 
 and, with automatic checks on, retries under backoff. It offers no button. A run that reports no plan usage at all is a separate state, described below. Needlbar never runs `claude auth`
 and writes no Claude configuration, though Claude Code may renew its own login
 during a run, and `claude` itself may show a Keychain prompt. **Allow Keychain
-access**, which an earlier prepared build had, is removed. On one Mac, a local
+access**, which an earlier unreleased build had, is not included. On one Mac, a local
 ad-hoc build ran for about 38 hours to 2026-11-05: all 125 runs in the retained 17 hours of logs
 succeeded, with a median of about 4.9 s and a maximum of about 19.3 s, and no Keychain
 prompt appeared. One `claude` run then took about 5.2 s of CPU and 454 MB of peak memory.
@@ -238,15 +238,15 @@ about 6.2 s over 140 runs (read on 2026-11-09) and about 8.1 s over 104 runs (re
 recent Claude Code transcripts, which is why usage-record changes no longer start runs and the
 limit is 60 seconds.
 Any rate limit on `/usage` has not been measured. Each of those two logs covers about 18
-hours, so a full day on a Developer ID build has still not been observed. It is not part of any
-public release yet. How it relates to Anthropic's terms is described under
+hours; a full weekday on a Developer ID build with automatic checks on was read before the release
+(see `docs/STATUS.md`). How it relates to Anthropic's terms is described under
 [Claude Code and Anthropic's terms](#claude-code-and-anthropics-terms).
 
 When `/usage` finishes without plan usage, which Claude Code does when it does not consider itself
 signed in with a Claude plan (signed out, an API key, usage-based billing), the app shows **Claude
 Code didn't report plan usage** with "Claude Code usually shows plan usage only when it's signed in
 with a Claude plan. Run claude auth login in Terminal, then choose Check now in Needlbar. API keys
-and usage-billed accounts have no plan limits to show." (prepared 2026-11-20, not released). Until
+and usage-billed accounts have no plan limits to show." (added 2026-11-20). Until
 then such a run read as a changed format and was retried under backoff, while the widget kept the
 last value with only its last checked time. Needlbar tells the two apart only when the run named
 the `usage` command and returned no `usage_report` key at all; any other missing report still reads
@@ -346,8 +346,7 @@ Claude quota details can show Fable weekly remaining and reset when the provider
 supplies a supported Fable limit; Fable shares the plan's weekly pool and is not
 additional independent capacity. The separate Fable detail appears beneath
 Claude when its selected metric is Remaining. It does not change the menu-bar
-headline, snapshot export, or quota notifications, and in the released app it does
-not change the widget. Prepared, not released: the widget shows the remaining Fable
+headline, snapshot export, or quota notifications. The widget shows the remaining Fable
 percent as small text beside the big Claude number (see Widget and quota notifications).
 Missing Fable data is shown as unavailable rather than estimated from tokens or the
 overall weekly quota.
@@ -412,7 +411,7 @@ Settings includes **Export snapshot…**, a user-initiated JSON export of the cu
 
 The released app includes one medium Overview widget backed by a sanitized local projection. The widget does not refresh providers. Quota notifications are off by default, require explicit macOS permission, run only while Needlbar is running, and contain no credentials or raw provider data. They evaluate fresh Claude/Codex quota observations only, use conservative at-most-once local submission state, and do not apply to Cursor quota.
 
-Prepared, not released: beside the big Claude number, the widget also shows the remaining Fable
+Beside the big Claude number, the widget also shows the remaining Fable
 percent as small text, for example `Fable 71%`, when Claude Code's usage report includes a
 Fable limit (added 2026-11-13 at the user's request). It has no reset time and no bar, and the
 large Claude figure is still the lower of the session and weekly windows, because Fable is
@@ -420,12 +419,12 @@ part of the weekly pool. The text is hidden when there is no Fable value or the 
 unavailable, reads `Fable —` after Fable's own reset until the next reading, and is never
 estimated. It sits on the figure's baseline on one line, or on two lines when the column is
 narrow, and the figure never shrinks for it. For Fable, the projection carries only that
-percent and its reset time. The earlier placement was seen on an installed widget; this one
-has not been seen installed yet.
+percent and its reset time. This placement was seen on an installed widget in light and dark on
+2026-11-13.
 
 ## Native macOS 14 acceptance (maintainer-only)
 
-The public v0.3.14 ZIP is the production artifact for Gallery and entitlement
+The public v0.3.15 ZIP is the production artifact for Gallery and entitlement
 acceptance checks. The
 separately signed fixture-driven artifact is acceptance-only and is not a
 release or notarization substitute. It uses no provider account, credential,
@@ -464,7 +463,7 @@ Analytics is manual and local-only: there is no startup scan, timer, watcher, ba
 
 The v0.3.1 refinement remains the historical compact-readability release
 record for macOS 14 or later on Apple Silicon. The current supported public
-distribution is v0.3.14 above. The refinement keeps the existing data semantics while adding:
+distribution is v0.3.15 above. The refinement keeps the existing data semantics while adding:
 
 - colored summary cards;
 - full-width, aligned repository rows for name, estimated cost, and tokens;
@@ -504,9 +503,6 @@ Needlbar never uploads token history, prompts, assistant responses, source code,
 See [the privacy policy](docs/privacy.md) for the complete data-handling policy.
 
 ### Claude Code and Anthropic's terms
-
-This describes the next release, prepared but not yet released. The current public release
-still reads Claude Code's Keychain item or credentials file, as the privacy policy says.
 
 Needlbar does not include, install, modify or host Claude Code. If Claude Code is installed,
 Needlbar starts that copy of `claude` on the same Mac to run `/usage`. It runs the installed

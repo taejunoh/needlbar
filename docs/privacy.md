@@ -15,10 +15,10 @@ history database or history export.
 - There is no Needlbar backend, account, hosted sync service, or telemetry.
 - Needlbar does not upload token history, prompts, assistant responses, source code, file paths, account identifiers, or provider credentials.
 - It does not display prompt/response text or source-code content. The local usage engine reads known provider sources only to derive token metadata and cost information.
-- Codex quota requests go directly to the provider. Prepared for the next release, not in v0.3.14: Claude quota comes from `/usage` run by the user's installed `claude`, and Needlbar makes no Claude request itself. Needlbar does not proxy or relay these requests.
+- Codex quota requests go directly to the provider. Since v0.3.15, Claude quota comes from `/usage` run by the user's installed `claude`, and Needlbar makes no Claude request itself. Needlbar does not proxy or relay these requests.
 - Codex browser sign-in is explicit. Its button launches the installed provider CLI, which owns
-  browser navigation, OAuth callbacks, refresh, and credential storage. Prepared for the next
-  release, not in v0.3.14: Needlbar has no Claude sign-in and never runs `claude auth`.
+  browser navigation, OAuth callbacks, refresh, and credential storage. Since v0.3.15,
+  Needlbar has no Claude sign-in and never runs `claude auth`.
   Needlbar never implements a duplicate OAuth flow or silently crawls browser profiles for
   cookies.
 - Cursor has no Needlbar credential integration, private endpoint, or remote usage hydration.
@@ -43,7 +43,7 @@ The following are the documented v0.1 boundaries. Paths are examples relative to
 
 | Provider | Usage metadata | Quota/authentication evidence |
 | --- | --- | --- |
-| Claude | `~/.claude/projects` and `~/.claude/transcripts`, delegated to the pinned `tokscale-core` engine | Prepared for the next release, not in v0.3.14: none read by Needlbar. Quota comes from `/usage` run by the user's installed `claude`, which uses its own login. v0.3.14 still reads Claude Code's Keychain item or credentials file. |
+| Claude | `~/.claude/projects` and `~/.claude/transcripts`, delegated to the pinned `tokscale-core` engine | None read by Needlbar since v0.3.15. Quota comes from `/usage` run by the user's installed `claude`, which uses its own login. v0.3.14 and earlier read Claude Code's Keychain item or credentials file. |
 | Codex | `~/.codex/sessions` and archived sessions when available, delegated to `tokscale-core` | `$CODEX_HOME/auth.json` when `CODEX_HOME` is set; otherwise `~/.codex/auth.json` |
 | Cursor | An existing compatible local cache at `~/.config/tokscale/cursor-cache/usage.csv`, read by `tokscale-core` | None. Cursor quota is unavailable inside Needlbar and is represented by the fixed Spending dashboard action. |
 
@@ -106,7 +106,7 @@ The document contains only normalized usage and quota values, UTC timestamps, fi
 
 Usage and quota have separate network behavior:
 
-- Prepared for the next release, not in v0.3.14: Needlbar makes no Claude network request. It starts
+- Since v0.3.15, Needlbar makes no Claude network request. It starts
   the user's installed `claude` without a click only if the user turned automatic checks on. That
   setting is off by default, including after an update. While it is on, runs start at app start,
   when it is turned on or Claude is shown again, after a displayed window resets, on backoff
@@ -120,8 +120,8 @@ Usage and quota have separate network behavior:
   prompt or transcript reading during that run belongs to `claude`. Needlbar reads only the `usage_report` field, an
   error label and, since 2026-11-20, whether `local_command_run` names the `usage` command, which
   tells a run without plan usage from a changed format and is compared, never kept. It discards the rest without logging or storing it. It reads no Claude Keychain item
-  or credential file. v0.3.14 still calls the Anthropic usage endpoint with the token it reads from Claude Code's
-  Keychain item or credentials file.
+  or credential file. v0.3.14 and earlier called the Anthropic usage endpoint with the token they read from
+  Claude Code's Keychain item or credentials file.
   Needlbar does not bundle or modify Claude Code and has no Claude sign-in; how this relates to
   Anthropic's terms is described in the README section "Claude Code and Anthropic's terms".
 - Codex quota tries the provider usage API first and can use the installed Codex CLI app-server RPC fallback when the API credential route is unavailable.
@@ -143,9 +143,10 @@ Claude and Codex use provider-native CLI/browser sign-in. Needlbar does not own 
 credentials and has no separate disconnect action; sign out or revoke access through the
 provider's supported app/CLI controls, then retry in Needlbar. If the CLI is not installed,
 Needlbar reports a provider-scoped failure and leaves other providers available. Needlbar does
-not crawl browser cookies. Prepared for the next release, not in v0.3.14: when Claude Code reports
-no usage, Needlbar says it could not check Claude Code, suggests running `claude` in Terminal to check
-its sign-in if that continues, and offers no button.
+not crawl browser cookies. Since v0.3.15, when Claude Code reports no usage, Needlbar says it
+could not check Claude Code and suggests running `claude` in Terminal to check its sign-in if that
+continues. When `/usage` reports no plan usage, it shows **Claude Code didn't report plan usage**
+and names `claude auth login`. It offers no button and never runs `claude auth` itself.
 
 Cursor Settings contains one `Open Cursor Spending` action and no credential field or
 connection controls. The provider popover offers the same action when Cursor quota is
@@ -155,7 +156,7 @@ open it is transient UI state and does not mutate usage or quota snapshots.
 ## What may leave the machine
 
 Only the minimum normalized data needed for Codex quota requests leaves the machine, and those
-requests go directly to the provider. Prepared for the next release, not in v0.3.14: Needlbar sends
+requests go directly to the provider. Since v0.3.15, Needlbar sends
 nothing for Claude quota; the installed `claude` does its own work when Needlbar runs `/usage`. Opening Cursor Spending navigates the
 user's browser to Cursor's provider-owned page; Needlbar sends no Cursor credential, local
 usage cache, or private endpoint request. Needlbar has no destination to receive telemetry or
