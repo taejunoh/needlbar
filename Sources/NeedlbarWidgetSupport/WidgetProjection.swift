@@ -143,7 +143,8 @@ public struct WidgetQuotaRow: Codable, Sendable, Equatable {
             lastSuccessfulAt: try container.decodeIfPresent(Date.self, forKey: .lastSuccessfulAt),
             headline: headline,
             fable: try container.decodeIfPresent(WidgetFableReading.self, forKey: .fable),
-            staleReason: try container.decodeIfPresent(String.self, forKey: .staleReason)
+            // A value that is not a string reads as no reason, like an unknown one.
+            staleReason: ((try? container.decodeIfPresent(String.self, forKey: .staleReason)) ?? nil)
                 .flatMap(WidgetQuotaStaleReason.init(rawValue:))
         )
     }
@@ -376,6 +377,21 @@ public struct WidgetProjection: Codable, Sendable, Equatable {
         let headline: RawQuotaHeadline?
         let fable: WidgetFableReading?
         let staleReason: String?
+
+        private enum CodingKeys: String, CodingKey {
+            case provider, stream, lastSuccessfulAt, headline, fable, staleReason
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            provider = try container.decode(String.self, forKey: .provider)
+            stream = try container.decode(String.self, forKey: .stream)
+            lastSuccessfulAt = try container.decodeIfPresent(Date.self, forKey: .lastSuccessfulAt)
+            headline = try container.decodeIfPresent(RawQuotaHeadline.self, forKey: .headline)
+            fable = try container.decodeIfPresent(WidgetFableReading.self, forKey: .fable)
+            // A value that is not a string reads as no reason, like an unknown one.
+            staleReason = (try? container.decodeIfPresent(String.self, forKey: .staleReason)) ?? nil
+        }
     }
 
     private struct RawUsageRow: Decodable {

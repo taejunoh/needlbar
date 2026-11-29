@@ -423,10 +423,29 @@ struct WidgetProjectionTests {
     }
 
     @Test
+    func aNonStringStaleReasonDecodesAsNoReasonAndTheRestOfTheRowStillDecodes() throws {
+        let rowDecoder = JSONDecoder()
+        rowDecoder.dateDecodingStrategy = .iso8601
+        for value in ["7", "true", "[1]", #"{"a":1}"#] {
+            let members = staleClaudeRowJSON + #","staleReason":"# + value
+            let decoded = try WidgetProjection.decode(document(claude: members), referenceDate: referenceDate)
+            #expect(decoded.quotaRows[0].staleReason == nil, "\(value)")
+            #expect(decoded.quotaRows[0].stream == .stale, "\(value)")
+            #expect(decoded.quotaRows[0].headline?.remainingPercent == 77, "\(value)")
+
+            let row = try rowDecoder.decode(WidgetQuotaRow.self, from: Data(("{" + members + "}").utf8))
+            #expect(row.staleReason == nil, "\(value)")
+            #expect(row.headline?.remainingPercent == 77, "\(value)")
+        }
+    }
+
+    @Test
     func aStaleReasonIsRejectedOffAStoppedClaudeRow() {
         let reason = WidgetQuotaStaleReason.planUsageUnavailable
         let headline = WidgetQuotaHeadline(id: .claudeWeekly, remainingPercent: 77, resetsAt: nil)
-        // Codex, no last successful time, no headline, a fresh stream.
+        // Each is invalid for a different reason: a Codex row with an otherwise valid
+        // stale shape, Claude unavailable with no last success and no headline,
+        // Claude stale with no headline, and Claude fresh.
         #expect(throws: WidgetProjectionError.invalidQuotaRow) {
             try WidgetQuotaRow(provider: .codex, stream: .stale, lastSuccessfulAt: referenceDate,
                                headline: WidgetQuotaHeadline(id: .codexPrimary, remainingPercent: 85, resetsAt: nil),
