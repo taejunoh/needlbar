@@ -1,5 +1,56 @@
 # Needlbar Development Status
 
+## 2026-11-29 v0.3.15 public artifact verified
+
+The independent tagged Release run `46197032735` (push of tag `v0.3.15`)
+completed with both validate and publish SUCCESS at frozen release G
+`39b9728220a29ee090ac736145020ce6894542fd`, the PR #62 merge commit. Tagless run `46195337697` previously completed
+validation SUCCESS with publish SKIPPED at the same G. Annotated tag object
+`0f11058747f986c6e92f1c7146bac279fe175a6b` peels exactly to G and must never be retargeted.
+
+Public release: https://github.com/taejunoh/needlbar/releases/tag/v0.3.15
+Release ID: `462712724`; published `2026-11-29T22:23:56Z`.
+The release has exactly two assets. Public ZIP asset ID: `810114328`; checksum sidecar asset ID: `810114327`.
+Public ZIP (7217835 bytes) SHA-256:
+`c41c23e05d7d3b12fe28b7968b959cb76574ef3d514db35b90d47ab798903e4a`.
+Public checksum sidecar (91 bytes) SHA-256:
+`4f59626f0a126816ec136fb53ef8cb256af6596c7e9450930c37ea1cd586f997`.
+
+A fresh download of the public ZIP and its checksum sidecar passed the
+checksum check, and both file hashes match the GitHub asset digests.
+Extracted host and widget report 0.3.15 / 18, with minimum macOS 14.0, and
+are arm64 executables. Strict deep Developer ID signature (`codesign --verify
+--deep --strict`), team `3BMF4LM6TM`, hardened runtime, stapled ticket, and
+Gatekeeper acceptance passed; Gatekeeper assessed the source as Notarized
+Developer ID. The app-bundle smoke ran against the public bundle in an isolated
+temporary root, which was then unregistered from Launch Services and deleted;
+smoke passed. Public verification does not establish native macOS 14,
+overnight/reset, authentication renewal or sustained unattended recovery
+acceptance.
+
+v0.3.15 ships the Claude usage report source (PR #44), the `/usage` cadence and
+60-second deadline (PR #49), opt-in automatic Claude checks with the first-run
+window (PRs #55 and #56), the plan usage unavailable state (PR #57), and the
+glanceable Overview widget with its bar shape and the Fable percent (PRs #45,
+#46, #48, #50 and #51). Automatic Claude checks are off by default. Needlbar
+reads no Claude credentials; Codex still reads `auth.json`. The dated entries
+below marked prepared, not released, were written before the release and are
+not edited.
+
+Homebrew: `taejunoh/homebrew-tap` commit `42b4786` ("needlbar 0.3.15")
+updates the Cask to the measured public ZIP SHA-256 above. `brew style`,
+strict online `brew audit --cask` and `brew fetch --cask --force` passed, and
+the fetched cache file's SHA-256 matched.
+
+Local install: the tagless build installed in roadmap step 3 was backed up
+under `needlbar-runtime/backups/pre-v0315-public.KthMnuWm` and the canonical app was
+replaced with the public v0.3.15 bundle. The running host and widget extension
+map the installed executables (inode checked), and their code directory hashes
+match the public bundle's. One widget registration remains, at the canonical path.
+
+Still open: Anthropic's answer to the 2026-11-25 inquiry; native macOS 14
+acceptance; the Codex move off `auth.json` (roadmap backlog).
+
 ## 2026-11-28 v0.3.15 release preparation (not released)
 
 - **Plan.** `docs/superpowers/plans/2026-11-25-v0.3.15-release.md`, roadmap step 6. The version

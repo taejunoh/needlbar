@@ -13,8 +13,8 @@ Needlbar delegates discovery, parsing, deduplication, aggregation, and cost esti
 
 ## Quota source
 
-Prepared for the next release, not in v0.3.14. The public v0.3.14 still reads Claude Code's
-Keychain item or credentials file and calls the usage endpoint; everything below replaces that.
+This is the quota source since v0.3.15. v0.3.14 and earlier read Claude Code's Keychain item or
+credentials file and called the usage endpoint; everything below replaces that.
 
 Quota comes from `/usage` run by the user's installed `claude`. Needlbar reads the
 [documented](https://code.claude.com/docs/en/agent-sdk/typescript) `usage_report` field of the
@@ -111,7 +111,7 @@ on this Mac.
 
 Needlbar does not own Claude credentials and therefore does not provide a Claude Disconnect button. Sign out or revoke the provider session through Claude's supported controls; Needlbar will then show the no-usage state on the next run. *Superseded 2026-11-20:* it now shows plan usage unavailable on the next run.
 
-### Plan usage not reported (2026-11-20, prepared, not released)
+### Plan usage not reported (2026-11-20, v0.3.15)
 
 A signed-out `claude` was observed on 2026-11-19: `/usage` exited 0 with `result` `subtype:
 "success"`, an assistant line with `local_command_run: {"command": "usage"}`, the session cost text
