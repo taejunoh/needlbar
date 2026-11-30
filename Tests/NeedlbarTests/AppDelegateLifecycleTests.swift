@@ -17,6 +17,7 @@ struct AppDelegateLifecycleTests {
     await lifecycle.stop()
 
     #expect(await services.events == [
+        "quota.restore",
         "menu.start", "onboarding.present", "system.start", "notifications.start", "publisher.start",
         "refresh.start", "recovery.start",
         "recovery.stop", "refresh.stop", "publisher.stop", "notifications.stop", "system.stop", "menu.stop",
@@ -274,6 +275,7 @@ private final class RecordingProductionLifecycleServices: ProductionLifecycleSer
         self.startRefresh = startRefresh
     }
 
+    func restoreProductionQuota() async { events.append("quota.restore") }
     func startProductionMenu() async { events.append("menu.start") }
     func presentProductionOnboarding() async { events.append("onboarding.present") }
     func startProductionSystem() async { events.append("system.start") }
