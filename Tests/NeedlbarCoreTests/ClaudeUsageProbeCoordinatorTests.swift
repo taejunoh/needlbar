@@ -21,10 +21,13 @@ struct ClaudeUsageProbeCoordinatorTests {
     }
 
     @Test func openingThePopoverAloneNeverStartsARunEvenWithOneOverdue() async throws {
+        let reset = Self.start.addingTimeInterval(600)
         let harness = Harness()
+        harness.probe.script(.result(try weeklyQuota(resetsAt: reset)))
+        harness.probe.script(.result(try weeklyQuota(resetsAt: reset.addingTimeInterval(604_800))))
         await harness.startedAndIdle()
-        // The clock jumps past the periodic interval without waking the tick.
-        harness.clock.setNowWithoutWakingSleepers(Self.start.addingTimeInterval(3_600))
+        // The clock passes the displayed reset without waking the tick.
+        harness.clock.setNowWithoutWakingSleepers(Self.start.addingTimeInterval(700))
         await harness.coordinator.popoverOpened()
         await harness.other.waitUntilCallCount(2)
         await settle(watchingFor: { harness.probe.callCount > 1 })
@@ -33,15 +36,18 @@ struct ClaudeUsageProbeCoordinatorTests {
         await harness.advance(minutes: 1)
         await harness.probe.waitUntilCallCount(2)
         await harness.waitUntilCompletedRuns(2)
-        #expect(harness.events.values.last?.trigger == .periodic)
+        #expect(harness.events.values.last?.trigger == .windowReset)
         await harness.coordinator.stop()
     }
 
     @Test func wakeAndConnectivityNeverStartARunEvenWithOneOverdue() async throws {
+        let reset = Self.start.addingTimeInterval(600)
         let harness = Harness()
+        harness.probe.script(.result(try weeklyQuota(resetsAt: reset)))
+        harness.probe.script(.result(try weeklyQuota(resetsAt: reset.addingTimeInterval(604_800))))
         await harness.startedAndIdle()
         let token = await harness.coordinator.recoveryRequestToken()
-        harness.clock.setNowWithoutWakingSleepers(Self.start.addingTimeInterval(3_600))
+        harness.clock.setNowWithoutWakingSleepers(Self.start.addingTimeInterval(700))
         await token.submit(.wake)
         await harness.other.waitUntilCallCount(2)
         await token.submit(.connectivity)
@@ -50,34 +56,34 @@ struct ClaudeUsageProbeCoordinatorTests {
         await harness.advance(minutes: 1)
         await harness.probe.waitUntilCallCount(2)
         await harness.waitUntilCompletedRuns(2)
-        #expect(harness.events.values.last?.trigger == .periodic)
+        #expect(harness.events.values.last?.trigger == .windowReset)
         await harness.coordinator.stop()
     }
 
-    @Test func theFiveMinuteTimerStartsNoRunBeforeThePeriodicInterval() async throws {
+    @Test func withAutomaticRunsOnAndNoResetNoRunFollowsTheStartupRunEvenHoursLater() async throws {
         let harness = Harness()
         await harness.startedAndIdle()
-        await harness.advance(minutes: 14)
+        // Past the old 15-minute interval, and then hours more.
+        await harness.advance(minutes: 16)
         await harness.other.waitUntilCallCount(3) // Codex and Cursor keep their five-minute cadence.
         await settle(watchingFor: { harness.probe.callCount > 1 })
         #expect(harness.probe.callCount == 1)
+        await harness.advance(minutes: 180)
+        await settle(watchingFor: { harness.probe.callCount > 1 })
+        #expect(harness.probe.callCount == 1)
+        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup])
         await harness.coordinator.stop()
     }
 
-    @Test func aQuietPeriodStartsAPeriodicRunEveryFifteenMinutes() async throws {
+    @Test func manualStillRunsHoursAfterTheStartupRun() async throws {
         let harness = Harness()
         await harness.startedAndIdle()
-        await harness.advance(minutes: 15)
+        await harness.advance(minutes: 120)
+        await harness.coordinator.manualRefresh()
         await harness.probe.waitUntilCallCount(2)
         await harness.waitUntilCompletedRuns(2)
-        await harness.advance(minutes: 14)
-        await settle(watchingFor: { harness.probe.callCount > 2 })
-        #expect(harness.probe.callCount == 2)
-        await harness.advance(minutes: 1)
-        await harness.probe.waitUntilCallCount(3)
-        await harness.waitUntilCompletedRuns(3)
-        #expect(harness.probe.startTimes.map { $0.timeIntervalSince(Self.start) } == [0, 900, 1_800])
-        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup, .periodic, .periodic])
+        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup, .manual])
+        #expect(harness.probe.startTimes.map { $0.timeIntervalSince(Self.start) } == [0, 7_200])
         await harness.coordinator.stop()
     }
 
@@ -99,15 +105,11 @@ struct ClaudeUsageProbeCoordinatorTests {
         await settle(watchingFor: { harness.probe.callCount > 1 })
         #expect(harness.probe.callCount == 1, "a change in usage records starts no run")
 
-        // Only the periodic run follows, 15 minutes after the startup run.
-        await harness.advance(minutes: 8)
+        // And no timed run follows later.
+        await harness.advance(minutes: 60)
         await settle(watchingFor: { harness.probe.callCount > 1 })
         #expect(harness.probe.callCount == 1)
-        await harness.advance(minutes: 1)
-        await harness.probe.waitUntilCallCount(2)
-        await harness.waitUntilCompletedRuns(2)
-        #expect(harness.probe.startTimes.map { $0.timeIntervalSince(Self.start) } == [0, 900])
-        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup, .periodic])
+        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup])
         await harness.coordinator.stop()
     }
 
@@ -124,15 +126,11 @@ struct ClaudeUsageProbeCoordinatorTests {
         await harness.probe.waitUntilCallCount(2)
         await harness.waitUntilCompletedRuns(2)
         #expect(harness.events.values.last?.trigger == .windowReset)
-        // Nothing runs again until the periodic interval from this run: not the same reset.
-        await harness.advance(minutes: 14)
+        // Nothing runs again: not the same reset, and no timer.
+        await harness.advance(minutes: 60)
         await settle(watchingFor: { harness.probe.callCount > 2 })
         #expect(harness.probe.callCount == 2)
-        await harness.advance(minutes: 1)
-        await harness.probe.waitUntilCallCount(3)
-        await harness.waitUntilCompletedRuns(3)
-        #expect(harness.probe.startTimes.last == reset.addingTimeInterval(900))
-        #expect(harness.events.values.last?.trigger == .periodic)
+        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup, .windowReset])
         await harness.coordinator.stop()
     }
 
@@ -154,7 +152,7 @@ struct ClaudeUsageProbeCoordinatorTests {
         await harness.startedWithoutARun()
         await harness.coordinator.manualRefresh()
         await harness.waitUntilCompletedRuns(1)
-        // Long enough for every backoff step and the periodic interval.
+        // Long enough for every backoff step.
         await harness.advance(minutes: 45)
         await settle(watchingFor: { harness.probe.callCount > 1 })
         #expect(harness.probe.callCount == 1, "no backoff or retry exists while off")
@@ -178,21 +176,17 @@ struct ClaudeUsageProbeCoordinatorTests {
         await harness.coordinator.stop()
     }
 
-    @Test func turningOnRightAfterCheckNowStartsNoSecondRunInsideTheFloor() async throws {
+    @Test func turningOnRightAfterCheckNowStartsNoSecondRun() async throws {
         let harness = Harness(automaticRuns: false)
         await harness.startedWithoutARun()
         await harness.coordinator.manualRefresh()
         await harness.waitUntilCompletedRuns(1)
         await harness.advance(minutes: 1)
         await harness.coordinator.setClaudeAutomaticRunsAllowed(true)
-        await harness.advance(minutes: 13)
+        await harness.advance(minutes: 60)
         await settle(watchingFor: { harness.probe.callCount > 1 })
-        #expect(harness.probe.callCount == 1, "nothing is queued; the periodic run follows the manual one")
-        await harness.advance(minutes: 1)
-        await harness.probe.waitUntilCallCount(2)
-        await harness.waitUntilCompletedRuns(2)
-        #expect(harness.probe.startTimes.map { $0.timeIntervalSince(Self.start) } == [0, 900])
-        #expect(harness.probe.triggersSeen(in: harness.events) == [.manual, .periodic])
+        #expect(harness.probe.callCount == 1, "nothing is queued and no timed run follows the manual one")
+        #expect(harness.probe.triggersSeen(in: harness.events) == [.manual])
         await harness.coordinator.stop()
     }
 
@@ -203,14 +197,10 @@ struct ClaudeUsageProbeCoordinatorTests {
         await harness.coordinator.setClaudeAutomaticRunsAllowed(false)
         await harness.advance(minutes: 1)
         await harness.coordinator.setClaudeAutomaticRunsAllowed(true)
-        await harness.advance(minutes: 12)
+        await harness.advance(minutes: 60)
         await settle(watchingFor: { harness.probe.callCount > 1 })
         #expect(harness.probe.callCount == 1)
-        await harness.advance(minutes: 1)
-        await harness.probe.waitUntilCallCount(2)
-        await harness.waitUntilCompletedRuns(2)
-        #expect(harness.probe.startTimes.map { $0.timeIntervalSince(Self.start) } == [0, 900])
-        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup, .periodic])
+        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup])
         await harness.coordinator.stop()
     }
 
@@ -226,7 +216,7 @@ struct ClaudeUsageProbeCoordinatorTests {
         await harness.coordinator.stop()
     }
 
-    @Test func turningOnStartsOneResumedRunThenPeriodicRuns() async throws {
+    @Test func turningOnStartsOneResumedRunAndNoTimedRuns() async throws {
         let harness = Harness(automaticRuns: false)
         await harness.startedWithoutARun()
         await harness.advance(minutes: 7)
@@ -234,17 +224,11 @@ struct ClaudeUsageProbeCoordinatorTests {
         await harness.probe.waitUntilCallCount(1)
         await harness.waitUntilCompletedRuns(1)
         await harness.coordinator.setClaudeAutomaticRunsAllowed(true)
-        await harness.advance(minutes: 14)
+        await harness.advance(minutes: 90)
         await settle(watchingFor: { harness.probe.callCount > 1 })
         #expect(harness.probe.callCount == 1, "exactly one resumed run")
-        await harness.advance(minutes: 1)
-        await harness.probe.waitUntilCallCount(2)
-        await harness.waitUntilCompletedRuns(2)
-        await harness.advance(minutes: 15)
-        await harness.probe.waitUntilCallCount(3)
-        await harness.waitUntilCompletedRuns(3)
-        #expect(harness.probe.startTimes.map { $0.timeIntervalSince(Self.start) } == [420, 1_320, 2_220])
-        #expect(harness.probe.triggersSeen(in: harness.events) == [.automaticResumed, .periodic, .periodic])
+        #expect(harness.probe.startTimes.map { $0.timeIntervalSince(Self.start) } == [420])
+        #expect(harness.probe.triggersSeen(in: harness.events) == [.automaticResumed])
         await harness.coordinator.stop()
     }
 
@@ -345,108 +329,60 @@ struct ClaudeUsageProbeCoordinatorTests {
 
     // MARK: - Backoff
 
-    @Test func aReadingStaysCurrentUntilThePeriodicRefreshReplacesIt() async throws {
+    @Test func aReadingTurnsLastKnownAfterTwentyMinutesAndNoTimedRunReplacesIt() async throws {
         let far = Self.start.addingTimeInterval(9_000_000)
         let harness = Harness()
         harness.probe.script(.result(try weeklyQuota(resetsAt: far)))
-        harness.probe.script(.result(try weeklyQuota(resetsAt: far)))
         await harness.startedAndIdle()
-        await harness.advance(minutes: 14)
-        // The slowest refresh finishes 1,021 s after the last start: 900 + 60 + 61.
-        let beforeRefresh = ClaudeQuotaPresentationSelector.select(
-            snapshot: await harness.store.snapshot(for: .claude), now: Self.start.addingTimeInterval(1_021)).sevenDay
-        #expect(beforeRefresh?.isLastKnown == false)
-        #expect(beforeRefresh?.observedAt == Self.start)
-
-        await harness.advance(minutes: 1)
-        await harness.probe.waitUntilCallCount(2)
-        await harness.waitUntilCompletedRuns(2)
-        let afterRefresh = ClaudeQuotaPresentationSelector.select(
-            snapshot: await harness.store.snapshot(for: .claude), now: harness.clock.now).sevenDay
-        #expect(afterRefresh?.isLastKnown == false)
-        #expect(afterRefresh?.observedAt == Self.start.addingTimeInterval(900))
-        await harness.coordinator.stop()
-    }
-
-    @Test func retryableFailuresBackOffFiveTenTwentyThenThirtyAndSuccessResets() async throws {
-        let harness = Harness()
-        for _ in 0 ..< 5 { harness.probe.script(.result(providerUnavailable())) }
-        harness.probe.script(.result(try weeklyQuota(resetsAt: Self.start.addingTimeInterval(9_000_000))))
-        harness.probe.script(.result(providerUnavailable()))
-        await harness.startedAndIdle()
-        // The waits of 20 and 30 minutes cross the periodic interval: backoff holds it back.
-        for (index, minutes) in [5, 10, 20, 30, 30].enumerated() {
-            await harness.advance(minutes: minutes - 1)
-            await settle(watchingFor: { harness.probe.callCount > index + 1 })
-            #expect(harness.probe.callCount == index + 1, "still waiting before minute \(minutes)")
-            await harness.advance(minutes: 1)
-            await harness.probe.waitUntilCallCount(index + 2)
-            await harness.waitUntilCompletedRuns(index + 2)
-        }
-        let offsets = harness.probe.startTimes.map { $0.timeIntervalSince(Self.start) }
-        #expect(offsets == [0, 300, 900, 2_100, 3_900, 5_700])
-        #expect(harness.probe.triggersSeen(in: harness.events)
-            == [.startup, .backoffRetry, .backoffRetry, .backoffRetry, .backoffRetry, .backoffRetry])
-        #expect(await harness.store.snapshot(for: .claude).claudeQuotaFailureReason == nil, "the last run succeeded")
-
-        // Success clears the retry: the next run is the periodic one.
-        await harness.advance(minutes: 14)
-        await settle(watchingFor: { harness.probe.callCount > 6 })
-        #expect(harness.probe.callCount == 6)
-        await harness.advance(minutes: 1)
-        await harness.probe.waitUntilCallCount(7)
-        await harness.waitUntilCompletedRuns(7)
-        #expect(harness.events.values.last?.trigger == .periodic)
-
-        // Success also reset the count: this failure waits five minutes, not thirty.
-        await harness.advance(minutes: 5)
-        await harness.probe.waitUntilCallCount(8)
-        #expect(harness.probe.startTimes.last == Self.start.addingTimeInterval(5_700 + 900 + 300))
-        await harness.coordinator.stop()
-    }
-
-    @Test func notInstalledRetriesOnlyOnThePeriodicRunAndUnderBackoff() async throws {
-        let harness = Harness()
-        for _ in 0 ..< 3 { harness.probe.script(.result(claudeError("notInstalled"))) }
-        await harness.startedAndIdle()
-        // The five-minute backoff ends at 300 s and nothing retries by itself.
-        await harness.advance(minutes: 14)
-        await settle(watchingFor: { harness.probe.callCount > 1 })
-        #expect(harness.probe.callCount == 1, "notInstalled does not retry when backoff ends")
-        await harness.advance(minutes: 1)
-        await harness.probe.waitUntilCallCount(2)
-        await harness.waitUntilCompletedRuns(2)
-
-        // The second failure backs off ten minutes, which ends before the next periodic run.
-        await harness.advance(minutes: 14)
-        await settle(watchingFor: { harness.probe.callCount > 2 })
-        #expect(harness.probe.callCount == 2)
-        await harness.advance(minutes: 1)
-        await harness.probe.waitUntilCallCount(3)
-        await harness.waitUntilCompletedRuns(3)
-
-        // The third failure backs off twenty minutes, which holds the periodic run
-        // due at 2,700 s until 3,000 s.
         await harness.advance(minutes: 19)
-        await settle(watchingFor: { harness.probe.callCount > 3 })
-        #expect(harness.probe.callCount == 3, "the periodic run waits for backoff")
-        await harness.advance(minutes: 1)
-        await harness.probe.waitUntilCallCount(4)
-        await harness.waitUntilCompletedRuns(4)
-        #expect(harness.probe.startTimes.map { $0.timeIntervalSince(Self.start) } == [0, 900, 1_800, 3_000])
-        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup, .periodic, .periodic, .periodic])
+        let current = ClaudeQuotaPresentationSelector.select(
+            snapshot: await harness.store.snapshot(for: .claude), now: harness.clock.now).sevenDay
+        #expect(current?.isLastKnown == false)
+
+        await harness.advance(minutes: 2)
+        await settle(watchingFor: { harness.probe.callCount > 1 })
+        #expect(harness.probe.callCount == 1, "no run replaces the reading")
+        let lastKnown = ClaudeQuotaPresentationSelector.select(
+            snapshot: await harness.store.snapshot(for: .claude), now: harness.clock.now).sevenDay
+        #expect(lastKnown?.isLastKnown == true)
+        #expect(lastKnown?.observedAt == Self.start, "labelled with the time it was checked")
         await harness.coordinator.stop()
     }
 
-    @Test func aFailedPeriodicRunKeepsTheReadingAsLastKnownAndBacksOff() async throws {
+    @Test(arguments: ["providerUnavailable", "notInstalled", "requiresAuthentication", "schemaChanged"])
+    func aFailedStartupRunIsNeverRetriedAutomatically(code: String) async throws {
         let harness = Harness()
-        harness.probe.script(.result(try weeklyQuota(resetsAt: Self.start.addingTimeInterval(9_000_000))))
+        harness.probe.script(.result(claudeError(code)))
+        await harness.startedAndIdle()
+        // Long enough for every backoff step: nothing starts when a backoff ends.
+        await harness.advance(minutes: 90)
+        await settle(watchingFor: { harness.probe.callCount > 1 })
+        #expect(harness.probe.callCount == 1)
+        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup])
+        #expect(harness.events.values.last?.outcome == .failure)
+        await harness.coordinator.stop()
+    }
+
+    @Test func aFailedThrownRunIsNeverRetriedAutomatically() async throws {
+        let harness = Harness()
+        harness.probe.script(.failure(BridgeFailure.nullPointer))
+        await harness.startedAndIdle()
+        await harness.advance(minutes: 90)
+        await settle(watchingFor: { harness.probe.callCount > 1 })
+        #expect(harness.probe.callCount == 1)
+        await harness.coordinator.stop()
+    }
+
+    @Test func aFailedResetRunKeepsTheReadingAsLastKnownAndSchedulesNoRetry() async throws {
+        let reset = Self.start.addingTimeInterval(600)
+        let harness = Harness()
+        harness.probe.script(.result(try weeklyQuota(resetsAt: reset)))
         harness.probe.script(.result(providerUnavailable()))
         await harness.startedAndIdle()
-        await harness.advance(minutes: 15)
+        await harness.advance(minutes: 10)
         await harness.probe.waitUntilCallCount(2)
         await harness.waitUntilCompletedRuns(2)
-        #expect(harness.events.values.last?.trigger == .periodic)
+        #expect(harness.events.values.last?.trigger == .windowReset)
         #expect(harness.events.values.last?.outcome == .failure)
         let selected = ClaudeQuotaPresentationSelector.select(
             snapshot: await harness.store.snapshot(for: .claude), now: harness.clock.now).sevenDay
@@ -454,11 +390,9 @@ struct ClaudeUsageProbeCoordinatorTests {
         #expect(selected?.remainingPercent == 26)
         #expect(selected?.observedAt == Self.start, "labelled with the time it was checked")
 
-        await harness.advance(minutes: 5)
-        await harness.probe.waitUntilCallCount(3)
-        await harness.waitUntilCompletedRuns(3)
-        #expect(harness.probe.startTimes.last == Self.start.addingTimeInterval(1_200))
-        #expect(harness.events.values.last?.trigger == .backoffRetry)
+        await harness.advance(minutes: 90)
+        await settle(watchingFor: { harness.probe.callCount > 2 })
+        #expect(harness.probe.callCount == 2, "no retry when the backoff ends")
         await harness.coordinator.stop()
     }
 
@@ -549,91 +483,38 @@ struct ClaudeUsageProbeCoordinatorTests {
         #expect(harness.events.values.last?.outcome == .success)
         #expect(await harness.store.snapshot(for: .claude).claudeQuotaFailureReason == nil)
 
-        // And it left no retry behind: the next run is the periodic one, not a backoff retry.
-        await harness.advance(minutes: 14)
+        // And it left no retry behind: nothing else runs.
+        await harness.advance(minutes: 90)
         await settle(watchingFor: { harness.probe.callCount > 2 })
         #expect(harness.probe.callCount == 2)
-        await harness.advance(minutes: 1)
-        await harness.probe.waitUntilCallCount(3)
-        await harness.waitUntilCompletedRuns(2)
-        #expect(harness.events.values.last?.trigger == .periodic)
         await harness.coordinator.stop()
     }
 
-    @Test func aRunWithNeitherReadingNorErrorRecordsExactlyOneRetryableFailure() async throws {
+    @Test func aRunWithNeitherReadingNorErrorIsAFailureAndIsNotRetried() async throws {
         let harness = Harness()
         harness.probe.script(.result(.init(snapshots: [:], errors: [:])))
-        harness.probe.script(.result(.init(snapshots: [:], errors: [:])))
         await harness.startedAndIdle()
-        // One failure waits five minutes, a second ten. Counting one twice would make the first wait ten.
-        await harness.advance(minutes: 4)
+        #expect(harness.events.values.last?.outcome != .success)
+        await harness.advance(minutes: 90)
         await settle(watchingFor: { harness.probe.callCount > 1 })
         #expect(harness.probe.callCount == 1)
-        await harness.advance(minutes: 1)
-        await harness.probe.waitUntilCallCount(2)
-        await harness.waitUntilCompletedRuns(2)
-        await harness.advance(minutes: 9)
-        await settle(watchingFor: { harness.probe.callCount > 2 })
-        #expect(harness.probe.callCount == 2)
-        await harness.advance(minutes: 1)
-        await harness.probe.waitUntilCallCount(3)
-        #expect(harness.probe.startTimes.map { $0.timeIntervalSince(Self.start) } == [0, 300, 900])
-        #expect(harness.probe.triggersSeen(in: harness.events).prefix(3) == [.startup, .backoffRetry, .backoffRetry])
         await harness.coordinator.stop()
     }
 
-    @Test func aManualSuccessClearsTheAutomaticBackoffAndItsRetry() async throws {
+    @Test func aManualRunAfterAFailedStartupStartsNoAutomaticRun() async throws {
         let harness = Harness()
         harness.probe.script(.result(providerUnavailable()))
         harness.probe.script(.result(try weeklyQuota(resetsAt: Self.start.addingTimeInterval(9_000_000))))
-        harness.probe.script(.result(providerUnavailable()))
         await harness.startedAndIdle()
         await harness.coordinator.manualRefresh()
         await harness.probe.waitUntilCallCount(2)
         await harness.waitUntilCompletedRuns(2)
         #expect(await harness.store.snapshot(for: .claude).claudeQuotaFailureReason == nil, "the manual run succeeded")
 
-        // The retry the startup failure asked for is gone: nothing runs at five minutes.
-        await harness.advance(minutes: 5)
-        await settle(watchingFor: { harness.probe.callCount > 2 })
-        #expect(harness.probe.callCount == 2, "no backoff retry after a manual success")
-        await harness.advance(minutes: 10)
-        await harness.probe.waitUntilCallCount(3)
-        await harness.waitUntilCompletedRuns(3)
-        #expect(harness.events.values.last?.trigger == .periodic)
-
-        // The count restarted too: this failure waits five minutes, not ten.
-        await harness.advance(minutes: 5)
-        await harness.probe.waitUntilCallCount(4)
-        #expect(harness.probe.startTimes.map { $0.timeIntervalSince(Self.start) } == [0, 0, 900, 1_200])
-        await harness.coordinator.stop()
-    }
-
-    @Test func aManualFailureDoesNotCountTowardTheAutomaticBackoff() async throws {
-        let harness = Harness()
-        for _ in 0 ..< 3 { harness.probe.script(.result(providerUnavailable())) }
-        await harness.startedAndIdle()
-        await harness.coordinator.manualRefresh()
-        await harness.probe.waitUntilCallCount(2)
-        await harness.waitUntilCompletedRuns(2)
-
-        // One automatic failure so far: the retry is due at five minutes. A manual
-        // failure that counted would have moved it to ten.
-        await harness.advance(minutes: 4)
+        await harness.advance(minutes: 90)
         await settle(watchingFor: { harness.probe.callCount > 2 })
         #expect(harness.probe.callCount == 2)
-        await harness.advance(minutes: 1)
-        await harness.probe.waitUntilCallCount(3)
-        await harness.waitUntilCompletedRuns(3)
-
-        // That is the second automatic failure, so the next wait is ten minutes.
-        await harness.advance(minutes: 9)
-        await settle(watchingFor: { harness.probe.callCount > 3 })
-        #expect(harness.probe.callCount == 3)
-        await harness.advance(minutes: 1)
-        await harness.probe.waitUntilCallCount(4)
-        #expect(harness.probe.startTimes.map { $0.timeIntervalSince(Self.start) } == [0, 0, 300, 900])
-        #expect(harness.probe.triggersSeen(in: harness.events).prefix(3) == [.startup, .manual, .backoffRetry])
+        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup, .manual])
         await harness.coordinator.stop()
     }
 
@@ -932,7 +813,7 @@ private final class ProbeRepository: QuotaRepository, @unchecked Sendable {
             changes.signal()
         }
         // With nothing scripted a run succeeds. An empty result would count as a
-        // retryable failure and start a backoff retry at five minutes.
+        // failure and start a backoff window.
         let scripted = lock.withLock { outcomes.isEmpty ? nil : outcomes.removeFirst() }
         return try scripted?.get() ?? weeklyQuota(resetsAt: nil)
     }

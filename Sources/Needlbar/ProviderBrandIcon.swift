@@ -7,7 +7,6 @@ import NeedlbarCore
 @MainActor
 struct ProviderBrandIcon: View {
     enum Rendering: Equatable {
-        case officialOrange
         case systemMonochrome
     }
 
@@ -27,13 +26,14 @@ struct ProviderBrandIcon: View {
     }
 
     struct CatalogueEntry: Equatable {
-        let resourceID: String
+        /// `nil` for a provider shown only as `fallbackSymbol`, with no bundled image.
+        let resourceID: String?
         let visibleProviderName: String
         let rendering: Rendering
         let fallbackSymbol: String
 
         init(
-            resourceID: String,
+            resourceID: String?,
             visibleProviderName: String,
             rendering: Rendering,
             fallbackSymbol: String
@@ -108,8 +108,8 @@ struct ProviderBrandIcon: View {
                 swiftPMBundle: Bundle.module
             )
 
-            guard let url = resourceBundle.url(
-                forResource: entry.resourceID,
+            guard let resourceID = entry.resourceID, let url = resourceBundle.url(
+                forResource: resourceID,
                 withExtension: "png",
                 subdirectory: "ProviderBrands"
             ) else {
@@ -129,10 +129,11 @@ struct ProviderBrandIcon: View {
     }
 
     static let catalogue: [ProviderID: CatalogueEntry] = [
+        // A generic symbol: Needlbar does not ship Anthropic's mark.
         .claude: CatalogueEntry(
-            resourceID: "provider-brand-claude",
+            resourceID: nil,
             visibleProviderName: "Claude",
-            rendering: .officialOrange,
+            rendering: .systemMonochrome,
             fallbackSymbol: "sparkles"
         ),
         .codex: CatalogueEntry(
@@ -186,6 +187,9 @@ struct ProviderBrandIcon: View {
         accessibility: Accessibility = .decorative
     ) -> Plan {
         let entry = catalogueEntry(for: provider)
+        guard entry.resourceID != nil else {
+            return symbolPlan(entry: entry, accessibility: accessibility)
+        }
         let loaded: Result<NSImage, AssetFailure> = loader.load(entry)
 
         switch loaded {
@@ -221,25 +225,31 @@ struct ProviderBrandIcon: View {
     @ViewBuilder
     private var iconView: some View {
         if let image = planValue.image {
-            if planValue.rendering == .systemMonochrome {
-                Image(nsImage: image)
-                    .resizable()
-                    .renderingMode(.template)
-                    .scaledToFit()
-                    .foregroundStyle(Color.primary)
-            } else {
-                Image(nsImage: image)
-                    .resizable()
-                    .renderingMode(.original)
-                    .scaledToFit()
-            }
+            Image(nsImage: image)
+                .resizable()
+                .renderingMode(.template)
+                .scaledToFit()
+                .foregroundStyle(Color.primary)
         } else {
             Image(systemName: planValue.fallbackSymbol ?? "questionmark")
                 .resizable()
                 .renderingMode(.template)
                 .scaledToFit()
-                .foregroundStyle(planValue.rendering == .officialOrange ? Color.orange : Color.primary)
+                .foregroundStyle(Color.primary)
         }
+    }
+
+    /// A provider with no bundled image: the symbol is the icon, not a fallback, so no failure.
+    private static func symbolPlan(entry: CatalogueEntry, accessibility: Accessibility) -> Plan {
+        Plan(
+            image: nil,
+            sourceAspectRatio: nil,
+            rendering: entry.rendering,
+            fallbackSymbol: entry.fallbackSymbol,
+            accessibilityLabel: entry.visibleProviderName,
+            accessibility: accessibility,
+            failure: nil
+        )
     }
 
     private static func fallbackPlan(
@@ -268,11 +278,12 @@ struct ProviderBrandIcon: View {
         provider: ProviderID,
         entry: CatalogueEntry
     ) {
-        let key = "\(provider.rawValue)|\(entry.resourceID)|\(failure.rawValue)"
+        let resource = entry.resourceID ?? "symbol"
+        let key = "\(provider.rawValue)|\(resource)|\(failure.rawValue)"
         diagnosticsLock.lock()
         defer { diagnosticsLock.unlock() }
         guard recordedFailures.insert(key).inserted else { return }
-        logger.warning("Provider brand asset fallback: provider=\(provider.rawValue, privacy: .public) resource=\(entry.resourceID, privacy: .public) failure=\(failure.rawValue, privacy: .public)")
+        logger.warning("Provider brand asset fallback: provider=\(provider.rawValue, privacy: .public) resource=\(resource, privacy: .public) failure=\(failure.rawValue, privacy: .public)")
     }
 }
 

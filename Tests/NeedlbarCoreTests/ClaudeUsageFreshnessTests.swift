@@ -22,12 +22,14 @@ struct ClaudeUsageFreshnessTests {
         #expect(selected?.observedAt == success)
     }
 
-    @Test func theWindowOutlastsTheSlowestPeriodicRefresh() {
-        let tick = TimeInterval(RefreshCoordinator.claudeUsageTickInterval.components.seconds)
-        // The process deadline plus its termination grace, from `claude_usage_probe.rs`.
-        let slowestRun: TimeInterval = 60 + 1
-        #expect(ClaudeQuotaPresentationSelector.recentDirectInterval
-            > ClaudeUsageProbeSchedule.periodicInterval + tick + slowestRun)
+    @Test(arguments: [1_260.0, 3_600.0, 6 * 3_600.0, 86_400.0])
+    func aReadingWithNoNewRunStaysLastKnownAndKeepsItsCheckedTime(age: Double) throws {
+        // No timed run follows a successful one, so the reading ages without being replaced.
+        let selected = ClaudeQuotaPresentationSelector.select(
+            snapshot: try report(), now: success.addingTimeInterval(age)).sevenDay
+        #expect(selected?.isLastKnown == true)
+        #expect(selected?.observedAt == success)
+        #expect(selected?.remainingPercent == 26)
     }
 
     @Test(arguments: [900.0, 1_199.0, 1_200.0, 7_200.0])

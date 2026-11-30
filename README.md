@@ -206,17 +206,18 @@ never through a shell) and reads the documented `usage_report` field, which is
 marked experimental. Since 2026-11-16 automatic runs are opt-in and off by default. A run happens
 on manual refresh (**Check now**, in the dashboard and in Settings) and, only with automatic checks
 turned on and Claude shown, at app start, when automatic checks are turned on or Claude is shown
-again, when a displayed window's reset passes, and
-after 15 minutes without a run. Automatic runs are then in practice 15 minutes apart; the
-5-minute minimum between them matters only after a reset or a failed run. Since
+again, and when a displayed window's reset passes. Since 2026-11-30 (not yet released) there is
+no timed run: v0.3.15 also ran `/usage` after 15 minutes without a run and retried 5 to 30
+minutes after a failed automatic run, and both are removed. Automatic runs stay at least 5 minutes
+apart, and after a failed automatic run they wait out a backoff of 5 to 30 minutes. Since
 2026-11-12 a change in Claude Code's local usage records no longer starts a run: each
 run makes `claude` scan its session transcripts from the last 7 days, and during use
 those changes started a run every 5 minutes. Opening the dashboard
-alone starts none. A reading stays current for 20 minutes. With automatic checks on, usage, in Claude Code or
-outside it, appears within about 15 minutes while the app is running and the Mac is
-awake, or about 17 when a run is slow; **Check now** reads it at once. With automatic checks off,
-it appears only after **Check now**.
-With automatic checks on, that means about 96 runs a day, plus runs after resets and retries after failures; it was up to 288 a day. With them off, no run starts without a click. A run is
+alone starts none. A reading stays current for 20 minutes and is then shown as last known with
+its checked time, unless the status-line source has a newer value. New usage appears after the
+next run: **Check now**, the next app start, or the next shown reset. With automatic checks on,
+that means a few runs a day instead of about 96 in v0.3.15 (up to 288 before 2026-11-12). With
+them off, no run starts without a click. A run is
 limited to 60 seconds (30 before 2026-11-12, when two runs were stopped at that limit) and 1 MiB of output, works in one fixed folder in the temporary directory that is emptied before each run,
 and its output is neither logged nor stored. After any exit Needlbar ends the process group it
 started; a process that moved to its own session or group is not covered. The status line remains the second
@@ -224,7 +225,7 @@ source and last-known values the third; a newer valid reading wins. A window the
 report omits is hidden, not shown as zero. Without Claude Code the app shows
 install guidance and the usage link; with no usage available it says it could not check
 Claude Code, suggests running `claude` in Terminal to check its sign-in if that continues,
-and, with automatic checks on, retries under backoff. It offers no button. A run that reports no plan usage at all is a separate state, described below. Needlbar never runs `claude auth`
+and waits for the next run; since 2026-11-30 there is no automatic retry. It offers no button. A run that reports no plan usage at all is a separate state, described below. Needlbar never runs `claude auth`
 and writes no Claude configuration, though Claude Code may renew its own login
 during a run, and `claude` itself may show a Keychain prompt. **Allow Keychain
 access**, which an earlier unreleased build had, is not included. On one Mac, a local
@@ -250,8 +251,8 @@ and usage-billed accounts have no plan limits to show." (added 2026-11-20). Unti
 then such a run read as a changed format and was retried under backoff, while the widget kept the
 last value with only its last checked time. Needlbar tells the two apart only when the run named
 the `usage` command and returned no `usage_report` key at all; any other missing report still reads
-as a changed format. This state is not retried under backoff, like a missing Claude Code: the next
-periodic run when automatic checks are on, or **Check now**, tries again. After an earlier reading, the Overview widget dims the
+as a changed format. Like a missing Claude Code, this state waits for the next run (**Check now**,
+or with automatic checks on the next app start or shown reset). After an earlier reading, the Overview widget dims the
 Claude figure and says "Sign in to Claude Code" with the last checked time. Needlbar still never
 runs `claude auth` and offers no sign-in button.
 
@@ -511,11 +512,12 @@ and a minimal environment. Needlbar keeps only the rate-limit rows of its usage 
 discards the rest. Needlbar has no Claude sign-in. It does not read, store or pass on Claude credentials or session tokens, and it does
 not pay for, resell or route anyone's Claude usage.
 
-Needlbar runs `claude` on a schedule only if you turn that on. It is off by default, including
+Needlbar runs `claude` without a click only if you turn that on. It is off by default, including
 after an update, and Needlbar asks once. While it is off, Needlbar starts `claude` only when you
 click Check now. While it is on, it runs `/usage` when Needlbar starts, when you turn it
-on or show Claude again, about every 15 minutes, after a shown limit resets, and 5 to 30 minutes
-after a failed automatic run. Automatic runs pause while Claude is hidden from both the menu bar
+on or show Claude again, and after a shown limit resets. Since 2026-11-30 (not yet released)
+there is no timed run and no automatic retry after a failure; earlier releases also ran about every 15
+minutes and 5 to 30 minutes after a failed automatic run. Automatic runs pause while Claude is hidden from both the menu bar
 and the dashboard. Turning it off stops new automatic runs; one already started is stopped at 60
 seconds at the latest.
 
@@ -525,15 +527,27 @@ services", with hosted sandboxes and agent infrastructure as examples. As of 202
 not say whether a local app starting a user's own installed CLI is covered. Our reading is that
 it is not covered. If it is covered, that section requires the Commercial Terms as well as its
 conditions. Needlbar meets the conditions (the binary runs unmodified, and each user signs in with
-their own account); whether the Commercial Terms are needed is part of what we have asked.
+their own account). We asked Anthropic Support on 2026-11-25. On 2026-11-30 Support replied that
+it cannot give a compliance ruling and pointed to the legal page's sales contact. That form does
+not accept personal email addresses and serves only large deployments, so on 2026-11-30 we asked
+Support to pass the question to the team that handles the terms. Support's reply is not
+Anthropic's confirmation either way.
 
-With automatic checks on, runs are scheduled: about 96 a day while Needlbar is running, which for
-a menu-bar app is usually all day. Anthropic's [Consumer Terms](https://www.anthropic.com/legal/consumer-terms)
-restrict access "through automated or non-human means" unless Anthropic explicitly permits it,
-and its plan limits assume ordinary, individual usage. We have asked Anthropic whether a scheduled
-`/usage` check of the user's own CLI that the user turned on is within that. Until Anthropic answers, this is our reading,
-not Anthropic's confirmation. If Anthropic objects, a later release will stop running `claude` and
-keep the status-line source, last-known values and the usage link.
+Anthropic's [Consumer Terms](https://www.anthropic.com/legal/consumer-terms) restrict access
+"through automated or non-human means" unless Anthropic explicitly permits it, and its plan limits
+assume ordinary, individual usage. Support's reply quoted both and did not give permission or a
+recommended frequency. So, since 2026-11-30, Needlbar no longer runs `claude` on a timer: with
+automatic checks on, a run follows only an event (app start, turning checks on or showing Claude
+again, a shown limit resetting), which is a few runs a day rather than about 96. We have asked
+Anthropic, through Support, whether these remaining runs are within the terms. Until Anthropic answers, this
+is our reading, not Anthropic's confirmation. If Anthropic objects, a later release will stop
+running `claude` without a click and keep Check now, the status-line source, last-known values
+and the usage link.
+
+Needlbar no longer shows Anthropic's Claude logo (since 2026-11-30, not yet released). The
+legal page allows saying in plain text that a product runs Claude Code, and requires written
+permission for other uses of Anthropic's names and logos; Claude is now shown with a generic
+symbol.
 
 Needlbar is an independent project. It is not made, endorsed or sponsored by Anthropic, and it
 is not affiliated with Anthropic. Claude and Claude Code are trademarks of Anthropic.

@@ -27,8 +27,8 @@ struct ProviderBrandIconTests {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-            .appendingPathComponent("Sources/Needlbar/Resources/ProviderBrands/provider-brand-claude.png")
-        let fixtureAssetURL = providerBrandsURL.appendingPathComponent("provider-brand-claude.png")
+            .appendingPathComponent("Sources/Needlbar/Resources/ProviderBrands/provider-brand-cursor-2d.png")
+        let fixtureAssetURL = providerBrandsURL.appendingPathComponent("provider-brand-cursor-2d.png")
         try fileManager.copyItem(at: committedAssetURL, to: fixtureAssetURL)
 
         let fallbackBundle = Bundle.main
@@ -46,7 +46,7 @@ struct ProviderBrandIconTests {
         #expect(fallbackEvaluations == 0)
 
         let resourceURL = selectedBundle.url(
-            forResource: "provider-brand-claude",
+            forResource: "provider-brand-cursor-2d",
             withExtension: "png",
             subdirectory: "ProviderBrands"
         )
@@ -77,9 +77,9 @@ struct ProviderBrandIconTests {
     @Test("catalogue maps every provider to its approved brand entry")
     func providerBrandCatalogueMapsEveryProviderToItsApprovedBrandEntry() {
         let claude = ProviderBrandIcon.catalogueEntry(for: .claude)
-        #expect(claude.resourceID == "provider-brand-claude")
+        #expect(claude.resourceID == nil, "Claude has no bundled image")
         #expect(claude.visibleProviderName == "Claude")
-        #expect(claude.rendering == .officialOrange)
+        #expect(claude.rendering == .systemMonochrome)
         #expect(claude.fallbackSymbol == "sparkles")
 
         let codex = ProviderBrandIcon.catalogueEntry(for: .codex)
@@ -113,7 +113,7 @@ struct ProviderBrandIconTests {
             .cursor: CGSize(width: 1401, height: 1597),
         ]
 
-        for provider in ProviderID.allCases {
+        for provider in ProviderID.allCases where provider != .claude {
             let plan = ProviderBrandIcon.plan(for: provider, loader: .init { entry in
                 let expected = ProviderBrandIcon.catalogueEntry(for: provider)
                 #expect(entry == expected)
@@ -128,6 +128,26 @@ struct ProviderBrandIconTests {
             #expect(plan.fallbackSymbol == nil)
             #expect(plan.failure == nil)
         }
+    }
+
+    @Test("Claude is always the sparkles symbol and never loads an image")
+    func providerBrandClaudeIsAlwaysTheSparklesSymbol() {
+        var loads = 0
+        for loaderResult in [Result<NSImage, ProviderBrandIcon.AssetFailure>.success(NSImage(size: CGSize(width: 10, height: 10))),
+                             .failure(.missing)] {
+            let plan = ProviderBrandIcon.plan(for: .claude, loader: .init { _ in
+                loads += 1
+                return loaderResult
+            })
+            #expect(plan.image == nil)
+            #expect(plan.fallbackSymbol == "sparkles")
+            #expect(plan.rendering == .systemMonochrome)
+            #expect(plan.frame == CGSize(width: 18, height: 18))
+            #expect(plan.accessibilityLabel == "Claude")
+            #expect(plan.failure == nil)
+            #expect(plan.sourceAspectRatio == nil)
+        }
+        #expect(loads == 0, "the catalogue entry has no resource to load")
     }
 
     @Test("missing malformed and incompatible assets retain fallback identity and frame")
@@ -158,23 +178,28 @@ struct ProviderBrandIconTests {
         ]
 
         for size in invalidSizes {
-            let plan = ProviderBrandIcon.plan(for: .claude, loader: .init { _ in
+            let plan = ProviderBrandIcon.plan(for: .codex, loader: .init { _ in
                 .success(NSImage(size: size))
             })
             #expect(plan.image == nil)
             #expect(plan.failure == .incompatible)
-            #expect(plan.fallbackSymbol == "sparkles")
+            #expect(plan.fallbackSymbol == "chevron.left.forwardslash.chevron.right")
         }
     }
 
     @Test("the bundled provider brand resources resolve")
     func bundledProviderBrandResourcesResolve() {
-        for provider in ProviderID.allCases {
+        for provider in ProviderID.allCases where provider != .claude {
             let plan = ProviderBrandIcon.plan(for: provider)
             #expect(plan.image != nil)
             #expect(plan.failure == nil)
             #expect((plan.sourceAspectRatio ?? 0) > 0)
         }
+        // Claude is a symbol, with no bundled image.
+        let claude = ProviderBrandIcon.plan(for: .claude)
+        #expect(claude.image == nil)
+        #expect(claude.fallbackSymbol == "sparkles")
+        #expect(claude.failure == nil)
     }
 
     @Test("decorative icons are hidden and labelled icons expose the provider label")
@@ -197,7 +222,7 @@ struct ProviderBrandIconTests {
                 let codex = ProviderBrandIcon.plan(for: .codex)
                 let cursor = ProviderBrandIcon.plan(for: .cursor)
 
-                #expect(claude.rendering == .officialOrange)
+                #expect(claude.rendering == .systemMonochrome)
                 #expect(codex.rendering == .systemMonochrome)
                 #expect(cursor.rendering == .systemMonochrome)
             }

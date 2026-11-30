@@ -21,9 +21,8 @@ enum ClaudeUsageOnboarding {
 enum ClaudeUsageOnboardingCopy {
     static let title = "Check Claude quota automatically?"
     static let body = "Needlbar can run /usage in the Claude Code you installed, under your own sign-in: "
-        + "when Needlbar starts, about every 15 minutes while it is running, when a limit resets, and sooner "
-        + "after a failed check. Needlbar does not read your Claude sign-in. If you leave this off, it runs "
-        + "only when you click Check now. You can change this in Settings."
+        + "when Needlbar starts and after a limit resets. Needlbar does not read your Claude sign-in. "
+        + "If you leave this off, it runs only when you click Check now. You can change this in Settings."
     static let turnOn = "Turn on"
     static let notNow = "Not now"
 }
