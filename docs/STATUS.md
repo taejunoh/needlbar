@@ -27,6 +27,27 @@
   dark menu bar, the tooltip and VoiceOver wording, the Codex row and Settings. Nothing was
   installed, tagged or released.
 
+## 2026-11-30 Local install of main d916727: icons on the dashboard and widget (local only, not released)
+
+- **Installed.** A Developer ID-signed package of `main` at `d916727` (PRs #67, #68 and #69; team
+  `3BMF4LM6TM`, version string still 0.3.15 / 18) replaced the running v0.3.15 at
+  `/Users/taejunoh/Developer/LFG/needlbar-runtime/latest/Needlbar.app`. The previous app is at
+  `/Users/taejunoh/Developer/LFG/needlbar-runtime/backups/pre-icon-polish.YYUHrt/Needlbar.app`.
+  `codesign --verify --deep --strict` passed and the widget's App Group is
+  `3BMF4LM6TM.com.taejunoh.needlbar`. Host SHA-256
+  `8df80bc1d09f9d0adccdd3e34c6eec252192f0b0e1b5c428f4d853a0e85eb242`; widget extension SHA-256
+  `860b76216c03c46ac4b34f774b268f284710865b2af1f56811ae5cef543b98a5`. Not notarized.
+- **Processes.** The old host was quit and the app relaunched (host PID 91356). `pluginkit` lists
+  one `com.taejunoh.needlbar.widget`, at the installed path, and the widget extension (PID 91591)
+  maps the installed binary by inode. `dist/` was unregistered and deleted.
+- **Dashboard.** In light mode the AI usage section shows Claude with `text.bubble.fill` and Codex
+  with the Blossom at the same visual size; the section heading keeps the blue `sparkles`. The
+  dashboard was not seen in dark mode (Settings was, earlier the same day).
+- **Widget.** The Overview widget shows provider names as text with no icons, so the icon change
+  does not reach it. It showed Claude 55% (Fable 34%) and Codex 70% with today's tokens and cost.
+- **Not checked.** The unified log for the remaining triggers (`startup`, `automaticResumed`,
+  `windowReset`, `manual`) over a day, and a quit and relaunch keeping the last reading (#68).
+
 ## 2026-11-30 Provider icon polish (prepared, not released)
 
 - **Claude.** The provider icon is the SF Symbol `text.bubble.fill` instead of `sparkles`, which the
