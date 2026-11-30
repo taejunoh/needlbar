@@ -595,6 +595,114 @@ struct MenuBarControllerTests {
         #expect(monitor.startCount == 1)
     }
 
+    // MARK: - The dashboard was shown (spec 2026-11-30 "check on open" §3)
+
+    @Test func aClickThatPresentsTheDashboardReportsOneOpenAndTheClosingClickNone() async throws {
+        let factory = FakeStatusItemFactory()
+        let presenter = FakeMenuPanelPresenter()
+        var opens = 0
+        var activations = 0
+        let controller = makeMenuBarController(
+            configuration: ModuleConfiguration(defaults: freshMenuBarDefaults()),
+            snapshotStore: ProviderSnapshotStore(),
+            loginCoordinator: testLoginCoordinator(),
+            statusItemFactory: factory,
+            panelPresenter: presenter,
+            onModuleActivated: { _ in activations += 1 },
+            onOverviewShown: { opens += 1 }
+        )
+
+        await controller.refresh()
+        let overview = try #require(factory.created.first)
+        overview.performAction()
+        #expect(await eventually { presenter.presentCount == 1 })
+        #expect(opens == 1)
+
+        // The closing click activates the module again and shows nothing.
+        overview.performAction()
+        for _ in 0..<10 { await Task.yield() }
+        #expect(!presenter.isShown)
+        #expect(presenter.presentCount == 1)
+        #expect(activations == 2)
+        #expect(opens == 1)
+
+        // Opening it again is a second open.
+        overview.performAction()
+        #expect(await eventually { presenter.presentCount == 2 })
+        #expect(opens == 2)
+    }
+
+    @Test func theOverviewLinkReportsAnOpenAndClosingThroughItReportsNone() {
+        let configuration = ModuleConfiguration(defaults: freshMenuBarDefaults())
+        configuration.overview = ModuleSettings(isEnabled: false, metric: .quotaRemaining)
+        let presenter = FakeMenuPanelPresenter()
+        var opens = 0
+        let controller = makeMenuBarController(
+            configuration: configuration,
+            snapshotStore: ProviderSnapshotStore(),
+            loginCoordinator: testLoginCoordinator(),
+            statusItemFactory: FakeStatusItemFactory(),
+            panelPresenter: presenter,
+            onOverviewShown: { opens += 1 }
+        )
+
+        let opened = OverviewDeepLink.open(URL(string: "needlbar://overview")!) {
+            controller.openOverview()
+        }
+
+        #expect(opened)
+        #expect(presenter.presentCount == 1)
+        #expect(opens == 1)
+
+        // The link while the dashboard is shown closes it.
+        controller.openOverview()
+        #expect(!presenter.isShown)
+        #expect(presenter.presentCount == 1)
+        #expect(opens == 1)
+    }
+
+    @Test func noOpenIsReportedWithoutAnAnchor() {
+        let configuration = ModuleConfiguration(defaults: freshMenuBarDefaults())
+        configuration.overview = ModuleSettings(isEnabled: false, metric: .quotaRemaining)
+        let factory = FakeStatusItemFactory()
+        factory.nextPresentationAnchor = nil
+        let presenter = FakeMenuPanelPresenter()
+        var opens = 0
+        let controller = makeMenuBarController(
+            configuration: configuration,
+            snapshotStore: ProviderSnapshotStore(),
+            loginCoordinator: testLoginCoordinator(),
+            statusItemFactory: factory,
+            panelPresenter: presenter,
+            onOverviewShown: { opens += 1 }
+        )
+
+        controller.openOverview()
+
+        #expect(presenter.presentCount == 0)
+        #expect(opens == 0)
+    }
+
+    @Test func noOpenIsReportedWhenPresentationFails() {
+        let configuration = ModuleConfiguration(defaults: freshMenuBarDefaults())
+        configuration.overview = ModuleSettings(isEnabled: false, metric: .quotaRemaining)
+        let presenter = FakeMenuPanelPresenter(presentResult: false)
+        var opens = 0
+        let controller = makeMenuBarController(
+            configuration: configuration,
+            snapshotStore: ProviderSnapshotStore(),
+            loginCoordinator: testLoginCoordinator(),
+            statusItemFactory: FakeStatusItemFactory(),
+            panelPresenter: presenter,
+            onOverviewShown: { opens += 1 }
+        )
+
+        controller.openOverview()
+
+        #expect(presenter.presentCount == 1)
+        #expect(opens == 0)
+    }
+
     @Test func missingAnchorRemovesTemporaryDeepLinkItemWithoutStartingAMonitor() {
         let configuration = ModuleConfiguration(defaults: freshMenuBarDefaults())
         configuration.overview = ModuleSettings(isEnabled: false, metric: .quotaRemaining)
@@ -1119,6 +1227,7 @@ private func makeMenuBarController(
     globalMouseDownMonitor: any GlobalMouseDownMonitoring = FakeGlobalMouseDownMonitor(),
     panelPresenter: any MenuPanelPresenting = FakeMenuPanelPresenter(),
     onModuleActivated: @escaping @MainActor (MenuModuleID) -> Void = { _ in },
+    onOverviewShown: @escaping @MainActor () -> Void = {},
     onRetryRequested: @escaping @MainActor () -> Void = {},
     onProviderLoginRequested: @escaping @MainActor (ProviderID) -> Void = { _ in },
     onSettingsRequested: @escaping @MainActor () -> Void = {},
@@ -1149,6 +1258,7 @@ private func makeMenuBarController(
         globalMouseDownMonitor: globalMouseDownMonitor,
         panelPresenter: panelPresenter,
         onModuleActivated: onModuleActivated,
+        onOverviewShown: onOverviewShown,
         onRetryRequested: onRetryRequested,
         onProviderLoginRequested: onProviderLoginRequested,
         onSettingsRequested: onSettingsRequested,
