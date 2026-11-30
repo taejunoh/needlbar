@@ -7,7 +7,7 @@ enum ClaudeAutomaticChecksCopy {
     static let turnOn = "Turn on"
     static let settingsToggle = "Check Claude quota automatically"
     static let settingsCaption =
-        "Runs /usage in your Claude Code about every 15 minutes. Off: only when you click Check now."
+        "Runs /usage in your Claude Code when Needlbar starts and after a limit resets. Off: only when you click Check now."
     static let settingsPausedCaption = "Paused while Claude is hidden."
 
     /// The one caption line under the Settings toggle.

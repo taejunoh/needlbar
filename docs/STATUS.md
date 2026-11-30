@@ -1,5 +1,30 @@
 # Needlbar Development Status
 
+## 2026-11-30 Anthropic Support reply; timed Claude runs and the Claude logo removed (prepared, not released)
+
+- **Reply.** On 2026-11-30 a human Support agent answered the 2026-11-25 inquiry. Support gave no
+  compliance ruling and no legal contact. It quoted the legal page: the Commercial Terms apply to
+  running Claude Code "in your products or services" (binary unmodified, each user signs in with
+  their own credentials), with no free or open-source exception, and Support cannot say whether a
+  local app starting the user's own CLI is covered. It quoted Consumer Terms §3 ("automated or
+  non-human means", allowed with an API key or explicit permission) and the "ordinary, individual
+  usage" line, and gave no recommended frequency. On logos: plain text saying a product runs Claude
+  Code is allowed; other use of Anthropic's names or logos needs written permission under the
+  Trademark Guidelines, which Support cannot grant. It said the support AI's earlier answer was only
+  an interpretation. For a definitive answer it pointed to the Contact Sales form.
+- **Decision (user, 2026-11-30).** Keep automatic checks opt-in but remove the timed runs, stop
+  shipping the Claude Spark logo, and ask Anthropic Sales. The §11 fallback (no runs without a
+  click) applies if Anthropic objects.
+- **Change.** `ClaudeUsageProbeSchedule` no longer has the 15-minute periodic run or the automatic
+  retry after a failed run. With automatic checks on, runs follow app start, turning checks on or
+  showing Claude again, and a shown reset; the 5-minute floor and the backoff that refuses automatic
+  runs after a failure stay. The Settings caption and the first-run window say so. Freshness windows
+  are unchanged, so a Claude reading shows as last known 20 minutes after a run unless the status
+  line has a newer value. Claude's provider icon is the generic `sparkles` symbol;
+  `provider-brand-claude.png` is removed.
+- **Not done.** The Contact Sales message is drafted outside the repository and has not been sent.
+  Nothing was installed, tagged or released.
+
 ## 2026-11-29 v0.3.15 public artifact verified
 
 The independent tagged Release run `46197032735` (push of tag `v0.3.15`)

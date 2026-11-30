@@ -1,7 +1,10 @@
 import Foundation
 
 /// When a `claude -p /usage` run may start. A value with no clock, process or
-/// store, owned by `RefreshCoordinator`.
+/// store, owned by `RefreshCoordinator`. There is no timed run and no automatic
+/// retry: an automatic run starts at launch, when automatic runs are turned on
+/// or Claude is shown again, and after a shown limit resets. Everything else is
+/// a manual request.
 struct ClaudeUsageProbeSchedule: Sendable, Equatable {
     enum Action: Equatable, Sendable {
         case start
@@ -11,9 +14,6 @@ struct ClaudeUsageProbeSchedule: Sendable, Equatable {
     }
 
     static let minimumInterval: TimeInterval = 5 * 60
-    /// Keeps readings current, during use and in quiet periods alike (user
-    /// decisions, 2026-11-03 and 2026-11-12).
-    static let periodicInterval: TimeInterval = 15 * 60
     static let backoffSteps: [TimeInterval] = [5 * 60, 10 * 60, 20 * 60, 30 * 60]
 
     /// Off by default (spec 2026-11-16): while off, only a manual request starts a run.
@@ -22,7 +22,6 @@ struct ClaudeUsageProbeSchedule: Sendable, Equatable {
     private(set) var consecutiveAutomaticFailures = 0
     private(set) var backoffUntil: Date?
     private(set) var pendingTrigger: QuotaRefreshTrigger?
-    private var retryPending = false
 
     init(automaticRunsEnabled: Bool = false) {
         self.automaticRunsEnabled = automaticRunsEnabled
@@ -36,7 +35,6 @@ struct ClaudeUsageProbeSchedule: Sendable, Equatable {
         automaticRunsEnabled = enabled
         guard !enabled else { return }
         pendingTrigger = nil
-        retryPending = false
         backoffUntil = nil
         consecutiveAutomaticFailures = 0
     }
@@ -47,8 +45,8 @@ struct ClaudeUsageProbeSchedule: Sendable, Equatable {
         guard automaticRunsEnabled else { return .none }
         guard !inFlight, automaticRunIsAllowed(now: now) else {
             // A refused resume is queued only when no run has started yet. Otherwise
-            // the periodic run follows 15 minutes after the last start, so turning on
-            // right after Check now starts no second run inside the floor.
+            // a run started within the last five minutes, so its reading is current
+            // and turning on right after Check now starts no second run.
             if trigger != .automaticResumed || lastStartedAt == nil {
                 pendingTrigger = pendingTrigger ?? trigger
             }
@@ -58,47 +56,36 @@ struct ClaudeUsageProbeSchedule: Sendable, Equatable {
     }
 
     /// The automatic run that is due now, if any. A pending request comes
-    /// first, then a passed reset, then a retry after backoff, then the periodic run.
+    /// first, then a passed reset. Nothing else is ever due: no timer and no retry.
     func dueTrigger(resetTimes: [Date], now: Date, inFlight: Bool) -> QuotaRefreshTrigger? {
         guard !inFlight, automaticRunIsAllowed(now: now) else { return nil }
         if let pendingTrigger { return pendingTrigger }
         let resetPassed = resetTimes.contains { reset in
             reset <= now && (lastStartedAt.map { $0 < reset } ?? true)
         }
-        if resetPassed { return .windowReset }
-        if retryPending { return .backoffRetry }
-        return periodicRunIsDue(now: now) ? .periodic : nil
+        return resetPassed ? .windowReset : nil
     }
 
     mutating func recordStart(at date: Date) {
         lastStartedAt = date
         pendingTrigger = nil
-        // `retryPending` stays: only an automatic result decides it, so a
-        // manual run that starts or fails cannot cancel an automatic retry.
     }
 
     mutating func recordSuccess() {
         consecutiveAutomaticFailures = 0
         backoffUntil = nil
-        retryPending = false
     }
 
-    /// A manual failure changes nothing: it neither counts nor clears the
-    /// automatic backoff, and it neither creates nor cancels an automatic retry.
-    /// While automatic runs are off no failure does, so no backoff or retry can
-    /// exist while off, even for an automatic run that was in flight at turn-off.
-    mutating func recordFailure(trigger: QuotaRefreshTrigger, at date: Date, retriesWhenBackoffEnds: Bool) {
+    /// A failed automatic run starts a backoff window in which automatic runs are
+    /// refused. It schedules no retry. A manual failure changes nothing: it
+    /// neither counts nor clears the backoff. While automatic runs are off no
+    /// failure does, so no backoff can exist while off, even for an automatic run
+    /// that was in flight at turn-off.
+    mutating func recordFailure(trigger: QuotaRefreshTrigger, at date: Date) {
         guard trigger != .manual, automaticRunsEnabled else { return }
-        retryPending = retriesWhenBackoffEnds
         let step = Self.backoffSteps[min(consecutiveAutomaticFailures, Self.backoffSteps.count - 1)]
         consecutiveAutomaticFailures += 1
         backoffUntil = date.addingTimeInterval(step)
-    }
-
-    /// A negative age means the clock was set back, so it never makes this due.
-    private func periodicRunIsDue(now: Date) -> Bool {
-        guard let lastStartedAt else { return false }
-        return now.timeIntervalSince(lastStartedAt) >= Self.periodicInterval
     }
 
     private func automaticRunIsAllowed(now: Date) -> Bool {

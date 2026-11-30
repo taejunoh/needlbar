@@ -2,15 +2,17 @@ import Foundation
 import Testing
 @testable import NeedlbarCore
 
-// The retry rule for a `/usage` run that finished without plan usage (spec
-// 2026-11-20 §4). Kept apart from ClaudeUsageProbeCoordinatorTests so the two
-// files change independently. Everything is synthetic: fake repositories and a
-// manual clock. Nothing here touches a process, the network or credentials.
+// A `/usage` run that finished without plan usage, or failed in another way,
+// is never retried automatically (spec 2026-11-20 §4, changed 2026-11-30): the
+// next run is Check now, startup, turning automatic runs on or a reset. Kept
+// apart from ClaudeUsageProbeCoordinatorTests so the two files change
+// independently. Everything is synthetic: fake repositories and a manual clock.
+// Nothing here touches a process, the network or credentials.
 @Suite(.serialized, .timeLimit(.minutes(1)))
 struct ClaudePlanUsageUnavailableRetryTests {
     static let start = Date(timeIntervalSince1970: 1_800_000_000)
 
-    @Test func planUsageUnavailableWaitsForThePeriodicRunAndKeepsItsBackoff() async throws {
+    @Test func planUsageUnavailableIsNeverRetriedAutomatically() async throws {
         let harness = RetryHarness()
         for _ in 0 ..< 3 { harness.probe.script(.result(claudeFailure("requiresAuthentication"))) }
         await harness.startedAndIdle()
@@ -18,78 +20,24 @@ struct ClaudePlanUsageUnavailableRetryTests {
         #expect(await harness.store.snapshot(for: .claude).quotaStatus == .requiresAuthentication,
                 "with no earlier success")
 
-        // The five-minute backoff ends at 300 s and nothing retries by itself. These
-        // absences are not polled for: a run that started in any of the windows below
-        // would add an entry to `startTimes` and `triggersSeen`, which the exact
-        // comparisons at the end of the test check after the positive steps.
-        await harness.advance(minutes: 14)
-        await harness.advance(minutes: 1)
-        await harness.probe.waitUntilCallCount(2)
-        await harness.waitUntilCompletedRuns(2)
-
-        // The second failure backs off ten minutes, which ends before the next periodic run.
-        await harness.advance(minutes: 14)
-        await harness.advance(minutes: 1)
-        await harness.probe.waitUntilCallCount(3)
-        await harness.waitUntilCompletedRuns(3)
-
-        // The third failure backs off twenty minutes, which holds the periodic run
-        // due at 2,700 s until 3,000 s.
-        await harness.advance(minutes: 19)
-        await harness.advance(minutes: 1)
-        await harness.probe.waitUntilCallCount(4)
-        await harness.waitUntilCompletedRuns(4)
-        #expect(harness.probe.startTimes.map { $0.timeIntervalSince(Self.start) } == [0, 900, 1_800, 3_000],
-                "no backoff retry, and the periodic run waits for backoff")
-        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup, .periodic, .periodic, .periodic],
-                "no backoff retry")
+        // Long enough for every backoff step. A run that started in this time
+        // would add an entry to `startTimes` and `triggersSeen`.
+        await harness.advance(minutes: 90)
+        #expect(harness.probe.startTimes == [Self.start], "no retry and no timed run")
+        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup])
         await harness.coordinator.stop()
     }
 
-    @Test(arguments: ["requiresAuthentication", "notInstalled"])
-    func aThrownBridgeFailureWithTheCodeAlsoWaitsForThePeriodicRun(code: String) async throws {
+    @Test(arguments: ["requiresAuthentication", "notInstalled", "schemaChanged"])
+    func aThrownBridgeFailureIsNeverRetriedAutomatically(code: String) async throws {
         let harness = RetryHarness()
         harness.probe.script(.failure(BridgeFailure.bridgeFailed([
             BridgeError(provider: "claude", code: code, message: "fixture", action: nil),
         ])))
         await harness.startedAndIdle()
-        // A backoff retry before the periodic run would show as a second entry in
-        // `triggersSeen` ahead of `.periodic`, so the check follows the positive step.
-        await harness.advance(minutes: 14)
-        await harness.advance(minutes: 1)
-        await harness.probe.waitUntilCallCount(2)
-        await harness.waitUntilCompletedRuns(2)
-        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup, .periodic],
+        await harness.advance(minutes: 90)
+        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup],
                 "\(code) does not retry when backoff ends")
-        await harness.coordinator.stop()
-    }
-
-    @Test func aThrownBridgeFailureWithAnotherCodeStillRetriesUnderBackoff() async throws {
-        let harness = RetryHarness()
-        harness.probe.script(.failure(BridgeFailure.bridgeFailed([
-            BridgeError(provider: "claude", code: "schemaChanged", message: "fixture", action: nil),
-        ])))
-        await harness.startedAndIdle()
-        await harness.advance(minutes: 5)
-        await harness.probe.waitUntilCallCount(2)
-        await harness.waitUntilCompletedRuns(2)
-        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup, .backoffRetry])
-        await harness.coordinator.stop()
-    }
-
-    @Test func aThrownBridgeFailureUsesTheFirstClaudeErrorWhenItCarriesTwo() async throws {
-        let harness = RetryHarness()
-        harness.probe.script(.failure(BridgeFailure.bridgeFailed([
-            BridgeError(provider: "claude", code: "requiresAuthentication", message: "fixture", action: nil),
-            BridgeError(provider: "claude", code: "schemaChanged", message: "fixture", action: nil),
-        ])))
-        await harness.startedAndIdle()
-        await harness.advance(minutes: 14)
-        await harness.advance(minutes: 1)
-        await harness.probe.waitUntilCallCount(2)
-        await harness.waitUntilCompletedRuns(2)
-        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup, .periodic],
-                "the first Claude error, which waits, decides; the second would have retried")
         await harness.coordinator.stop()
     }
 
@@ -112,7 +60,7 @@ struct ClaudePlanUsageUnavailableRetryTests {
         harness.probe.script(.result(try weeklyReading()))
         harness.probe.script(.result(claudeFailure("requiresAuthentication")))
         await harness.startedAndIdle()
-        await harness.advance(minutes: 15)
+        await harness.coordinator.manualRefresh()
         await harness.probe.waitUntilCallCount(2)
         await harness.waitUntilCompletedRuns(2)
         let snapshot = await harness.store.snapshot(for: .claude)

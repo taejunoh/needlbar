@@ -29,13 +29,13 @@ printf '%s\n' "$notice_text" | grep -Eq 'terms remain in force' || die "notice i
 
 manifest_dump=$(plutil -p "$manifest")
 top_key_count=$(printf '%s\n' "$manifest_dump" | grep -Ec '^  "[^"]+" => \{' || true)
-[ "$top_key_count" -eq 3 ] || die "manifest must contain exactly three resource IDs"
-for resource_id in provider-brand-claude provider-brand-openai-blossom provider-brand-cursor-2d; do
+[ "$top_key_count" -eq 2 ] || die "manifest must contain exactly two resource IDs"
+for resource_id in provider-brand-openai-blossom provider-brand-cursor-2d; do
   printf '%s\n' "$manifest_dump" | grep -Eq "^  \"$resource_id\" => \{" || die "missing resource ID: $resource_id"
 done
 
 field_count=$(printf '%s\n' "$manifest_dump" | grep -Ec '^    "[^"]+" =>' || true)
-[ "$field_count" -eq 27 ] || die "manifest must contain exactly nine fields per resource"
+[ "$field_count" -eq 18 ] || die "manifest must contain exactly nine fields per resource"
 field_lines=$(printf '%s\n' "$manifest_dump" | grep -E '^    "[^"]+" =>' || true)
 while IFS= read -r field_line; do
   [ -n "$field_line" ] || continue
@@ -97,9 +97,6 @@ verify_resource() {
   [ "$actual_hash" = "$expected_hash" ] || die "SHA-256 mismatch: $file_name"
 }
 
-verify_resource provider-brand-claude claude "Claude Spark - Clay" officialOrange sparkles \
-  provider-brand-claude.png https://brandfolder.com/anthropic/collection/newsroom \
-  'Anthropic media resources.zip :: Anthropic media resources/Anthropic logos/Claude logos/3 Claude Spark/PNG/Claude Spark - Clay.png'
 verify_resource provider-brand-openai-blossom codex "OpenAI Blossom Black" systemMonochrome \
   chevron.left.forwardslash.chevron.right provider-brand-openai-blossom.png https://openai.com/brand/ \
   'openai-logos.zip :: OpenAI-logos/PNGs/OAI_OpenAI-Blossom_Black.png'
@@ -111,7 +108,7 @@ for entry in "$provider_dir"/* "$provider_dir"/.[!.]*; do
   [ -e "$entry" ] || continue
   base_name=${entry##*/}
   case "$base_name" in
-    ProviderBrandAssets.plist|TRADEMARKS.md|provider-brand-claude.png|provider-brand-openai-blossom.png|provider-brand-cursor-2d.png) ;;
+    ProviderBrandAssets.plist|TRADEMARKS.md|provider-brand-openai-blossom.png|provider-brand-cursor-2d.png) ;;
     *) die "undeclared files present: $base_name" ;;
   esac
 done
