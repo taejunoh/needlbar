@@ -284,6 +284,22 @@ struct ClaudeUsageProbeCoordinatorTests {
         await harness.coordinator.stop()
     }
 
+    @Test func anOpenWhileStartIsSuspendedInTheWatcherGivesOnlyTheStartupRun() async throws {
+        let watcher = GatedUsageFileWatcher()
+        let harness = Harness(usageFileWatcher: watcher)
+        let starting = Task { await harness.coordinator.start() }
+        await watcher.waitUntilStartSuspended()
+        await harness.coordinator.dashboardOpened()
+        await watcher.resumeStart()
+        await starting.value
+        await harness.waitUntilCompletedRuns(1)
+        await harness.advance(minutes: 6)
+        await settle(watchingFor: { harness.probe.callCount > 1 })
+        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup])
+        #expect(harness.probe.callCount == 1)
+        await harness.coordinator.stop()
+    }
+
     // MARK: - A dashboard open (spec 2026-11-30 "check on open")
 
     @Test func openingTheDashboardStartsOneRunAfterTheFloor() async throws {

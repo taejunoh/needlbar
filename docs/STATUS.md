@@ -17,9 +17,9 @@
   Settings caption and the first-run window text list "when you open the dashboard". Design:
   `docs/superpowers/specs/2026-11-30-claude-check-on-open-design.md`; plan:
   `docs/superpowers/plans/2026-11-30-claude-check-on-open.md`.
-- **Records corrected.** `docs/providers/claude.md` and `docs/privacy.md` still described the
-  15-minute run and the automatic retry that were removed earlier on 2026-11-30. Both now describe
-  the event-driven runs.
+- **Records corrected.** `docs/providers/claude.md`, `docs/privacy.md` and `docs/architecture.md`
+  still described the 15-minute run and the automatic retry that were removed earlier on
+  2026-11-30. All three now describe the event-driven runs.
 - **`get_usage`.** A static read of Claude Code 2.1.329 found that it reads the same data through
   the same fetch as `/usage`, so it would not make figures fresher; it could make a run lighter.
   The spec's appendix has the timing the user runs by hand, and the backlog line stays open.

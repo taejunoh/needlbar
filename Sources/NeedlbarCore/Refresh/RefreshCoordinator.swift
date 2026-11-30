@@ -259,6 +259,8 @@ public actor RefreshCoordinator {
     /// schedule drops a refused request, so nothing starts later. It reaches no
     /// other provider: `popoverOpened()` still serves those.
     public func dashboardOpened() {
+        // The startup request is the one run at launch; an open before it is dropped, like any refused open.
+        guard claudeStartupRequested else { return }
         requestClaudeUsageProbe(trigger: .dashboardOpened)
     }
 
