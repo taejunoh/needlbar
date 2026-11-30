@@ -343,12 +343,13 @@ a tap on the widget behaves the same; with automatic checks off the log shows `m
   "opening the dashboard starts no run".
 - `docs/releases/`: nothing; this is not released.
 
-## 14. Open points for the user
+## 14. Settled points (user, 2026-11-30)
 
-- **The link route** (§11): count a widget tap as an open, as drafted, or the menu bar click only.
-- **Telling Anthropic.** The pending Support thread asks about event-driven runs in general.
-  Whether to add a line naming this one is the user's call, and the user sends it; nothing in this
-  change sends anything.
+- **The link route** (§11): a widget tap counts as an open, as drafted, under the same opt-in,
+  5-minute floor and drop rule. A script opening the link can also start a run; accepted.
+- **Telling Anthropic.** The user will add a short follow-up to the pending Support thread naming
+  this open-triggered run and asking for per-model weekly windows (Fable) in the status-line JSON.
+  The user sends it; nothing in this change sends anything.
 
 ## Appendix: Manual `get_usage` timing (run by the user)
 
