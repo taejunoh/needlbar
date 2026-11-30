@@ -516,7 +516,7 @@ Needlbar runs `claude` without a click only if you turn that on. It is off by de
 after an update, and Needlbar asks once. While it is off, Needlbar starts `claude` only when you
 click Check now. While it is on, it runs `/usage` when Needlbar starts, when you turn it
 on or show Claude again, and after a shown limit resets. Since 2026-11-30 (not yet released)
-there is no timed run and no automatic retry after a failure; v0.3.15 also ran about every 15
+there is no timed run and no automatic retry after a failure; earlier releases also ran about every 15
 minutes and 5 to 30 minutes after a failed automatic run. Automatic runs pause while Claude is hidden from both the menu bar
 and the dashboard. Turning it off stops new automatic runs; one already started is stopped at 60
 seconds at the latest.
