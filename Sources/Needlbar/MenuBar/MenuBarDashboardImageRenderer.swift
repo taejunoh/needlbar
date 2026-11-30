@@ -45,7 +45,7 @@ enum MenuBarDashboardImageRenderer {
         graphics.textMatrix = .identity
         for run in layout.runs {
             graphics.textPosition = run.baseline
-            CTLineDraw(MenuBarGlyphs.line(run.text, role: run.role), graphics)
+            CTLineDraw(MenuBarGlyphs.line(run.text, role: run.role, isDimmed: run.isDimmed), graphics)
         }
         NSGraphicsContext.restoreGraphicsState()
 

@@ -5,10 +5,13 @@ import NeedlbarCore
 public struct MenuBarDashboardValuePart: Equatable, Sendable {
     public let text: String
     public let widthSamples: [String]
+    /// True for a last-known quota figure, which the two-line image draws lighter.
+    public let isDimmed: Bool
 
-    public init(_ text: String, samples: [String]) {
+    public init(_ text: String, samples: [String], isDimmed: Bool = false) {
         self.text = text
         self.widthSamples = samples
+        self.isDimmed = isDimmed
     }
 }
 
@@ -49,7 +52,8 @@ public struct MenuBarDashboardRenderResult: Equatable, Sendable {
     public let moduleIDs: [MonitorModuleID]
     /// The visible modules configured by the user, before width fitting.
     public let configuredModuleIDs: [MonitorModuleID]
-    /// The complete, uncropped title shown by the status item tooltip.
+    /// Every configured module, uncropped, with a last-known quota figure named in
+    /// words. It is the status item's tooltip and its accessibility label.
     public let tooltip: String
     /// True when the available width can only accommodate the menu-bar icon.
     public let usesIconFallback: Bool
@@ -80,11 +84,32 @@ public struct MenuBarDashboardRenderResult: Equatable, Sendable {
 public enum MenuBarDashboardRenderer {
     public static let compactWidthThreshold: Double = 240
 
+    /// When a quota figure is read, and how its checked time is written.
+    private struct QuotaTime {
+        let now: Date
+        let calendar: Calendar
+        let locale: Locale
+    }
+
+    /// How a quota figure that is last known is written.
+    private enum QuotaStyle {
+        /// The percent alone, for the two-line image, which dims it instead.
+        case figure
+        /// The percent with a trailing "?", for the plain title, which cannot dim.
+        case marked
+        /// The percent and the words, for the tooltip and VoiceOver.
+        case described
+    }
+
     public static func render(
         snapshot: CombinedUsageSnapshot,
         configuration: SystemMonitorConfiguration,
-        availableWidth: Double
+        availableWidth: Double,
+        now: Date = .now,
+        calendar: Calendar = .current,
+        locale: Locale = .current
     ) -> MenuBarDashboardRenderResult {
+        let time = QuotaTime(now: now, calendar: calendar, locale: locale)
         let configuredModuleIDs = orderedVisibleModules(configuration)
         let measuredBudget = availableWidth == .infinity
             ? compactWidthThreshold
@@ -92,7 +117,12 @@ public enum MenuBarDashboardRenderer {
         let layout: MenuBarDashboardRenderResult.Layout =
             measuredBudget.isFinite && measuredBudget <= compactWidthThreshold ? .compact : .expanded
         let completeTitle = configuredModuleIDs
-            .map { renderModule($0, snapshot: snapshot, configuration: configuration, layout: .expanded) }
+            .map {
+                renderModule(
+                    $0, snapshot: snapshot, configuration: configuration,
+                    layout: .expanded, style: .described, time: time
+                )
+            }
             .joined(separator: "   ")
         let tooltip = completeTitle.isEmpty ? "Needlbar" : completeTitle
 
@@ -101,7 +131,8 @@ public enum MenuBarDashboardRenderer {
             snapshot: snapshot,
             configuration: configuration,
             layout: layout,
-            availableWidth: availableWidth
+            availableWidth: availableWidth,
+            time: time
         )
         return MenuBarDashboardRenderResult(
             // `fit` may choose compact spelling even when the caller supplied a
@@ -113,10 +144,10 @@ public enum MenuBarDashboardRenderer {
             tooltip: tooltip,
             usesIconFallback: fitted.usesIconFallback,
             segments: configuredModuleIDs.map {
-                segment($0, snapshot: snapshot, configuration: configuration)
+                segment($0, snapshot: snapshot, configuration: configuration, time: time)
             },
             textCandidates: textCandidates(
-                configuredModuleIDs, snapshot: snapshot, configuration: configuration
+                configuredModuleIDs, snapshot: snapshot, configuration: configuration, time: time
             )
         )
     }
@@ -126,7 +157,8 @@ public enum MenuBarDashboardRenderer {
     private static func segment(
         _ id: MonitorModuleID,
         snapshot: CombinedUsageSnapshot,
-        configuration: SystemMonitorConfiguration
+        configuration: SystemMonitorConfiguration,
+        time: QuotaTime
     ) -> MenuBarDashboardSegment {
         switch id {
         case .cpu:
@@ -196,15 +228,16 @@ public enum MenuBarDashboardRenderer {
             case .connectionStatus:
                 samples = ["Connected", "Unavailable", "Sign in", "Stale", "Error", "—"]
             }
+            let providerSnapshot = snapshot.providers.first { $0.provider == provider }
+            let isLastKnown = preference.metric == .remaining
+                && providerSnapshot.map { quotaFigure($0, time: time).reading?.freshness == .lastKnown } == true
             return .init(
                 id,
                 label: providerLabel(provider),
                 primary: .init(
-                    providerValue(
-                        preference.metric,
-                        snapshot: snapshot.providers.first { $0.provider == provider }
-                    ),
-                    samples: samples
+                    providerValue(preference.metric, snapshot: providerSnapshot, style: .figure, time: time),
+                    samples: samples,
+                    isDimmed: isLastKnown
                 ),
                 providerOverflowCount: max(0, providers.count - 1),
                 compactLabel: compactProviderLabel(provider)
@@ -215,7 +248,8 @@ public enum MenuBarDashboardRenderer {
     private static func textCandidates(
         _ ids: [MonitorModuleID],
         snapshot: CombinedUsageSnapshot,
-        configuration: SystemMonitorConfiguration
+        configuration: SystemMonitorConfiguration,
+        time: QuotaTime
     ) -> [String] {
         guard !ids.isEmpty else { return [] }
         return stride(from: min(3, ids.count), through: 1, by: -1).flatMap { count in
@@ -225,7 +259,8 @@ public enum MenuBarDashboardRenderer {
                     omittedCount: ids.count - count,
                     snapshot: snapshot,
                     configuration: configuration,
-                    layout: layout
+                    layout: layout,
+                    time: time
                 )
             }
         }
@@ -236,7 +271,8 @@ public enum MenuBarDashboardRenderer {
         snapshot: CombinedUsageSnapshot,
         configuration: SystemMonitorConfiguration,
         layout: MenuBarDashboardRenderResult.Layout,
-        availableWidth: Double
+        availableWidth: Double,
+        time: QuotaTime
     ) -> (title: String, layout: MenuBarDashboardRenderResult.Layout, moduleIDs: [MonitorModuleID], usesIconFallback: Bool) {
         let effectiveWidth = availableWidth == .infinity
             ? compactWidthThreshold
@@ -258,7 +294,8 @@ public enum MenuBarDashboardRenderer {
                     omittedCount: omittedCount,
                     snapshot: snapshot,
                     configuration: configuration,
-                    layout: candidateLayout
+                    layout: candidateLayout,
+                    time: time
                 )
                 // An overflow marker without a rendered module is not useful to
                 // VoiceOver or sighted users; use the explicit icon fallback instead.
@@ -276,10 +313,14 @@ public enum MenuBarDashboardRenderer {
         omittedCount: Int,
         snapshot: CombinedUsageSnapshot,
         configuration: SystemMonitorConfiguration,
-        layout: MenuBarDashboardRenderResult.Layout
+        layout: MenuBarDashboardRenderResult.Layout,
+        time: QuotaTime
     ) -> String {
         var values = modules.map {
-            renderModule($0, snapshot: snapshot, configuration: configuration, layout: layout)
+            renderModule(
+                $0, snapshot: snapshot, configuration: configuration,
+                layout: layout, style: .marked, time: time
+            )
         }
         if omittedCount > 0 {
             values.append("+\(omittedCount)")
@@ -303,7 +344,9 @@ public enum MenuBarDashboardRenderer {
         _ id: MonitorModuleID,
         snapshot: CombinedUsageSnapshot,
         configuration: SystemMonitorConfiguration,
-        layout: MenuBarDashboardRenderResult.Layout
+        layout: MenuBarDashboardRenderResult.Layout,
+        style: QuotaStyle,
+        time: QuotaTime
     ) -> String {
         switch id {
         case .cpu:
@@ -325,20 +368,25 @@ public enum MenuBarDashboardRenderer {
         case .battery:
             return "BAT \(percentage(snapshot.system?.battery.level))"
         case .ai:
-            return renderAI(snapshot: snapshot, configuration: configuration, compact: layout == .compact)
+            return renderAI(
+                snapshot: snapshot, configuration: configuration,
+                compact: layout == .compact, style: style, time: time
+            )
         }
     }
 
     private static func renderAI(
         snapshot: CombinedUsageSnapshot,
         configuration: SystemMonitorConfiguration,
-        compact: Bool
+        compact: Bool,
+        style: QuotaStyle,
+        time: QuotaTime
     ) -> String {
         let providers = configuration.aiOrder.filter { configuration.ai[$0]?.menuBarVisible ?? true }
         let values = providers.prefix(compact ? 1 : providers.count).compactMap { provider -> String? in
             let preference = configuration.ai[provider] ?? AIProviderDisplayPreference()
             let providerSnapshot = snapshot.providers.first { $0.provider == provider }
-            let value = providerValue(preference.metric, snapshot: providerSnapshot)
+            let value = providerValue(preference.metric, snapshot: providerSnapshot, style: style, time: time)
             let label = compact ? compactProviderLabel(provider) : providerLabel(provider)
             return "\(label) \(value)"
         }
@@ -347,15 +395,45 @@ public enum MenuBarDashboardRenderer {
         return "AI \(values.joined(separator: " · "))\(remaining > 0 ? " +\(remaining)" : "")"
     }
 
-    private static func providerValue(_ metric: AIProviderDisplayMetric, snapshot: ProviderSnapshot?) -> String {
+    private static func quotaFigure(_ snapshot: ProviderSnapshot, time: QuotaTime) -> ProviderQuotaFigure {
+        ProviderQuotaFigureSelector.select(snapshot: snapshot, now: time.now)
+    }
+
+    /// The lowest window that is still valid. A last-known one is written as `style` says.
+    private static func remainingValue(_ snapshot: ProviderSnapshot, style: QuotaStyle, time: QuotaTime) -> String {
+        let figure = quotaFigure(snapshot, time: time)
+        guard let reading = figure.reading else {
+            return style == .described && figure.awaitsFreshReading ? "—, awaiting fresh reading" : "—"
+        }
+        let percent = MetricFormatter.quotaRemaining(reading.remainingPercent)
+        guard reading.freshness == .lastKnown else { return percent }
+        switch style {
+        case .figure:
+            return percent
+        case .marked:
+            return "\(percent)?"
+        case .described:
+            guard let checkedAt = reading.checkedAt else { return "\(percent), last known" }
+            let verb = reading.source == .claudeCodeStatusLine ? "received" : "checked"
+            let checked = ProviderQuotaFigureSelector.checkedTimeText(
+                checkedAt, now: time.now, calendar: time.calendar, locale: time.locale
+            )
+            return "\(percent), last known, \(verb) \(checked)"
+        }
+    }
+
+    private static func providerValue(
+        _ metric: AIProviderDisplayMetric,
+        snapshot: ProviderSnapshot?,
+        style: QuotaStyle,
+        time: QuotaTime
+    ) -> String {
         guard let snapshot else { return "—" }
         switch metric {
         case .usage:
             return snapshot.usage.map { tokens($0.today.totalTokens) } ?? "—"
         case .remaining:
-            return HeadlineQuotaSelector.mostConstrained([snapshot]).map {
-                MetricFormatter.quotaRemaining($0.remainingPercent)
-            } ?? "—"
+            return remainingValue(snapshot, style: style, time: time)
         case .cost:
             return snapshot.usage.map { MetricFormatter.costUSD($0.today.estimatedCostUSD) } ?? "—"
         case .connectionStatus:

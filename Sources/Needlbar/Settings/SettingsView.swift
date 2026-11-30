@@ -6,20 +6,34 @@ import SwiftUI
 @MainActor
 public final class SettingsClaudeQuotaPresentation: ObservableObject {
     @Published private(set) var value: ProviderPopoverPresentation
+    /// The quota figure Settings shares with the menu bar and the dashboard row. It
+    /// supplies the quota, source, last-known, awaiting and last-checked lines;
+    /// `value` still supplies "Quota unavailable", the failure reason and Fable.
+    @Published private(set) var figure: QuotaFigureTexts
     private var latestSnapshot: CombinedUsageSnapshot?
 
     init(snapshot: CombinedUsageSnapshot? = nil, now: Date = .now) {
         latestSnapshot = snapshot
         value = Self.presentation(for: snapshot, now: now)
+        figure = Self.figure(for: snapshot, now: now)
     }
 
     func update(snapshot: CombinedUsageSnapshot, now: Date = .now) {
         latestSnapshot = snapshot
         value = Self.presentation(for: snapshot, now: now)
+        figure = Self.figure(for: snapshot, now: now)
     }
 
     func reproject(at now: Date) {
         value = Self.presentation(for: latestSnapshot, now: now)
+        figure = Self.figure(for: latestSnapshot, now: now)
+    }
+
+    private static func figure(for snapshot: CombinedUsageSnapshot?, now: Date) -> QuotaFigureTexts {
+        let claude = snapshot?.providers.first { $0.provider == .claude }
+        let figure = claude.map { ProviderQuotaFigureSelector.select(snapshot: $0, now: now) }
+            ?? ProviderQuotaFigure(reading: nil, supersededByReset: [])
+        return QuotaFigureTexts(provider: .claude, figure: figure)
     }
 
     private static func presentation(for snapshot: CombinedUsageSnapshot?, now: Date) -> ProviderPopoverPresentation {
@@ -277,17 +291,21 @@ public struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .padding(.bottom, 6)
-                if let remaining = claudeQuotaPresentation.value.headlineQuotaRemaining {
+                if let remaining = claudeQuotaPresentation.figure.percent, !claudeQuotaPresentation.figure.isLastKnown {
                     Text("Quota \(remaining)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                if let source = claudeQuotaPresentation.value.quotaSourceText {
+                if let source = claudeQuotaPresentation.figure.sourceText {
                     Text(source).font(.caption).foregroundStyle(.secondary)
                 }
-                if claudeQuotaPresentation.value.quotaIsLastKnown {
-                    Text(claudeQuotaPresentation.value.lastKnownQuotaRemaining.map { "Last known quota \($0)" }
-                        ?? "Last known")
+                if let remaining = claudeQuotaPresentation.figure.percent, claudeQuotaPresentation.figure.isLastKnown {
+                    Text("Last known quota \(remaining)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if let awaiting = claudeQuotaPresentation.figure.awaitingText {
+                    Text(awaiting)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -299,8 +317,8 @@ public struct SettingsView: View {
                 if let reason = claudeQuotaPresentation.value.quotaFailureReasonText {
                     ClaudeQuotaReasonLines(reason: reason, detail: claudeQuotaPresentation.value.quotaFailureDetailText)
                 }
-                if let lastChecked = claudeQuotaPresentation.value.quotaLastCheckedText {
-                    Text("\(claudeQuotaPresentation.value.quotaObservationLabel) \(lastChecked)")
+                if let lastChecked = claudeQuotaPresentation.figure.lastCheckedText {
+                    Text("\(claudeQuotaPresentation.figure.observationLabel) \(lastChecked)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

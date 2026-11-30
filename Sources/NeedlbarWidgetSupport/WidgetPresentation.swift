@@ -333,7 +333,7 @@ public enum WidgetPresentation {
     }
 
     /// The time only when it is the same day as `now`, otherwise the short date and time.
-    static func lastCheckedTime(_ checkedAt: Date, now: Date, calendar: Calendar, locale: Locale) -> String {
+    public static func lastCheckedTime(_ checkedAt: Date, now: Date, calendar: Calendar, locale: Locale) -> String {
         let formatter = DateFormatter()
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone

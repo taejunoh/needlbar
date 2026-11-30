@@ -174,7 +174,7 @@ struct ClaudeStatusLineMaximumAgePresentationTests {
         let withoutStatusLine = CombinedUsageSnapshot(
             system: nil, providers: [Self.claude(statusLine: nil, at: wallNow), codex], capturedAt: wallNow, systemAvailability: [:])
         let rendered = MenuBarDashboardRenderer.render(snapshot: combined, configuration: menuConfiguration, availableWidth: 400)
-        #expect(rendered.tooltip.contains(older ? "Claude —" : "Claude 87%"))
+        #expect(rendered.tooltip.contains(older ? "Claude —" : "Claude 87%, last known, received "))
         if older {
             #expect(rendered == MenuBarDashboardRenderer.render(
                 snapshot: withoutStatusLine, configuration: menuConfiguration, availableWidth: 400))

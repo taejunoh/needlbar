@@ -168,6 +168,9 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         public let fable: FableQuotaDetail?
         public let quotaIsLastKnown: Bool
         public let quotaLastKnownRemaining: String?
+        /// "Awaiting fresh reading", with the window's name in front when another
+        /// window still shows, once a reading's limit has reset since it was taken.
+        public let quotaAwaitingText: String?
         public let quotaUnavailable: Bool
         public let quotaFailureReasonText: String?
         public let quotaLastCheckedText: String?
@@ -258,10 +261,21 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
                 || popover.quotaSourceText == "Reported by Claude Code")
                 ? DashboardReadabilityPolicy.providerStatus(usage: usageStatus, quota: .fresh)
                 : DashboardReadabilityPolicy.providerStatus(usage: usageStatus, quota: quotaStatus)
+            // One figure for the menu bar, this row and Settings. Claude's quota texts
+            // apply for every metric; another provider's only while its row shows quota.
+            let figure = providerSnapshot.map { ProviderQuotaFigureSelector.select(snapshot: $0, now: now) }
+                ?? ProviderQuotaFigure(reading: nil, supersededByReset: [])
+            let texts = QuotaFigureTexts(provider: provider, figure: figure)
+            let isClaude = provider == .claude
+            let showsQuotaTexts = isClaude || preference.metric == .remaining
+            let figureIsLastKnown = showsQuotaTexts && texts.isLastKnown
+            let figureIsCurrent = figure.reading?.freshness == .current
             return AIProvider(
                 provider: provider,
-                value: Self.providerValue(preference.metric, snapshot: providerSnapshot, popover: popover),
-                caption: Self.providerCaption(preference.metric),
+                value: Self.providerValue(preference.metric, snapshot: providerSnapshot, texts: texts),
+                caption: !isClaude && figureIsLastKnown
+                    ? String(localized: "Last known")
+                    : Self.providerCaption(preference.metric),
                 usageStatus: usageStatus,
                 quotaStatus: quotaStatus,
                 statusText: statusText,
@@ -272,17 +286,20 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
                 fable: Self.fableDetail(
                     provider: provider, metric: preference.metric, snapshot: providerSnapshot,
                     failureReasonText: popover.fableFailureReasonText, now: now),
-                quotaIsLastKnown: popover.quotaIsLastKnown,
-                quotaLastKnownRemaining: popover.lastKnownQuotaRemaining,
+                quotaIsLastKnown: figureIsLastKnown,
+                // Claude's row names the percent again in its own line; another
+                // provider's row already shows it as the row's value.
+                quotaLastKnownRemaining: isClaude && figureIsLastKnown ? texts.percent : nil,
+                quotaAwaitingText: showsQuotaTexts ? texts.awaitingText : nil,
                 quotaUnavailable: popover.quotaUnavailable,
                 quotaFailureReasonText: popover.quotaFailureReasonText,
-                quotaLastCheckedText: popover.quotaLastCheckedText,
-                quotaSourceText: popover.quotaSourceText,
-                quotaObservationLabel: popover.quotaObservationLabel,
-                compactQuotaValue: popover.headlineQuotaRemaining
-                    ?? (popover.quotaIsLastKnown ? popover.lastKnownQuotaRemaining : nil)
-                    ?? "—",
-                compactQuotaLabel: popover.quotaIsLastKnown
+                quotaLastCheckedText: isClaude || (showsQuotaTexts && !figureIsCurrent) ? texts.lastCheckedText : nil,
+                quotaSourceText: texts.sourceText,
+                quotaObservationLabel: isClaude ? texts.observationLabel : popover.quotaObservationLabel,
+                compactQuotaValue: showsQuotaTexts
+                    ? texts.percent ?? "—"
+                    : popover.headlineQuotaRemaining ?? "—",
+                compactQuotaLabel: figureIsLastKnown
                     ? String(localized: "Last known")
                     : String(localized: "Quota remaining"),
                 showsCompactClaudeQuota: provider == .claude && preference.metric == .remaining
@@ -298,17 +315,17 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
     }
 
     private static func providerValue(
-        _ metric: AIProviderDisplayMetric, snapshot: ProviderSnapshot?, popover: ProviderPopoverPresentation
+        _ metric: AIProviderDisplayMetric, snapshot: ProviderSnapshot?, texts: QuotaFigureTexts
     ) -> String {
         guard let snapshot else { return "—" }
         switch metric {
         case .usage:
             return snapshot.usage.map { Self.dashboardTokens($0.today.totalTokens) } ?? "—"
         case .remaining:
-            if snapshot.provider == .claude { return popover.headlineQuotaRemaining ?? "—" }
-            return HeadlineQuotaSelector.mostConstrained([snapshot]).map {
-                MetricFormatter.quotaRemaining($0.remainingPercent)
-            } ?? "—"
+            // Claude's own row shows `compactQuotaValue`; this field keeps its rule
+            // of naming the percent only while it is current.
+            if snapshot.provider == .claude, texts.isLastKnown { return "—" }
+            return texts.percent ?? "—"
         case .cost:
             return snapshot.usage.map { MetricFormatter.costUSD($0.today.estimatedCostUSD) } ?? "—"
         case .connectionStatus:

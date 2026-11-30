@@ -69,6 +69,11 @@ struct RestoredQuotaReadingPresentationTests {
 
         let settings = SettingsClaudeQuotaPresentation(snapshot: combined(snapshot, at: now), now: now)
         #expect(settings.value == popover)
+        #expect(settings.figure.percent == "64%")
+        #expect(settings.figure.isLastKnown)
+        #expect(settings.figure.sourceText == "Claude usage")
+        #expect(settings.figure.lastCheckedText == popover.quotaLastCheckedText)
+        #expect(settings.figure.awaitingText == nil)
 
         let dashboard = SystemDashboardPresentation(snapshot: combined(snapshot, at: now), configuration: .init(), now: now)
         let row = try #require(dashboard.ai.first { $0.provider == .claude })
@@ -102,7 +107,7 @@ struct RestoredQuotaReadingPresentationTests {
         #expect(restoredRow == inSessionRow)
     }
 
-    @Test func codexShowsTheRestoredReadingWithTheStaleLabelAndNoLastKnownText() async throws {
+    @Test func codexShowsTheRestoredReadingAsLastKnownWithItsCheckedTime() async throws {
         let snapshot = await restored(.codex, try codexQuota())
         #expect(snapshot.quotaStatus == .stale(lastSuccessfulAt: restoredAt))
 
@@ -121,8 +126,13 @@ struct RestoredQuotaReadingPresentationTests {
         #expect(row.value == "70%")
         #expect(row.quotaStatus == .stale)
         #expect(row.statusText == "Stale")
-        #expect(!row.quotaIsLastKnown)
-        #expect(row.compactQuotaLabel == "Quota remaining")
+        #expect(row.quotaIsLastKnown)
+        #expect(row.caption == "Last known")
+        #expect(row.compactQuotaLabel == "Last known")
+        #expect(row.quotaLastKnownRemaining == nil)
+        #expect(row.quotaLastCheckedText
+            == DateFormatter.localizedString(from: restoredAt, dateStyle: .medium, timeStyle: .short))
+        #expect(row.quotaAwaitingText == nil)
     }
 
     private func afterFailure(
@@ -170,20 +180,26 @@ struct RestoredQuotaReadingPresentationTests {
         #expect(popover.authenticationAction == nil)
     }
 
-    // Spec §2: the menu bar is unchanged. It shows the restored percent with no
-    // label, as it already shows an aged in-session value.
-    @Test func theMenuBarShowsTheRestoredPercentUnlabelled() async throws {
+    // The live menu bar (spec 2026-11-30 "label last-known quota" §5): a restored
+    // percent is dimmed, marked in the plain title and named in the tooltip.
+    @Test func theMenuBarDimsTheRestoredPercentAndNamesItLastKnown() async throws {
         let claude = await restored(.claude, try claudeQuota())
         let codex = await restored(.codex, try codexQuota())
-        let configuration = ModuleConfiguration(defaults: try freshDefaults())
-        configuration.claude = ModuleSettings(isEnabled: true, metric: .quotaRemaining)
-        configuration.codex = ModuleSettings(isEnabled: true, metric: .quotaRemaining)
+        var configuration = SystemMonitorConfiguration()
+        configuration.visibleModules = [.ai]
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
 
-        #expect(MenuBarTitleRenderer.render(
-            module: .claude, snapshot: claude, allSnapshots: [claude, codex], configuration: configuration) == "Claude 64%")
-        #expect(MenuBarTitleRenderer.render(
-            module: .codex, snapshot: codex, allSnapshots: [claude, codex], configuration: configuration) == "Codex 70%")
-        #expect(MenuBarTitleRenderer.render(
-            module: .overview, snapshot: nil, allSnapshots: [claude, codex], configuration: configuration) == "AI 64%")
+        let rendered = MenuBarDashboardRenderer.render(
+            snapshot: CombinedUsageSnapshot(system: nil, providers: [claude, codex], capturedAt: now, systemAvailability: [:]),
+            configuration: configuration, availableWidth: 240,
+            now: now, calendar: calendar, locale: Locale(identifier: "en_GB"))
+
+        #expect(rendered.segments.map(\.label) == ["Claude"])
+        #expect(rendered.segments.map(\.primary.text) == ["64%"])
+        #expect(rendered.segments.map(\.primary.isDimmed) == [true])
+        #expect(rendered.tooltip.contains("Claude 64%, last known, checked 08:00"))
+        #expect(rendered.tooltip.contains("Codex 70%, last known, checked 08:00"))
+        #expect(rendered.textCandidates.contains { $0.contains("64%?") })
     }
 }

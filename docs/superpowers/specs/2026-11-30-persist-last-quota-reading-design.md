@@ -31,7 +31,8 @@ since v0.3.12.
   (Gemini and Grok were named; adding them is a separate project) needs no format change.
 - **Menu bar unchanged.** It shows a restored percent unlabelled, as it already shows an aged
   in-session value. The open item "the menu bar and Overview show last-known values unlabelled"
-  (`docs/HANDOFF.md`) is the next change and will cover both cases.
+  (`docs/HANDOFF.md`) is the next change and will cover both cases. *Superseded 2026-11-30 by
+  `2026-11-30-label-last-known-quota-design.md`.*
 
 ## 3. Storage
 
@@ -89,7 +90,7 @@ since v0.3.12.
 | Consumer | Behaviour | Change |
 |---|---|---|
 | Popover, dashboard, Settings | Claude: existing "Last known" path, since status is not fresh. Codex: the existing "Stale" label with no "Last known" text, normally replaced within seconds by the startup refresh | Tests only |
-| Menu bar | Restored percent shown unlabelled (§2) | None |
+| Menu bar | Restored percent shown unlabelled (§2). *Superseded 2026-11-30 by `2026-11-30-label-last-known-quota-design.md`, which also gives the Codex row above "Last known" and its checked time.* | None |
 | Snapshot export | State `stale` with the original time | None |
 | Quota alerts | Require a fresh value, so a restored one never fires or sets a baseline; the first live reading is baseline-only, as today | None |
 | Claude schedule | Off, or paused while Claude is hidden: nothing runs. On: the startup run records its start after any reset that has already passed, so no extra run follows; a restored reset still ahead starts one reset run when it passes, only if no success replaced the reading first, under the 5-minute floor and backoff, as in-session. This holds with or without the timed 15-minute run, which a separate change removes | None |

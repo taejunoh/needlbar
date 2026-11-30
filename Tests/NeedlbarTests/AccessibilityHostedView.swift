@@ -10,6 +10,8 @@ final class AccessibilityHostedView {
     struct Item: CustomStringConvertible {
         let role: String
         let label: String
+        /// A plain `Text` carries its words here, not in its label.
+        var value = ""
         var description: String { "\(role)|\(label)" }
     }
 
@@ -61,6 +63,9 @@ final class AccessibilityHostedView {
 
     var buttons: [String] { items.filter { $0.role == "AXButton" }.map(\.label) }
 
+    /// The words of every plain text on screen, in order.
+    var staticTexts: [String] { items.filter { $0.role == "AXStaticText" }.map(\.value) }
+
     func press(_ title: String) throws {
         let button = try #require(nodes.first { $0.item.role == "AXButton" && $0.item.label == title })
         let pressed = (button.node as? NSAccessibilityButton)?.accessibilityPerformPress()
@@ -79,7 +84,8 @@ final class AccessibilityHostedView {
         guard depth < 40, let node = element as? NSObject else { return }
         let role = (node.value(forKey: "accessibilityRole") as? String) ?? ""
         let label = (node.value(forKey: "accessibilityLabel") as? String) ?? ""
-        if !(node is NSView) { items.append((Item(role: role, label: label), node)) }
+        let value = (node.value(forKey: "accessibilityValue") as? String) ?? ""
+        if !(node is NSView) { items.append((Item(role: role, label: label, value: value), node)) }
         for child in (node.value(forKey: "accessibilityChildren") as? [Any]) ?? [] {
             walk(child, into: &items, depth: depth + 1)
         }

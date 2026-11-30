@@ -258,9 +258,9 @@ durations (STATUS, 2026-11-12): the median rose to about 8.1 s and two runs were
 *Superseded 2026-11-20:* how a signed-out `claude` reports itself in this mode is no longer open;
 see "Plan usage unavailable" above. Still open: the same observation on a
 Developer ID build including the widget's Claude row, whether `/usage` has its own rate limit, and
-an observed login renewal. Also open: when Codex is failing, each dashboard open retries Codex; the
-menu bar and Overview show last-known values unlabelled; and only the three fixed install paths are
-found.
+an observed login renewal. Also open: when Codex is failing, each dashboard open retries Codex; and
+only the three fixed install paths are found. *Closed 2026-11-30 (prepared, not released):* "the
+menu bar and Overview show last-known values unlabelled"; see "Last-known quota labelled" below.
 
 **Release gate (spec §11):** on 2026-11-15 the user decided the terms question in spec §3: ship on
 a stated reading and ask Anthropic at the same time. The reading is in the README section "Claude
@@ -305,7 +305,8 @@ reading within milliseconds.
   success replaces it. Loading never throws: a missing, broken, oversized or other-version file, an
   unknown provider or window, and a time in the future are dropped.
 - **Shown.** Claude: **Last known** in the popover, dashboard and Settings, even for a reading a
-  minute old. Codex: the **Stale** label until its startup check. Widget: "Last checked", then
+  minute old. Codex: the **Stale** label until its startup check (*superseded 2026-11-30, prepared,
+  not released:* **Last known** with its checked time beside it; see the next section). Widget: "Last checked", then
   "Awaiting fresh reading" after the reset, and "Sign in to Claude Code" after a signed-out check.
   Export: state `stale`. Alerts ignore it. The Claude schedule treats a restored reset like any
   shown reset, and while automatic checks are off nothing runs. No age limit (user decision,
@@ -314,13 +315,48 @@ reading within milliseconds.
   not saved, so a restored Codex window shows its default title until the next check.
 - **Next change (user decision, 2026-11-30).** The open item above, "the menu bar and Overview show
   last-known values unlabelled", which now also covers a restored value: with automatic checks off
-  the menu bar can show an old Claude percent until **Check now**.
+  the menu bar can show an old Claude percent until **Check now**. *Done 2026-11-30 (prepared, not
+  released):* see the next section.
 - **Not yet seen on an installed build:** a quit and relaunch with the widget and the Claude row
-  keeping the reading; Codex's **Stale** label before its startup check lands. After installing,
+  keeping the reading; the Codex row's **Last known · Stale** before its startup check lands. After installing,
   stop the old widget process by its process ID first (STATUS, 2026-11-13). `.stale` is a quota
   status no production path produced before, so its rendering is first exercised here.
 - **Smoke runs.** A `make smoke` run restores from and rewrites the real last-readings file, as it
   already does the alert ledger.
+
+## Last-known quota labelled in the menu bar, dashboard and Settings (2026-11-30, prepared, not released)
+
+Design: `docs/superpowers/specs/2026-11-30-label-last-known-quota-design.md`. Plan:
+`docs/superpowers/plans/2026-11-30-label-last-known-quota.md`. Before this change the menu bar
+showed a fresh, an aged, a restored and a since-reset percent as the same figure.
+
+- **One figure.** `ProviderQuotaFigureSelector` (`Sources/NeedlbarCore/Presentation`) gives each
+  provider the lowest window that is still valid and says whether it is current or last known. A
+  reading whose limit reset after it was taken is left out; one taken at or after its reset time is
+  kept. A lower last-known window outranks a current higher one (user decision, 2026-11-30).
+  `QuotaFigureTexts` (app target) turns the figure into the words the dashboard row and Settings
+  share.
+- **Menu bar.** A last-known figure is drawn at 55% strength inside the template image, with no
+  change of width. The tooltip, which is also the VoiceOver label, reads like "Claude 64%, last
+  known, checked 14:05", or "Claude —, awaiting fresh reading" after every shown limit has reset.
+  The rare plain-text title marks the figure with a trailing "?".
+- **Dashboard.** The Codex row says **Last known** in place of "Quota remaining", with **Last
+  checked** and the time. Both rows gain an **Awaiting fresh reading** line under the caption, with
+  the window's name in front when another window still shows. The Claude row now shows the lowest
+  valid window instead of preferring a current one.
+- **Settings.** The Claude row's quota, source, last-known and last-checked lines come from the
+  same figure, with the same awaiting line. "Quota unavailable", the failure reason and Fable still
+  come from `ProviderPopoverPresentation`, so a last-known figure shown beside a current window
+  carries no reason line.
+- **Unchanged.** The widget (its time formatter became public and nothing else), the snapshot
+  export, alerts, the Claude schedule and the saved file. `HeadlineQuotaSelector`,
+  `MenuBarTitleRenderer`, `OverviewPopoverView` and `ProviderPopoverView` keep the old rule; nothing
+  in the app shows the last three, and deleting them is a backlog line in the roadmap.
+- **Not yet seen on an installed build:** whether the dimmed figure is readable at its 11-point
+  size in a light and a dark menu bar, on an inactive display and with Increase Contrast on; the
+  tooltip and what VoiceOver says, including for "—"; the Codex row before its startup check lands;
+  a reset passing while the panel is open; Settings beside the panel row. If 55% is too faint or
+  too close to full strength, the value changes only with the user's agreement.
 
 ## CI runners
 
