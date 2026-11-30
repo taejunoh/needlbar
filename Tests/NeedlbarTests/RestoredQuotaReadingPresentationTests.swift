@@ -69,6 +69,11 @@ struct RestoredQuotaReadingPresentationTests {
 
         let settings = SettingsClaudeQuotaPresentation(snapshot: combined(snapshot, at: now), now: now)
         #expect(settings.value == popover)
+        #expect(settings.figure.percent == "64%")
+        #expect(settings.figure.isLastKnown)
+        #expect(settings.figure.sourceText == "Claude usage")
+        #expect(settings.figure.lastCheckedText == popover.quotaLastCheckedText)
+        #expect(settings.figure.awaitingText == nil)
 
         let dashboard = SystemDashboardPresentation(snapshot: combined(snapshot, at: now), configuration: .init(), now: now)
         let row = try #require(dashboard.ai.first { $0.provider == .claude })

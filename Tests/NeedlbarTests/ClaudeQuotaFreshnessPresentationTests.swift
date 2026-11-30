@@ -161,6 +161,9 @@ private final class TwoFrameQuotaClock: ClockLike, @unchecked Sendable {
                          dashboardClaude?.fable?.isLastKnown ?? false]
                     == (superseded ? [false, state[1]] : state), "\(name)")
                 #expect(dashboardClaude?.quotaAwaitingText == (superseded ? "Awaiting fresh reading" : nil), "\(name)")
+                #expect(settings.figure.awaitingText == (superseded ? "Awaiting fresh reading" : nil), "\(name)")
+                #expect(settings.figure.percent
+                    == (superseded ? nil : popover.headlineQuotaRemaining ?? popover.lastKnownQuotaRemaining), "\(name)")
                 #expect(dashboardClaude?.compactQuotaValue
                     == (superseded ? "—" : popover.headlineQuotaRemaining ?? popover.lastKnownQuotaRemaining ?? "—"), "\(name)")
                 #expect(overview.providerRows.first { $0.provider == .claude }?.quotaIsLastKnown == state[0], "\(name)")
