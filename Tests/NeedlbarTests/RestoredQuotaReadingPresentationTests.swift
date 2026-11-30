@@ -125,6 +125,51 @@ struct RestoredQuotaReadingPresentationTests {
         #expect(row.compactQuotaLabel == "Quota remaining")
     }
 
+    private func afterFailure(
+        _ provider: ProviderID, _ quota: QuotaSnapshot, status: DataStatus, restore: Bool
+    ) async -> ProviderSnapshot {
+        let clock = now
+        let store = ProviderSnapshotStore(now: { clock })
+        if restore {
+            await store.restoreQuota(quota, for: provider, lastSuccessfulAt: restoredAt)
+        } else {
+            await store.applyQuota(quota, for: provider, at: restoredAt)
+        }
+        await store.markQuotaFailure(for: provider, status: status, claudeFailureReason: nil, at: now)
+        return await store.snapshot(for: provider)
+    }
+
+    @Test func aCodexSignInLapseWithAKeptValueStillOffersSignIn() async throws {
+        for restore in [true, false] {
+            let snapshot = await afterFailure(.codex, try codexQuota(), status: .requiresAuthentication, restore: restore)
+            #expect(snapshot.quotaStatus == .error(
+                message: DataStatus.authenticationRequiredMessage, lastSuccessfulAt: restoredAt))
+
+            let popover = ProviderPopoverPresentation(snapshot: snapshot, now: now)
+            #expect(popover.quotaWindows.count == 2)
+            #expect(popover.requiresProviderSignIn)
+            #expect(popover.authenticationAction == .browserLogin(title: "Sign in with ChatGPT"))
+        }
+    }
+
+    @Test func aClaudeSignInLapseWithAKeptValueNeverOffersAProviderSignIn() async throws {
+        for restore in [true, false] {
+            let snapshot = await afterFailure(.claude, try claudeQuota(), status: .requiresAuthentication, restore: restore)
+            let popover = ProviderPopoverPresentation(snapshot: snapshot, now: now)
+            #expect(!popover.requiresProviderSignIn)
+            #expect(popover.authenticationAction != .browserLogin(title: "Sign in with ChatGPT"))
+        }
+    }
+
+    @Test func anotherCodexErrorWithAKeptValueDoesNotOfferSignIn() async throws {
+        let snapshot = await afterFailure(
+            .codex, try codexQuota(), status: .error(message: "Refresh failed.", lastSuccessfulAt: nil), restore: true)
+        let popover = ProviderPopoverPresentation(snapshot: snapshot, now: now)
+        #expect(popover.quotaFreshness == .error)
+        #expect(!popover.requiresProviderSignIn)
+        #expect(popover.authenticationAction == nil)
+    }
+
     // Spec §2: the menu bar is unchanged. It shows the restored percent with no
     // label, as it already shows an aged in-session value.
     @Test func theMenuBarShowsTheRestoredPercentUnlabelled() async throws {

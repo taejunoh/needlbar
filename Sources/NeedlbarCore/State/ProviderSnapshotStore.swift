@@ -333,7 +333,7 @@ public actor ProviderSnapshotStore {
             return .stale(lastSuccessfulAt: lastSuccessfulAt)
         case .requiresAuthentication:
             return .error(
-                message: "Authentication is required.",
+                message: DataStatus.authenticationRequiredMessage,
                 lastSuccessfulAt: stream.lastSuccessfulAt
             )
         case .unavailable:

@@ -74,9 +74,11 @@ public struct ProviderPopoverPresentation: Equatable, Sendable {
     public let fableIsLastKnown: Bool
     public let fableLastCheckedText: String?
     public let hasRecentClaudeQuota: Bool
+    private let quotaNeedsSignIn: Bool
 
     public init(snapshot: ProviderSnapshot, now: Date = .now) {
         provider = snapshot.provider
+        quotaNeedsSignIn = snapshot.quotaStatus.isAuthenticationRequired
         tokensToday = snapshot.usage.map { MetricFormatter.tokens($0.today.totalTokens) }
         estimatedCostToday = snapshot.usage.map { MetricFormatter.costUSD($0.today.estimatedCostUSD) }
         inputTokens = snapshot.usage.map { MetricFormatter.tokens($0.today.inputTokens) }
@@ -159,7 +161,7 @@ public struct ProviderPopoverPresentation: Equatable, Sendable {
     }
 
     public var requiresProviderSignIn: Bool {
-        provider != .claude && quotaFreshness == .requiresAuthentication
+        provider != .claude && quotaNeedsSignIn
     }
 
     public var freshnessSummary: String {
