@@ -284,6 +284,172 @@ struct ClaudeUsageProbeCoordinatorTests {
         await harness.coordinator.stop()
     }
 
+    // MARK: - A dashboard open (spec 2026-11-30 "check on open")
+
+    @Test func openingTheDashboardStartsOneRunAfterTheFloor() async throws {
+        let harness = Harness()
+        await harness.startedAndIdle()
+        await harness.advance(minutes: 5)
+        await harness.other.waitUntilCallCount(2) // Codex and Cursor's own five-minute refresh.
+        await harness.coordinator.dashboardOpened()
+        await harness.probe.waitUntilCallCount(2)
+        await harness.waitUntilCompletedRuns(2)
+        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup, .dashboardOpened])
+        #expect(harness.probe.startTimes.map { $0.timeIntervalSince(Self.start) } == [0, 300])
+        await settle(watchingFor: { harness.other.callCount > 2 })
+        #expect(harness.other.callCount == 2, "an open reaches Claude only")
+        // No timed run follows it.
+        await harness.advance(minutes: 4)
+        await settle(watchingFor: { harness.probe.callCount > 2 })
+        #expect(harness.probe.callCount == 2)
+        await harness.coordinator.stop()
+    }
+
+    @Test func anOpenInsideTheFloorStartsNoRunThenOrLater() async throws {
+        let harness = Harness()
+        await harness.startedAndIdle()
+        await harness.advance(minutes: 1)
+        await harness.coordinator.dashboardOpened()
+        await settle(watchingFor: { harness.probe.callCount > 1 })
+        #expect(harness.probe.callCount == 1)
+        // Dropped, not delayed: an hour of ticks starts nothing.
+        await harness.advance(minutes: 60)
+        await settle(watchingFor: { harness.probe.callCount > 1 })
+        #expect(harness.probe.callCount == 1)
+        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup])
+        // The next open is a new request, and it runs.
+        await harness.coordinator.dashboardOpened()
+        await harness.probe.waitUntilCallCount(2)
+        await harness.waitUntilCompletedRuns(2)
+        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup, .dashboardOpened])
+        await harness.coordinator.stop()
+    }
+
+    @Test func anOpenWhileARunIsInFlightIsDroppedAndNoRunFollowsIt() async throws {
+        let harness = Harness()
+        await harness.startedAndIdle()
+        await harness.advance(minutes: 6)
+        harness.probe.holdNext()
+        await harness.coordinator.manualRefresh()
+        await harness.probe.waitUntilHeld()
+        await harness.coordinator.dashboardOpened()
+        harness.probe.release()
+        await harness.waitUntilCompletedRuns(2)
+        await settle(watchingFor: { harness.probe.callCount > 2 })
+        #expect(harness.probe.callCount == 2, "nothing starts when the held run ends")
+        await harness.advance(minutes: 60)
+        await settle(watchingFor: { harness.probe.callCount > 2 })
+        #expect(harness.probe.callCount == 2)
+        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup, .manual])
+        await harness.coordinator.stop()
+    }
+
+    @Test func anOpenDuringBackoffStartsNoRunAndNoneWhenItEnds() async throws {
+        let harness = Harness()
+        harness.probe.script(.result(providerUnavailable()))
+        harness.probe.script(.result(providerUnavailable()))
+        await harness.startedAndIdle()
+        // Six minutes on, the five-minute backoff and the floor have both passed.
+        await harness.advance(minutes: 6)
+        await harness.coordinator.dashboardOpened()
+        await harness.probe.waitUntilCallCount(2)
+        await harness.waitUntilCompletedRuns(2)
+        // That run failed too, so the backoff is now ten minutes. Six minutes
+        // later the floor has passed and the backoff has not.
+        await harness.advance(minutes: 6)
+        await harness.coordinator.dashboardOpened()
+        await settle(watchingFor: { harness.probe.callCount > 2 })
+        #expect(harness.probe.callCount == 2)
+        await harness.advance(minutes: 60)
+        await settle(watchingFor: { harness.probe.callCount > 2 })
+        #expect(harness.probe.callCount == 2, "nothing starts when the backoff ends")
+        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup, .dashboardOpened])
+        await harness.coordinator.stop()
+    }
+
+    @Test func withAutomaticRunsOffOpeningTheDashboardStartsNothing() async throws {
+        let harness = Harness(automaticRuns: false)
+        await harness.startedWithoutARun()
+        await harness.coordinator.dashboardOpened()
+        await harness.advance(minutes: 10)
+        await harness.coordinator.dashboardOpened()
+        await harness.advance(minutes: 45)
+        await settle(watchingFor: { harness.probe.callCount > 0 })
+        #expect(harness.probe.callCount == 0)
+        #expect(harness.events.values.isEmpty)
+        await harness.coordinator.stop()
+    }
+
+    // Hiding Claude from the menu bar and the dashboard turns the same flag off.
+    @Test func afterAutomaticRunsAreTurnedOffAnOpenStartsNothing() async throws {
+        let harness = Harness()
+        await harness.startedAndIdle()
+        await harness.advance(minutes: 6)
+        await harness.coordinator.setClaudeAutomaticRunsAllowed(false)
+        await harness.coordinator.dashboardOpened()
+        await harness.advance(minutes: 45)
+        await settle(watchingFor: { harness.probe.callCount > 1 })
+        #expect(harness.probe.callCount == 1)
+        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup])
+        await harness.coordinator.stop()
+    }
+
+    @Test func anOpenAfterAPassedResetReplacesTheResetRun() async throws {
+        let reset = Self.start.addingTimeInterval(600)
+        let harness = Harness()
+        harness.probe.script(.result(try weeklyQuota(resetsAt: reset)))
+        harness.probe.script(.result(try weeklyQuota(resetsAt: reset.addingTimeInterval(604_800))))
+        await harness.startedAndIdle()
+        // The clock passes the displayed reset without waking the tick.
+        harness.clock.setNowWithoutWakingSleepers(Self.start.addingTimeInterval(700))
+        await harness.coordinator.dashboardOpened()
+        await harness.probe.waitUntilCallCount(2)
+        await harness.waitUntilCompletedRuns(2)
+        #expect(harness.events.values.last?.trigger == .dashboardOpened)
+        await harness.advance(minutes: 60)
+        await settle(watchingFor: { harness.probe.callCount > 2 })
+        #expect(harness.probe.callCount == 2, "the run that started after the reset covered it")
+        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup, .dashboardOpened])
+        await harness.coordinator.stop()
+    }
+
+    @Test func checkNowJoinsAnOpenTriggeredRunInFlight() async throws {
+        let harness = Harness()
+        await harness.startedAndIdle()
+        await harness.advance(minutes: 6)
+        harness.probe.holdNext()
+        await harness.coordinator.dashboardOpened()
+        await harness.probe.waitUntilHeld()
+        await harness.coordinator.manualRefresh()
+        harness.probe.release()
+        await harness.waitUntilCompletedRuns(2)
+        await settle(watchingFor: { harness.probe.callCount > 2 })
+        #expect(harness.probe.callCount == 2)
+        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup, .dashboardOpened])
+        await harness.coordinator.stop()
+    }
+
+    @Test func withoutAClaudeRepositoryAnOpenDoesNothing() async throws {
+        let harness = Harness(claudeRepository: false)
+        await harness.coordinator.start()
+        await harness.other.waitUntilCallCount(1)
+        await harness.coordinator.dashboardOpened()
+        await settle(watchingFor: { harness.probe.callCount > 0 })
+        #expect(harness.probe.callCount == 0)
+        #expect(harness.events.values.isEmpty)
+        await harness.coordinator.stop()
+    }
+
+    @Test func anOpenBeforeStartDoesNothing() async throws {
+        let harness = Harness()
+        await harness.coordinator.dashboardOpened()
+        await settle(watchingFor: { harness.probe.callCount > 0 })
+        #expect(harness.probe.callCount == 0)
+        await harness.startedAndIdle()
+        #expect(harness.probe.triggersSeen(in: harness.events) == [.startup])
+        await harness.coordinator.stop()
+    }
+
     // MARK: - Manual
 
     @Test func manualRefreshSkipsTheIntervalAndBackoff() async throws {

@@ -254,6 +254,14 @@ public actor RefreshCoordinator {
         requestQuotaRefresh(trigger: .popover)
     }
 
+    /// The dashboard panel was shown. With automatic Claude runs allowed this
+    /// starts one `/usage` run, under the five-minute floor and the backoff. The
+    /// schedule drops a refused request, so nothing starts later. It reaches no
+    /// other provider: `popoverOpened()` still serves those.
+    public func dashboardOpened() {
+        requestClaudeUsageProbe(trigger: .dashboardOpened)
+    }
+
     /// Turns automatic Claude runs on or off. Manual runs are never affected.
     /// While stopped it only stores the value, which `start()` then uses. Turning
     /// off drops queued and delayed runs and leaves a run in flight alone: it ends
@@ -604,7 +612,7 @@ public actor RefreshCoordinator {
         }
         // Every failure, whatever its code, starts the backoff and nothing else:
         // no run follows it. The next run is Check now, startup, turning automatic
-        // runs on or showing Claude again, or a reset.
+        // runs on or showing Claude again, opening the dashboard, or a reset.
         claudeUsageSchedule.recordFailure(trigger: trigger, at: date)
     }
 
