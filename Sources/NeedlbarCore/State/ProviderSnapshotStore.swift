@@ -111,6 +111,26 @@ public actor ProviderSnapshotStore {
         publishUpdates()
     }
 
+    /// Puts back a reading kept from an earlier launch (spec 2026-11-30 §4). It keeps
+    /// its own time and reads as `.stale`, so every surface shows it as last known and
+    /// no alert treats it as new: the revision does not move and no alert signal is
+    /// sent. It does nothing once this provider's quota has a value, a time or a
+    /// failure, so it can never replace a live reading.
+    public func restoreQuota(_ quota: QuotaSnapshot, for provider: ProviderID, lastSuccessfulAt: Date) {
+        var state = state(for: provider, timestamp: lastSuccessfulAt)
+        guard state.quota.value == nil,
+              state.quota.lastSuccessfulAt == nil,
+              state.quota.latestFailure == nil else { return }
+        state.quota.value = quota
+        state.quota.lastSuccessfulAt = lastSuccessfulAt
+        state.quota.latestFailure = .stale(lastSuccessfulAt: lastSuccessfulAt)
+        // Usage may already have moved `updatedAt` on; it never goes back.
+        state.updatedAt = state.everUpdated ? max(state.updatedAt, lastSuccessfulAt) : lastSuccessfulAt
+        state.everUpdated = true
+        states[provider] = state
+        publishUpdates()
+    }
+
     /// Status-line observations do not change direct quota freshness, errors, alerts, widgets, or exports.
     public func applyClaudeStatusLineQuota(_ incoming: StatusLineQuotaRecord) {
         guard incoming.schemaVersion == StatusLineQuotaRecord.currentSchemaVersion else { return }
