@@ -102,7 +102,7 @@ struct RestoredQuotaReadingPresentationTests {
         #expect(restoredRow == inSessionRow)
     }
 
-    @Test func codexShowsTheRestoredReadingWithTheStaleLabelAndNoLastKnownText() async throws {
+    @Test func codexShowsTheRestoredReadingAsLastKnownWithItsCheckedTime() async throws {
         let snapshot = await restored(.codex, try codexQuota())
         #expect(snapshot.quotaStatus == .stale(lastSuccessfulAt: restoredAt))
 
@@ -121,8 +121,13 @@ struct RestoredQuotaReadingPresentationTests {
         #expect(row.value == "70%")
         #expect(row.quotaStatus == .stale)
         #expect(row.statusText == "Stale")
-        #expect(!row.quotaIsLastKnown)
-        #expect(row.compactQuotaLabel == "Quota remaining")
+        #expect(row.quotaIsLastKnown)
+        #expect(row.caption == "Last known")
+        #expect(row.compactQuotaLabel == "Last known")
+        #expect(row.quotaLastKnownRemaining == nil)
+        #expect(row.quotaLastCheckedText
+            == DateFormatter.localizedString(from: restoredAt, dateStyle: .medium, timeStyle: .short))
+        #expect(row.quotaAwaitingText == nil)
     }
 
     private func afterFailure(

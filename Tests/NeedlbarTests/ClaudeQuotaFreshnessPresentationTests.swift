@@ -154,8 +154,15 @@ private final class TwoFrameQuotaClock: ClockLike, @unchecked Sendable {
                 let state = [popover.quotaIsLastKnown, popover.fableIsLastKnown]
                 frames.append(state)
                 #expect([settings.value.quotaIsLastKnown, settings.value.fableIsLastKnown] == state, "\(name)")
+                // The dashboard row drops a reading that its reset has superseded
+                // (spec 2026-11-30 "label last-known quota" §6); the popover does not.
+                let superseded = name == "direct reset" && state[0]
                 #expect([dashboardClaude?.quotaIsLastKnown ?? false,
-                         dashboardClaude?.fable?.isLastKnown ?? false] == state, "\(name)")
+                         dashboardClaude?.fable?.isLastKnown ?? false]
+                    == (superseded ? [false, state[1]] : state), "\(name)")
+                #expect(dashboardClaude?.quotaAwaitingText == (superseded ? "Awaiting fresh reading" : nil), "\(name)")
+                #expect(dashboardClaude?.compactQuotaValue
+                    == (superseded ? "—" : popover.headlineQuotaRemaining ?? popover.lastKnownQuotaRemaining ?? "—"), "\(name)")
                 #expect(overview.providerRows.first { $0.provider == .claude }?.quotaIsLastKnown == state[0], "\(name)")
                 #expect(overview.headlineQuotaRemaining == expectedRemaining, "\(name)")
                 #expect(dashboard.history == history)

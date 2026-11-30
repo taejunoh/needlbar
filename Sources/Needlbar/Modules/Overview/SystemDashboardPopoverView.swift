@@ -417,6 +417,11 @@ public struct SystemDashboardPopoverView: View {
                 }
             }
             .font(.caption2)
+            if let awaiting = provider.quotaAwaitingText {
+                Text(awaiting)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
 
             if let action = provider.action,
                case .openClaudeUsage = action,
@@ -548,13 +553,18 @@ public struct SystemDashboardPopoverView: View {
                 }
             }
             .font(.caption2)
+            if let awaiting = provider.quotaAwaitingText {
+                Text(awaiting)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
             if let source = provider.quotaSourceText {
                 Text(source)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
-            if provider.quotaIsLastKnown {
-                Text(provider.quotaLastKnownRemaining.map { "Last known · \($0) remaining" } ?? "Last known")
+            if let remaining = provider.quotaLastKnownRemaining {
+                Text("Last known · \(remaining) remaining")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
