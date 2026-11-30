@@ -14,7 +14,7 @@ struct ClaudeAutomaticChecksSettingsTests {
         #expect(ClaudeAutomaticChecksCopy.turnOn == "Turn on")
         #expect(ClaudeAutomaticChecksCopy.settingsToggle == "Check Claude quota automatically")
         #expect(ClaudeAutomaticChecksCopy.settingsCaption(enabled: false, claudeShown: true)
-            == "Runs /usage in your Claude Code when Needlbar starts and after a limit resets. Off: only when you click Check now.")
+            == "Runs /usage in your Claude Code when Needlbar starts, when you open the dashboard and after a limit resets. Off: only when you click Check now.")
         #expect(ClaudeAutomaticChecksCopy.settingsCaption(enabled: true, claudeShown: true)
             == ClaudeAutomaticChecksCopy.settingsCaption(enabled: false, claudeShown: true))
         #expect(ClaudeAutomaticChecksCopy.settingsCaption(enabled: false, claudeShown: false)
