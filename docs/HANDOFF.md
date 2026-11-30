@@ -215,7 +215,7 @@ automatic runs after a failed one stay. A failed run, a missing Claude Code and 
 unavailable all wait for the next run. The 20-minute freshness window is unchanged, so without the
 status line the Claude row usually shows last known with its checked time. The Settings caption and
 the first-run window text changed; the earlier paragraphs on cadence describe v0.3.15. Claude's
-provider icon is now the generic `sparkles` symbol and the Claude Spark PNG is removed, because the
+provider icon is now the generic `text.bubble.fill` symbol (chosen 2026-11-30 over `sparkles`, which the app also uses for "AI") and the Claude Spark PNG is removed, because the
 logo needs Anthropic's written permission. Not yet checked on a real machine.
 
 **Fable on the widget (2026-11-13, prepared, not released).** Design:
@@ -280,7 +280,7 @@ waiting for Anthropic's answer. *Reply 2026-11-30:* Support gave no ruling, quot
 Commercial Terms, Consumer Terms §3 and logo rules, could not approve the Claude logo, and pointed
 to the Contact Sales form (STATUS, 2026-11-30). The user then chose to remove the timed runs and
 the automatic retry (automatic checks stay opt-in and event-driven: start, turn on or show again,
-shown reset), replace the Claude logo with the generic `sparkles` symbol, and ask again. Those changes are in
+shown reset), replace the Claude logo with a generic symbol (now `text.bubble.fill`), and ask again. Those changes are in
 PR #67, not released. The Contact Sales form rejects gmail.com and serves only large deals, so on
 2026-11-30 the user instead replied to the Support agent asking that the questions go to the team
 that handles the terms; that answer is pending. If Anthropic objects, the §11 fallback applies.
@@ -318,7 +318,7 @@ reading within milliseconds.
   the menu bar can show an old Claude percent until **Check now**. *Done 2026-11-30 (prepared, not
   released):* see the next section.
 - **Not yet seen on an installed build:** a quit and relaunch with the widget and the Claude row
-  keeping the reading; Codex's **Stale** label before its startup check lands. After installing,
+  keeping the reading; the Codex row's **Last known · Stale** before its startup check lands. After installing,
   stop the old widget process by its process ID first (STATUS, 2026-11-13). `.stale` is a quota
   status no production path produced before, so its rendering is first exercised here.
 - **Smoke runs.** A `make smoke` run restores from and rewrites the real last-readings file, as it

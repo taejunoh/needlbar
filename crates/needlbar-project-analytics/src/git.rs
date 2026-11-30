@@ -416,6 +416,10 @@ mod tests {
 
     #[test]
     fn stopped_reader_returns_and_closes_its_pipe_while_a_writer_still_holds_it() {
+        // A child forked by a parallel process test holds a copy of this read end
+        // until it execs, so the write below could still find a reader. Run apart
+        // from the process fixtures (CI failure, 2026-11-30).
+        let _fixture_guard = process_fixture_guard();
         let (read_end, mut write_end) = std::io::pipe().unwrap();
         let stop = Arc::new(AtomicBool::new(false));
         let reader = spawn_reader(read_end, 8, stop.clone());
