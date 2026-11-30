@@ -199,17 +199,14 @@ public struct ProviderPopoverView: View {
     private var presentation: ProviderPopoverPresentation {
         ProviderPopoverPresentation(snapshot: snapshot, now: presentationNow)
     }
-    private let onRetry: () -> Void
     private let onAuthenticationAction: (ProviderAuthenticationAction) -> Bool
     @State private var claudeUsageOpenFailed = false
 
     public init(
         snapshot: ProviderSnapshot,
-        onRetry: @escaping () -> Void = {},
         onAuthenticationAction: @escaping (ProviderAuthenticationAction) -> Bool = { _ in false }
     ) {
         self.snapshot = snapshot
-        self.onRetry = onRetry
         self.onAuthenticationAction = onAuthenticationAction
     }
 
@@ -302,8 +299,6 @@ public struct ProviderPopoverView: View {
                         .foregroundStyle(.orange)
                         .accessibilityLabel("Couldn't open Claude usage. Try again.")
                 }
-            } else if presentation.requiresProviderSignIn {
-                Button("Retry", action: onRetry)
             }
         }
         .padding()
