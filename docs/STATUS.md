@@ -1,5 +1,18 @@
 # Needlbar Development Status
 
+## 2026-11-30 Provider icon polish (prepared, not released)
+
+- **Claude.** The provider icon is the SF Symbol `text.bubble.fill` instead of `sparkles`, which the
+  app also uses for its "AI" module and section, and whose light outline looked thin beside the
+  solid Cursor and Codex marks. Chosen by the user from rendered candidates in light and dark; the
+  four-point `sparkle` was rejected because it resembles another company's logo.
+- **Codex.** OpenAI's Blossom file is 716 px square with the mark in the middle 356 px, so it drew
+  at half the size of the Cursor mark. `ProviderBrandIcon.CatalogueEntry.imageScale` (2 for Codex)
+  enlarges the bundled image inside the 18 pt frame; the file and its manifest hash are unchanged,
+  and a fallback symbol is never scaled.
+- **Seen.** Settings sidebar via `NeedlbarSettingsStudioReview`, light and dark. The dashboard and
+  widget were not seen. Nothing was installed, tagged or released.
+
 ## 2026-11-30 Last quota reading kept across relaunches (prepared, not released)
 
 - **Problem.** Quota readings lived only in memory. At launch the widget publisher wrote an empty
@@ -44,7 +57,7 @@
   showing Claude again, and a shown reset; the 5-minute floor and the backoff that refuses automatic
   runs after a failure stay. The Settings caption and the first-run window say so. Freshness windows
   are unchanged, so a Claude reading shows as last known 20 minutes after a run unless the status
-  line has a newer value. Claude's provider icon is the generic `sparkles` symbol;
+  line has a newer value. Claude's provider icon is a generic symbol (`sparkles`, then `text.bubble.fill` from the follow-up below);
   `provider-brand-claude.png` is removed.
 - **Follow-up sent 2026-11-30.** The Contact Sales form rejects gmail.com addresses and says Sales
   serves only complex deals (500+ seats, BAAs), so it was not submitted. Instead the user replied
