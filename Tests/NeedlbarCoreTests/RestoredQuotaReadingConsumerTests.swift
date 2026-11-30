@@ -84,13 +84,29 @@ struct RestoredQuotaReadingConsumerTests {
         #expect(selected.fiveHour?.observedAt == restoredAt)
     }
 
-    // MARK: - Menu bar headline (spec §2: unchanged)
+    // MARK: - The quota figure (spec 2026-11-30 "label last-known quota" §3)
 
-    @Test func theHeadlineUsesTheRestoredPercentAsItDoesAnAgedInSessionOne() async throws {
+    @Test func theFigureIsTheRestoredPercentMarkedLastKnown() async throws {
         let store = try await restoredStore(now: now)
-        let headline = HeadlineQuotaSelector.mostConstrained(await store.snapshots(), now: now)
-        #expect(headline?.id == "claude.session")
-        #expect(headline?.remainingPercent == 64)
+        let claude = ProviderQuotaFigureSelector.select(snapshot: await store.snapshot(for: .claude), now: now)
+        #expect(claude.reading?.windowID == "claude.session")
+        #expect(claude.reading?.remainingPercent == 64)
+        #expect(claude.reading?.freshness == .lastKnown)
+        #expect(claude.reading?.checkedAt == restoredAt)
+        #expect(!claude.awaitsFreshReading)
+
+        let codex = ProviderQuotaFigureSelector.select(snapshot: await store.snapshot(for: .codex), now: now)
+        #expect(codex.reading?.windowID == "codex.secondary")
+        #expect(codex.reading?.remainingPercent == 70)
+        #expect(codex.reading?.freshness == .lastKnown)
+        #expect(codex.reading?.checkedAt == restoredAt)
+
+        // Once the session reset has passed, the restored session percent is gone.
+        let later = sessionReset.addingTimeInterval(1)
+        let afterReset = ProviderQuotaFigureSelector.select(snapshot: await store.snapshot(for: .claude), now: later)
+        #expect(afterReset.reading?.windowID == "claude.weekly")
+        #expect(afterReset.reading?.remainingPercent == 80)
+        #expect(afterReset.supersededByReset.map(\.windowID) == ["claude.session"])
     }
 
     // MARK: - Snapshot export
