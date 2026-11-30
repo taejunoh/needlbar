@@ -434,7 +434,7 @@ public actor RefreshCoordinator {
         case .scheduled:
             guard let scheduledDueAt, let last = backgroundAttemptClock.latest else { return true }
             return last < scheduledDueAt
-        case .startup, .manual, .popover, .windowReset, .automaticResumed:
+        case .startup, .manual, .popover, .windowReset, .automaticResumed, .dashboardOpened:
             return true
         }
     }

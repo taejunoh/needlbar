@@ -179,7 +179,7 @@ struct ClaudeUsageProbeScheduleTests {
 
     @Test func whileOffEveryAutomaticTriggerIsRefusedAndNothingIsLeftPending() {
         var schedule = ClaudeUsageProbeSchedule()
-        for trigger in [QuotaRefreshTrigger.startup, .windowReset, .automaticResumed] {
+        for trigger in [QuotaRefreshTrigger.startup, .windowReset, .automaticResumed, .dashboardOpened] {
             #expect(schedule.request(trigger, now: start, inFlight: false) == .none, "\(trigger)")
             #expect(schedule.request(trigger, now: start, inFlight: true) == .none, "\(trigger)")
             #expect(schedule.pendingTrigger == nil, "\(trigger)")
@@ -258,5 +258,105 @@ struct ClaudeUsageProbeScheduleTests {
         let before = schedule
         schedule.setAutomaticRunsEnabled(true)
         #expect(schedule == before)
+    }
+
+    // MARK: - A dashboard open (spec 2026-11-30 "check on open" §5)
+
+    @Test func anOpenStartsWhenTheFloorHasPassed() {
+        var schedule = ClaudeUsageProbeSchedule(automaticRunsEnabled: true)
+        #expect(schedule.request(.dashboardOpened, now: start, inFlight: false) == .start, "nothing has run yet")
+        schedule.recordStart(at: start)
+        #expect(schedule.request(.dashboardOpened, now: at(299), inFlight: false) == .none)
+        #expect(schedule.request(.dashboardOpened, now: at(300), inFlight: false) == .start)
+    }
+
+    @Test func theFloorCountsFromAnyStartIncludingAManualOne() {
+        var schedule = ClaudeUsageProbeSchedule(automaticRunsEnabled: true)
+        schedule.recordStart(at: start)
+        #expect(schedule.request(.manual, now: at(400), inFlight: false) == .start)
+        schedule.recordStart(at: at(400))
+        #expect(schedule.request(.dashboardOpened, now: at(699), inFlight: false) == .none)
+        #expect(schedule.request(.dashboardOpened, now: at(700), inFlight: false) == .start)
+    }
+
+    @Test func aRefusedOpenIsDroppedAndNeverBecomesDue() {
+        var schedule = ClaudeUsageProbeSchedule(automaticRunsEnabled: true)
+        schedule.recordStart(at: start)
+        #expect(schedule.request(.dashboardOpened, now: at(60), inFlight: false) == .none)
+        #expect(schedule.pendingTrigger == nil)
+        for seconds: TimeInterval in [300, 301, 900, 3_600, 86_400] {
+            #expect(schedule.dueTrigger(resetTimes: [], now: at(seconds), inFlight: false) == nil, "\(seconds)")
+        }
+    }
+
+    @Test func anOpenDuringARunInFlightIsDropped() {
+        var fresh = ClaudeUsageProbeSchedule(automaticRunsEnabled: true)
+        #expect(fresh.request(.dashboardOpened, now: start, inFlight: true) == .none)
+        #expect(fresh.pendingTrigger == nil)
+        #expect(fresh.dueTrigger(resetTimes: [], now: at(600), inFlight: false) == nil)
+
+        var started = ClaudeUsageProbeSchedule(automaticRunsEnabled: true)
+        started.recordStart(at: start)
+        #expect(started.request(.dashboardOpened, now: at(600), inFlight: true) == .none)
+        #expect(started.pendingTrigger == nil)
+        #expect(started.dueTrigger(resetTimes: [], now: at(600), inFlight: false) == nil)
+    }
+
+    @Test func anOpenDuringBackoffIsDroppedAndNothingFollowsTheBackoff() {
+        var schedule = ClaudeUsageProbeSchedule(automaticRunsEnabled: true)
+        schedule.recordStart(at: start)
+        schedule.recordFailure(trigger: .startup, at: start)
+        schedule.recordStart(at: at(300))
+        schedule.recordFailure(trigger: .windowReset, at: at(300))
+        #expect(schedule.backoffUntil == at(900), "the second failure waits ten minutes")
+        // At 700 s the floor from the start at 300 s has passed and the backoff has not.
+        #expect(schedule.request(.dashboardOpened, now: at(700), inFlight: false) == .none)
+        #expect(schedule.pendingTrigger == nil)
+        for seconds: TimeInterval in [899, 900, 901, 3_600, 86_400] {
+            #expect(schedule.dueTrigger(resetTimes: [], now: at(seconds), inFlight: false) == nil, "\(seconds)")
+        }
+        #expect(schedule.request(.dashboardOpened, now: at(900), inFlight: false) == .start,
+                "an open after the backoff is a new request")
+    }
+
+    @Test func aFailedOpenRunCountsTowardBackoff() {
+        var schedule = ClaudeUsageProbeSchedule(automaticRunsEnabled: true)
+        schedule.recordStart(at: start)
+        schedule.recordFailure(trigger: .dashboardOpened, at: start)
+        #expect(schedule.consecutiveAutomaticFailures == 1)
+        #expect(schedule.backoffUntil == at(300))
+        schedule.recordStart(at: at(300))
+        schedule.recordFailure(trigger: .dashboardOpened, at: at(300))
+        #expect(schedule.consecutiveAutomaticFailures == 2)
+        #expect(schedule.backoffUntil == at(900))
+    }
+
+    @Test func aRefusedOpenLeavesAPendingTriggerAlone() {
+        var schedule = ClaudeUsageProbeSchedule(automaticRunsEnabled: true)
+        schedule.recordStart(at: start)
+        #expect(schedule.request(.startup, now: at(60), inFlight: false) == .none)
+        #expect(schedule.pendingTrigger == .startup)
+        #expect(schedule.request(.dashboardOpened, now: at(120), inFlight: false) == .none)
+        #expect(schedule.pendingTrigger == .startup)
+        #expect(schedule.dueTrigger(resetTimes: [], now: at(300), inFlight: false) == .startup)
+    }
+
+    @Test func anAllowedOpenStartsWhileAnotherTriggerIsPendingAndItsStartClearsThatOne() {
+        var schedule = ClaudeUsageProbeSchedule(automaticRunsEnabled: true)
+        schedule.recordStart(at: start)
+        #expect(schedule.request(.startup, now: at(60), inFlight: false) == .none)
+        #expect(schedule.request(.dashboardOpened, now: at(300), inFlight: false) == .start)
+        schedule.recordStart(at: at(300))
+        #expect(schedule.pendingTrigger == nil, "one run serves both")
+    }
+
+    @Test func aPassedResetIsNotDueAfterAnOpenRunThatStartedAfterIt() {
+        var schedule = ClaudeUsageProbeSchedule(automaticRunsEnabled: true)
+        schedule.recordStart(at: start)
+        let reset = at(400)
+        #expect(schedule.request(.dashboardOpened, now: at(450), inFlight: false) == .start)
+        schedule.recordStart(at: at(450))
+        #expect(schedule.dueTrigger(resetTimes: [reset], now: at(750), inFlight: false) == nil)
+        #expect(schedule.dueTrigger(resetTimes: [reset], now: at(9_000), inFlight: false) == nil)
     }
 }

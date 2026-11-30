@@ -3,8 +3,8 @@ import Foundation
 /// When a `claude -p /usage` run may start. A value with no clock, process or
 /// store, owned by `RefreshCoordinator`. There is no timed run and no automatic
 /// retry: an automatic run starts at launch, when automatic runs are turned on
-/// or Claude is shown again, and after a shown limit resets. Everything else is
-/// a manual request.
+/// or Claude is shown again, when the dashboard is opened, and after a shown
+/// limit resets. Everything else is a manual request.
 struct ClaudeUsageProbeSchedule: Sendable, Equatable {
     enum Action: Equatable, Sendable {
         case start
@@ -44,6 +44,9 @@ struct ClaudeUsageProbeSchedule: Sendable, Equatable {
         // While off a refused request leaves nothing pending.
         guard automaticRunsEnabled else { return .none }
         guard !inFlight, automaticRunIsAllowed(now: now) else {
+            // An open is answered now or not at all. Queued, it would start later
+            // with nobody looking, which is a timed run.
+            if trigger == .dashboardOpened { return .none }
             // A refused resume is queued only when no run has started yet. Otherwise
             // a run started within the last five minutes, so its reading is current
             // and turning on right after Check now starts no second run.
