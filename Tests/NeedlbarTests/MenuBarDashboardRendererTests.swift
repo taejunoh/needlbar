@@ -79,7 +79,8 @@ import Testing
         quota: QuotaSnapshot(windows: (claude.quota?.windows ?? []) + [fable]),
         usageStatus: claude.usageStatus,
         quotaStatus: claude.quotaStatus,
-        updatedAt: claude.updatedAt
+        updatedAt: claude.updatedAt,
+        quotaLastSuccessfulAt: claude.quotaLastSuccessfulAt
     )
     let augmented = CombinedUsageSnapshot(
         system: baseline.system,
@@ -167,10 +168,11 @@ import Testing
     configuration.visibleModules = [.ai]
 
     let value = MenuBarDashboardRenderer.render(
-        snapshot: fixtureCombinedSnapshot(), configuration: configuration, availableWidth: 400
+        snapshot: fixtureCombinedSnapshot(), configuration: configuration, availableWidth: 400, now: fixtureNow
     )
 
     #expect(value.title.contains("AI CL 32%"))
+    #expect(!value.title.contains("?"))
     #expect(!value.title.contains("1.42M"))
 }
 
@@ -190,14 +192,16 @@ import Testing
     let r = MenuBarDashboardRenderer.render(
         snapshot: fixtureCombinedSnapshot(),
         configuration: fixtureMonitorConfiguration(),
-        availableWidth: 240
+        availableWidth: 240,
+        now: fixtureNow
     )
 
     #expect(r.segments.map(\.moduleID) == [.cpu, .memory, .ai])
     #expect(r.segments.map(\.label) == ["CPU", "RAM", "Claude"])
     #expect(r.segments.map(\.primary.text) == ["24%", "80%", "32%"])
+    #expect(r.segments.map(\.primary.isDimmed) == [false, false, false])
     #expect(r.segments[2].providerOverflowCount == 2)
-    #expect(r.tooltip.contains("AI Claude 32%"))
+    #expect(r.tooltip.contains("AI Claude 32% · Codex 55%"))
     #expect(r.textCandidates.contains(r.title))
 }
 
@@ -235,7 +239,7 @@ import Testing
     }
 }
 
-@Test func staleLastKnownGoodKeepsTheSameSegments() {
+@Test func staleQuotaDimsTheFigureAndKeepsItsTextAndWidth() {
     let base = fixtureCombinedSnapshot()
     let providers = base.providers.map { p in
         ProviderSnapshot(
@@ -249,16 +253,25 @@ import Testing
         capturedAt: base.capturedAt, systemAvailability: base.systemAvailability
     )
     let c = fixtureMonitorConfiguration()
+    let fresh = MenuBarDashboardRenderer.render(
+        snapshot: base, configuration: c, availableWidth: 240, now: fixtureNow
+    ).segments
+    let dimmed = MenuBarDashboardRenderer.render(
+        snapshot: stale, configuration: c, availableWidth: 240, now: fixtureNow
+    ).segments
 
-    #expect(
-        MenuBarDashboardRenderer.render(snapshot: base, configuration: c, availableWidth: 240).segments
-            == MenuBarDashboardRenderer.render(snapshot: stale, configuration: c, availableWidth: 240).segments
-    )
+    #expect(dimmed.map(\.primary.text) == fresh.map(\.primary.text))
+    #expect(dimmed.map(\.primary.widthSamples) == fresh.map(\.primary.widthSamples))
+    #expect(fresh.map(\.primary.isDimmed) == [false, false, false])
+    #expect(dimmed.map(\.primary.isDimmed) == [false, false, true])
 }
 
 private func fixtureMonitorConfiguration() -> SystemMonitorConfiguration {
     SystemMonitorConfiguration()
 }
+
+/// The time of the fixture's quota reading. Rendering at this time keeps it current.
+private let fixtureNow = Date(timeIntervalSince1970: 10_000)
 
 private func fixtureCombinedSnapshot(tokens: UInt64 = 1_420_000, hasQuota: Bool = true) -> CombinedUsageSnapshot {
     let date = Date(timeIntervalSince1970: 10_000)
@@ -301,6 +314,7 @@ private func rendererProviderSnapshot(provider: ProviderID, usedPercent: Double,
             : nil,
         usageStatus: .fresh,
         quotaStatus: .fresh,
-        updatedAt: Date(timeIntervalSince1970: 10_000)
+        updatedAt: fixtureNow,
+        quotaLastSuccessfulAt: fixtureNow
     )
 }
