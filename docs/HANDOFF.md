@@ -3,7 +3,8 @@
 **Checkpoint:** 2026-11-29, after the v0.3.15 release, which shipped the Claude usage report
 source, its `/usage` cadence and deadline, opt-in automatic Claude checks, the Fable percent on
 the Overview widget and the plan usage unavailable state (see the 2026-11-29 `docs/STATUS.md`
-entry). Earlier checkpoints: 2026-11-16, 2026-11-13, 2026-11-12, 2026-11-05 and 2026-11-02
+entry). Since then, on 2026-11-30, a change that keeps the last quota reading across relaunches
+has been prepared, not released. Earlier checkpoints: 2026-11-16, 2026-11-13, 2026-11-12, 2026-11-05 and 2026-11-02
 (all for work that shipped in v0.3.15 or was dropped), and 2026-10-20 through 2026-10-30 for
 v0.3.10 to v0.3.14.
 This is a documentation handoff, not a new product approval or a claim of
@@ -300,6 +301,8 @@ reading within milliseconds.
   keeping the reading; Codex's **Stale** label before its startup check lands. After installing,
   stop the old widget process by its process ID first (STATUS, 2026-11-13). `.stale` is a quota
   status no production path produced before, so its rendering is first exercised here.
+- **Smoke runs.** A `make smoke` run restores from and rewrites the real last-readings file, as it
+  already does the alert ledger.
 
 ## CI runners
 

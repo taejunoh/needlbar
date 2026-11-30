@@ -45,8 +45,8 @@ and discoverable. A quota verification failure does not erase a previous valid s
 After a restart (prepared 2026-11-30, not released), Needlbar shows the last successful Codex quota
 reading from its private last-readings file, with the **Stale** label, until the quota check at
 startup replaces it, normally within seconds. If that check fails, the reading stays as the last
-valid snapshot, as in a running app: "Last known or none" is "none" only before the first successful
-check on this Mac. The file keeps each window's used percent and reset time and no title, so a
+valid snapshot, as in a running app; no reading shows only before the first successful check on
+this Mac. The file keeps each window's used percent and reset time and no title, so a
 restored window shows its default title (**Primary**, **Secondary**) until the next successful
 check. `docs/privacy.md` lists what the file holds.
 

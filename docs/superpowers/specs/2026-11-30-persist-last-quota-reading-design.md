@@ -143,3 +143,17 @@ been stored: after a relaunch and a signed-out check the widget says "Sign in to
 - `docs/providers/claude.md` and `docs/providers/codex.md`: "Last known or none" after a relaunch.
 - `docs/HANDOFF.md` (including the "each launch starts with no Claude value" line), `docs/STATUS.md` (prepared, not released), the roadmap backlog line, and the
   §10 amendment note in the 2026-11-20 spec.
+
+## Amendments (2026-11-30, during implementation)
+
+- **Sub-second times.** A sub-second time does not round-trip exactly through seconds since 1970:
+  the first encode can move it by up to about 2⁻²³ s, and it is stable afterwards. Nothing compares
+  restored times for equality.
+- **§3, "already in the App Group projection".** This holds only for the headline window and Fable.
+  The other windows are newly kept at rest in this file.
+- **§6, one more trade-off.** The first write after launch rewrites the file from the store, so
+  entries the decoder skipped (a provider key from a newer build, a future-dated reading after a
+  clock correction) are dropped then.
+- **§5, Codex sign-in lapse.** A Codex sign-in lapse with a retained value now shows the sign-in
+  action in the popover. The store reports it as the shared "Authentication is required." error, and
+  the popover treats that error as a required sign-in; Claude still gets no provider sign-in.

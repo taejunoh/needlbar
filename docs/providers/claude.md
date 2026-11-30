@@ -147,7 +147,7 @@ reading, while the row is not fresh; the schema version stays 1, and an older wi
 The column dims the figure and bar and says "Sign in to Claude Code · <time>", falling back to "Sign
 in to Claude Code" when the full caption does not fit, and VoiceOver always speaks the time. It is set
 even when a status-line reading is newer, because the widget shows only `/usage` values. With no
-`/usage` success since launch the widget shows "Quota unavailable" with no reason. If Claude Code
+`/usage` success since launch the widget shows "Quota unavailable" with no reason (amended 2026-11-30, prepared and not released: after a relaunch the restored reading is shown, and "Quota unavailable" appears only when no reading was ever stored). If Claude Code
 renames `usage_report`, runs would show this state instead of a changed format; the distinct origin
 keeps that visible in the log. The output of an API-key or usage-billed account has not been
 observed.
