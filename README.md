@@ -528,8 +528,9 @@ not say whether a local app starting a user's own installed CLI is covered. Our 
 it is not covered. If it is covered, that section requires the Commercial Terms as well as its
 conditions. Needlbar meets the conditions (the binary runs unmodified, and each user signs in with
 their own account). We asked Anthropic Support on 2026-11-25. On 2026-11-30 Support replied that
-it cannot give a compliance ruling and pointed to the legal page's sales contact for questions
-about permitted use, so we will ask Anthropic Sales next. Support's reply is not
+it cannot give a compliance ruling and pointed to the legal page's sales contact. That form does
+not accept personal email addresses and serves only large deployments, so on 2026-11-30 we asked
+Support to pass the question to the team that handles the terms. Support's reply is not
 Anthropic's confirmation either way.
 
 Anthropic's [Consumer Terms](https://www.anthropic.com/legal/consumer-terms) restrict access
@@ -537,8 +538,8 @@ Anthropic's [Consumer Terms](https://www.anthropic.com/legal/consumer-terms) res
 assume ordinary, individual usage. Support's reply quoted both and did not give permission or a
 recommended frequency. So, since 2026-11-30, Needlbar no longer runs `claude` on a timer: with
 automatic checks on, a run follows only an event (app start, turning checks on or showing Claude
-again, a shown limit resetting), which is a few runs a day rather than about 96. We will ask
-Anthropic Sales whether these remaining runs are within the terms. Until Anthropic answers, this
+again, a shown limit resetting), which is a few runs a day rather than about 96. We have asked
+Anthropic, through Support, whether these remaining runs are within the terms. Until Anthropic answers, this
 is our reading, not Anthropic's confirmation. If Anthropic objects, a later release will stop
 running `claude` without a click and keep Check now, the status-line source, last-known values
 and the usage link.

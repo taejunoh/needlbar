@@ -13,7 +13,7 @@
   Trademark Guidelines, which Support cannot grant. It said the support AI's earlier answer was only
   an interpretation. For a definitive answer it pointed to the Contact Sales form.
 - **Decision (user, 2026-11-30).** Keep automatic checks opt-in but remove the timed runs, stop
-  shipping the Claude Spark logo, and ask Anthropic Sales. The §11 fallback (no runs without a
+  shipping the Claude Spark logo, and ask again for a definitive answer. The §11 fallback (no runs without a
   click) applies if Anthropic objects.
 - **Change.** `ClaudeUsageProbeSchedule` no longer has the 15-minute periodic run or the automatic
   retry after a failed run. With automatic checks on, runs follow app start, turning checks on or
@@ -22,8 +22,12 @@
   are unchanged, so a Claude reading shows as last known 20 minutes after a run unless the status
   line has a newer value. Claude's provider icon is the generic `sparkles` symbol;
   `provider-brand-claude.png` is removed.
-- **Not done.** The Contact Sales message is drafted outside the repository and has not been sent.
-  Nothing was installed, tagged or released.
+- **Follow-up sent 2026-11-30.** The Contact Sales form rejects gmail.com addresses and says Sales
+  serves only complex deals (500+ seats, BAAs), so it was not submitted. Instead the user replied
+  to the Support agent in the same conversation: it notes the logo and timer removal, explains why
+  the form does not fit, and asks Support to pass the three questions (Commercial Terms coverage,
+  the event-driven runs, an accepted frequency or supported route) to the team that handles the
+  terms. The text is not in this repository. Nothing was installed, tagged or released.
 
 ## 2026-11-29 v0.3.15 public artifact verified
 

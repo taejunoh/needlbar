@@ -279,9 +279,10 @@ waiting for Anthropic's answer. *Reply 2026-11-30:* Support gave no ruling, quot
 Commercial Terms, Consumer Terms §3 and logo rules, could not approve the Claude logo, and pointed
 to the Contact Sales form (STATUS, 2026-11-30). The user then chose to remove the timed runs and
 the automatic retry (automatic checks stay opt-in and event-driven: start, turn on or show again,
-shown reset), replace the Claude logo with the generic `sparkles` symbol, and ask Anthropic Sales.
-Those changes are prepared on `claude/terms-reply-followup`, not released. The Sales message has
-not been sent yet; if Sales objects, the §11 fallback applies.
+shown reset), replace the Claude logo with the generic `sparkles` symbol, and ask again. Those changes are in
+PR #67, not released. The Contact Sales form rejects gmail.com and serves only large deals, so on
+2026-11-30 the user instead replied to the Support agent asking that the questions go to the team
+that handles the terms; that answer is pending. If Anthropic objects, the §11 fallback applies.
 
 ## CI runners
 
