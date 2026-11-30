@@ -111,9 +111,11 @@ Usage and quota have separate network behavior:
 - Since v0.3.15, Needlbar makes no Claude network request. It starts
   the user's installed `claude` without a click only if the user turned automatic checks on. That
   setting is off by default, including after an update. While it is on, runs start at app start,
-  when it is turned on or Claude is shown again, after a displayed window resets, on backoff
-  retries and every 15 minutes, and they pause while Claude is hidden from both the menu bar and
-  the dashboard. While it is off, `claude` starts only on manual refresh (**Check now**),
+  when it is turned on or Claude is shown again, after a displayed window resets and, with the
+  change prepared on 2026-11-30 (not yet released), when the dashboard opens, at most once in 5
+  minutes. They pause while Claude is hidden from both the menu bar and the dashboard. The
+  released v0.3.15 also runs every 15 minutes and retries after a failed run; both were removed
+  on 2026-11-30 (not yet released), so there is no timed run. While it is off, `claude` starts only on manual refresh (**Check now**),
   which is always available. Since 2026-11-12 a change in Claude Code's local usage records no
   longer starts it, because each run makes `claude` scan its own session transcripts from the last
   7 days. Claude Code may renew its own login during such a run. Each run executes

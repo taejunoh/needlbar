@@ -212,10 +212,16 @@ minutes after a failed automatic run, and both are removed. Automatic runs stay 
 apart, and after a failed automatic run they wait out a backoff of 5 to 30 minutes. Since
 2026-11-12 a change in Claude Code's local usage records no longer starts a run: each
 run makes `claude` scan its session transcripts from the last 7 days, and during use
-those changes started a run every 5 minutes. Opening the dashboard
-alone starts none. A reading stays current for 20 minutes and is then shown as last known with
+those changes started a run every 5 minutes. Prepared and not yet released: with
+automatic checks on, opening the dashboard, by a click on the menu bar item or a tap on the
+widget, also starts a run when 5 minutes have passed since the last run started, no run is in
+flight and no backoff is active. An open that is refused is dropped, not queued, so nothing
+starts later unless the dashboard is opened again. The click that closes the dashboard and
+opening Settings start none. A reading stays current for 20 minutes and is then shown as last known with
 its checked time, unless the status-line source has a newer value. New usage appears after the
-next run: **Check now**, the next app start, or the next shown reset. With automatic checks on,
+next run: **Check now**, the next app start, the next shown reset, or, once that change is
+released, the next dashboard open. Dashboard opens add at most one run in 5 minutes; apart from
+them, with automatic checks on,
 that means a few runs a day instead of about 96 in v0.3.15 (up to 288 before 2026-11-12). With
 them off, no run starts without a click. A run is
 limited to 60 seconds (30 before 2026-11-12, when two runs were stopped at that limit) and 1 MiB of output, works in one fixed folder in the temporary directory that is emptied before each run,
@@ -252,7 +258,7 @@ then such a run read as a changed format and was retried under backoff, while th
 last value with only its last checked time. Needlbar tells the two apart only when the run named
 the `usage` command and returned no `usage_report` key at all; any other missing report still reads
 as a changed format. Like a missing Claude Code, this state waits for the next run (**Check now**,
-or with automatic checks on the next app start or shown reset). After an earlier reading, the Overview widget dims the
+or with automatic checks on the next app start, shown reset or, once released, dashboard open). After an earlier reading, the Overview widget dims the
 Claude figure and says "Sign in to Claude Code" with the last checked time. Needlbar still never
 runs `claude auth` and offers no sign-in button.
 
@@ -519,7 +525,9 @@ not pay for, resell or route anyone's Claude usage.
 Needlbar runs `claude` without a click only if you turn that on. It is off by default, including
 after an update, and Needlbar asks once. While it is off, Needlbar starts `claude` only when you
 click Check now. While it is on, it runs `/usage` when Needlbar starts, when you turn it
-on or show Claude again, and after a shown limit resets. Since 2026-11-30 (not yet released)
+on or show Claude again, and after a shown limit resets. Prepared and not yet released: it
+also runs when you open the dashboard, at most once in 5 minutes, and an open that comes sooner
+is dropped rather than run later. Since 2026-11-30 (not yet released)
 there is no timed run and no automatic retry after a failure; earlier releases also ran about every 15
 minutes and 5 to 30 minutes after a failed automatic run. Automatic runs pause while Claude is hidden from both the menu bar
 and the dashboard. Turning it off stops new automatic runs; one already started is stopped at 60
@@ -542,7 +550,9 @@ Anthropic's [Consumer Terms](https://www.anthropic.com/legal/consumer-terms) res
 assume ordinary, individual usage. Support's reply quoted both and did not give permission or a
 recommended frequency. So, since 2026-11-30, Needlbar no longer runs `claude` on a timer: with
 automatic checks on, a run follows only an event (app start, turning checks on or showing Claude
-again, a shown limit resetting), which is a few runs a day rather than about 96. We have asked
+again, a shown limit resetting), which is a few runs a day rather than about 96. The run on
+opening the dashboard, prepared and not yet released, is one more event of that kind: it follows
+a person opening the panel, at most once in 5 minutes, and only with automatic checks on. We have asked
 Anthropic, through Support, whether these remaining runs are within the terms. Until Anthropic answers, this
 is our reading, not Anthropic's confirmation. If Anthropic objects, a later release will stop
 running `claude` without a click and keep Check now, the status-line source, last-known values

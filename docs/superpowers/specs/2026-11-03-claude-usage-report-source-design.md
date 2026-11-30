@@ -294,6 +294,7 @@ duration, and the row kinds seen. They never record tokens, output text, or emai
 - interval, backoff, single run, and manual join
 - periodic run: due at 15 minutes, last in priority, behind the interval and backoff, never
   from a negative age; opening the dashboard, waking, and regaining a connection start none
+  (*superseded 2026-11-30 for the dashboard:* `2026-11-30-claude-check-on-open-design.md`)
 - the not-installed state retried on the periodic run, under backoff; the no-usage state
   retried under backoff
 - the 20-minute freshness boundary, a label that stays current across a periodic refresh,

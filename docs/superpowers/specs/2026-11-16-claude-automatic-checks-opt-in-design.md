@@ -78,6 +78,10 @@ One rule, in one place: **an automatic run may start only while automatic runs a
 | `manual` (Check now) | runs | runs | runs |
 | popover or Settings opened | no run | no run | no run |
 
+*Superseded in part, 2026-11-30:* with automatic checks on and Claude shown, the dashboard opening
+starts a run under the 5-minute floor (`2026-11-30-claude-check-on-open-design.md`). Opening
+Settings still starts none.
+
 ## 4. Hidden
 
 A pure function in NeedlbarCore, `claudeIsShown(_: SystemMonitorConfiguration)`, true if either
