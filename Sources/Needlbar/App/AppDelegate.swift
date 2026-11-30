@@ -4,6 +4,9 @@ import WidgetKit
 
 @MainActor
 protocol ProductionLifecycleServing: AnyObject {
+    /// Puts the saved last quota readings back before anything observes the store.
+    /// The acceptance lifecycle has no such step, so fixtures never inherit a reading.
+    func restoreProductionQuota() async
     func startProductionMenu() async
     /// The first-run question about automatic Claude checks. The acceptance
     /// lifecycle has no such step, so acceptance runs never show it.
@@ -62,6 +65,8 @@ final class ProductionLifecycleController {
         running = true
         generation &+= 1
         let generation = generation
+        await services.restoreProductionQuota()
+        guard running, generation == self.generation else { return }
         await services.startProductionMenu()
         guard running, generation == self.generation else { return }
         await services.presentProductionOnboarding()
@@ -162,6 +167,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private var claudeAutomaticRunsRelay: ClaudeAutomaticRunsRelay?
     private var claudeUsageOnboarding: ClaudeUsageOnboardingController?
     private let widgetPublisher: WidgetProjectionPublisher?
+    private let quotaLastReadings: QuotaLastReadingPersistence?
     private let systemMetricsService: SystemMetricsService?
     private let menuBarController: MenuBarController
     private let terminationController = AccessoryTerminationController()
@@ -200,6 +206,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             preferences: notificationPreferences
         )
         self.widgetPublisher = makeWidgetPublisher()
+        self.quotaLastReadings = QuotaLastReadingPersistence.make(for: launch)
         self.launch = launch
 
         switch launch {
@@ -388,6 +395,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 guard let self else { return }
                 self.stopProductionRecovery()
                 await self.widgetPublisher?.stop()
+                await self.quotaLastReadings?.persister.stop()
                 await self.refreshCoordinator?.stop()
             },
             reply: { shouldTerminate in
@@ -422,6 +430,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
 @MainActor
 extension AppDelegate: ProductionLifecycleServing {
+    func restoreProductionQuota() async {
+        await quotaLastReadings?.restore(into: snapshotStore)
+    }
+
     func startProductionMenu() async {
         // Replacing the private binary is safe only when the existing Claude
         // settings entry still belongs to the active connection.
@@ -469,6 +481,7 @@ extension AppDelegate: ProductionLifecycleServing {
 
     func startProductionPublisher() async {
         await widgetPublisher?.start(observing: snapshotStore)
+        await quotaLastReadings?.persister.start(observing: snapshotStore)
     }
 
     func startProductionRefresh() async {
@@ -487,6 +500,7 @@ extension AppDelegate: ProductionLifecycleServing {
 
     func stopProductionPublisher() async {
         await widgetPublisher?.stop()
+        await quotaLastReadings?.persister.stop()
     }
 
     func stopProductionNotifications() async {
