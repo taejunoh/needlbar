@@ -69,9 +69,11 @@
 - **Processes.** The old host was quit and the app relaunched (host PID 91356). `pluginkit` lists
   one `com.taejunoh.needlbar.widget`, at the installed path, and the widget extension (PID 91591)
   maps the installed binary by inode. `dist/` was unregistered and deleted.
-- **Dashboard.** In light mode the AI usage section shows Claude with `text.bubble.fill` and Codex
-  with the Blossom at the same visual size; the section heading keeps the blue `sparkles`. The
-  dashboard was not seen in dark mode (Settings was, earlier the same day).
+- **Dashboard.** In light and dark mode the AI usage section shows Claude with `text.bubble.fill`
+  and Codex with the Blossom at the same visual size; the section heading keeps the blue
+  `sparkles`. Dark mode was seen with the system appearance switched to Dark and back to Light;
+  launching the app with `-AppleInterfaceStyle Dark` did not change the dashboard, which follows the
+  system appearance.
 - **Widget.** The Overview widget shows provider names as text with no icons, so the icon change
   does not reach it. It showed Claude 55% (Fable 34%) and Codex 70% with today's tokens and cost.
 - **Not checked.** The unified log for the remaining triggers (`startup`, `automaticResumed`,
