@@ -259,6 +259,8 @@ runs `claude auth` and offers no sign-in button.
 
 Needlbar presents locally aggregated token usage and estimated cost together with provider quota windows and reset times. Overview combines today’s tokens and estimated cost, the most constrained eligible quota, a seven-day usage chart, provider status, and Settings. Provider views show today’s usage/cost, input/output/cache token detail, quota/reset information, freshness, and safe recovery states. Usage and quota are independent refresh streams; a failure in one does not replace a previously valid value with zero.
 
+Prepared and not yet released: the last successful Claude and Codex quota reading is kept in a private local file and shown again after Needlbar restarts, with its original checked time, until a new reading arrives. Claude shows it as **Last known**, Codex with the **Stale** label, and the widget with "Last checked" and then "Awaiting fresh reading" once the shown limit has reset. There is no maximum age. The menu bar shows the restored percent without a label, as it does for any last-known value. With automatic Claude checks off, the Claude value stays as last known until **Check now**. The released build still starts with no quota value. See [docs/privacy.md](docs/privacy.md) for what the file holds.
+
 Settings is a native Module Studio for module and provider visibility, ordering, display metrics, and existing actions. Claude exposes an explicit **View Claude usage** link to its provider-owned usage page; Codex retains its provider-owned browser sign-in action (`codex login`). Needlbar does not implement a second OAuth flow. Cursor has no Needlbar credential or connection workflow.
 
 ### Claude passive quota recovery

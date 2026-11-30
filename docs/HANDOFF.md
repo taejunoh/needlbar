@@ -201,7 +201,7 @@ The answer is stored as `needlbar.onboarding.claudeUsage.answeredVersion` when t
 closes the window, not when it appears. It is not shown with
 `NEEDLBAR_DISABLE_CLAUDE_USAGE_PROBE=1`, in the acceptance build, or while Claude is hidden. If the setting is already on it is not shown and the answer is recorded, and it
 closes when the setting is turned on elsewhere. Its layout has not been seen on a real machine. With automatic checks off,
-each launch starts with no Claude value until **Check now**, and Claude quota alerts fire only from
+each launch starts with no Claude value until **Check now** (*superseded 2026-11-30, prepared, not released:* it starts with the last reading shown as last known; see "Last quota reading kept across relaunches" below), and Claude quota alerts fire only from
 manual readings. `docs/releases/v0.3.15.md` describes opt-in automatic runs
 (2026-11-16); the new release plan still reviews it. Not yet checked on a real machine: with the setting off the unified log shows no
 automatic trigger, and after turning on it shows `automaticResumed` and then `periodic`.
@@ -265,6 +265,41 @@ check (*done 2026-11-20:* observed and handled by the plan usage unavailable sta
 release without waiting for Anthropic's answer, on the stated reading. The v0.3.15 release plan of
 2026-11-02 is superseded. *Released 2026-11-29:* v0.3.15 was tagged and published without
 waiting for Anthropic's answer, which is still pending.
+
+## Last quota reading kept across relaunches (2026-11-30, prepared, not released)
+
+Design: `docs/superpowers/specs/2026-11-30-persist-last-quota-reading-design.md`. Plan:
+`docs/superpowers/plans/2026-11-30-persist-last-quota-reading.md`. Before this change every launch
+started with no quota value, and the widget publisher's first write blanked the widget's last
+reading within milliseconds.
+
+- **Saved.** `QuotaLastReadingPersister` (`Sources/NeedlbarCore/State`) watches the store as the
+  widget publisher does and writes each provider's last successful quota reading to
+  `~/Library/Application Support/Needlbar/quota-last-readings-v1.json` (folder 0700, file 0600,
+  16 KiB cap, atomic). It holds the reading's time and each window's ID, used percent and reset
+  time; no titles, reasons, status or status-line values. It writes only when a provider has a
+  reading and the bytes changed, so a failure never writes and an empty file never replaces a
+  saved one.
+- **Restored.** The production lifecycle's first step, `restoreProductionQuota`, loads the file and
+  calls `ProviderSnapshotStore.restoreQuota` before anything observes the store. The value keeps its
+  time and reads as `.stale`; the alert revision does not move. A later failure keeps it and a
+  success replaces it. Loading never throws: a missing, broken, oversized or other-version file, an
+  unknown provider or window, and a time in the future are dropped.
+- **Shown.** Claude: **Last known** in the popover, dashboard and Settings, even for a reading a
+  minute old. Codex: the **Stale** label until its startup check. Widget: "Last checked", then
+  "Awaiting fresh reading" after the reset, and "Sign in to Claude Code" after a signed-out check.
+  Export: state `stale`. Alerts ignore it. The Claude schedule treats a restored reset like any
+  shown reset, and while automatic checks are off nothing runs. No age limit (user decision,
+  2026-11-30).
+- **Not included.** The acceptance launch has neither the file nor the writer. Window titles are
+  not saved, so a restored Codex window shows its default title until the next check.
+- **Next change (user decision, 2026-11-30).** The open item above, "the menu bar and Overview show
+  last-known values unlabelled", which now also covers a restored value: with automatic checks off
+  the menu bar can show an old Claude percent until **Check now**.
+- **Not yet seen on an installed build:** a quit and relaunch with the widget and the Claude row
+  keeping the reading; Codex's **Stale** label before its startup check lands. After installing,
+  stop the old widget process by its process ID first (STATUS, 2026-11-13). `.stale` is a quota
+  status no production path produced before, so its rendering is first exercised here.
 
 ## CI runners
 

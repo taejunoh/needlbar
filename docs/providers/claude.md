@@ -66,6 +66,13 @@ reading wins regardless of source, and no source invents a value.
   Turning automatic checks off clears it, and while they are off no failure starts a wait or a retry.
 - **Freshness:** a reading is current for 20 minutes, then **Last known**. A failed run shows **Last
   known** at once. Status-line readings keep their own 15-minute recency and 24-hour maximum age.
+- **After a restart (prepared 2026-11-30, not released):** the last successful reading is kept in a
+  private local file and shown at once as **Last known** with its original checked time, however
+  recent it is, until the next run succeeds. It has no maximum age. A newer status-line reading
+  still wins for Session and Weekly. In the table below, "Last known or none" is therefore "none"
+  only before the first successful run on this Mac; after a relaunch it is "Last known". The widget
+  shows "Last checked" with that time, and after a run that reports no plan usage, "Sign in to
+  Claude Code" with it. `docs/privacy.md` lists what the file holds.
 
 Needlbar never runs `claude auth`, never opens a login flow and never writes Claude configuration.
 Claude Code may renew its own login during a run, and `claude` itself may show a Keychain prompt.
