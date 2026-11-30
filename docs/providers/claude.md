@@ -66,6 +66,15 @@ reading wins regardless of source, and no source invents a value.
   Turning automatic checks off clears it, and while they are off no failure starts a wait or a retry.
 - **Freshness:** a reading is current for 20 minutes, then **Last known**. A failed run shows **Last
   known** at once. Status-line readings keep their own 15-minute recency and 24-hour maximum age.
+- **The figure shown (prepared 2026-11-30, not released):** the menu bar, the dashboard row and
+  Settings show one figure, the lower of Session and Weekly among the readings that are still
+  valid, even when that one is last known and the other is current. A last-known figure is dimmed
+  in the menu bar, whose tooltip and VoiceOver label read like "Claude 64%, last known, checked
+  14:05" ("received" for a status-line reading); the row and Settings say **Last known** with the
+  time. A reading whose limit has reset since it was taken is no longer shown as a percent: the
+  figure moves to the other window or to "—", and the row and Settings say **Awaiting fresh
+  reading**, with the window's name in front when the other window still shows. A reading taken at
+  or after its reset time is kept. Fable keeps its own line and is never the figure.
 - **After a restart (prepared 2026-11-30, not released):** the last successful reading is kept in a
   private local file and shown at once as **Last known** with its original checked time, however
   recent it is, until the next run succeeds. It has no maximum age. A newer status-line reading
@@ -137,7 +146,8 @@ report or no assistant line still reads as a changed format. The bridge code is
 `requiresAuthentication` and the diagnostics origin `usageReportPlanUsageUnavailable`. With no
 earlier reading the quota status is authentication required; after one it is an error with the
 last-known values, as for a changed format. Claude still has no sign-in button, and the menu bar is
-unchanged. While status-line windows are recent, the reason sits once on the Fable line, which only
+unchanged (since the change prepared on 2026-11-30 a last-known figure is dimmed there; see
+"The figure shown" above). While status-line windows are recent, the reason sits once on the Fable line, which only
 `/usage` fills. There is no backoff retry, and the backoff time is still recorded, so repeated
 failures can push the periodic run, when automatic checks are on, out to 20 or 30 minutes. **Check now** runs once and the same
 reason returns.

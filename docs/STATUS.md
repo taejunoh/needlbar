@@ -1,5 +1,32 @@
 # Needlbar Development Status
 
+## 2026-11-30 Last-known quota labelled in the menu bar, dashboard and Settings (prepared, not released)
+
+- **Problem.** The menu bar showed a current percent, one past its 20 minutes, one restored after a
+  relaunch and one whose limit had since reset as the same figure, in the tooltip and to VoiceOver
+  as well. The Codex row said neither **Last known** nor when the value was checked. No surface told
+  a reading from before a reset apart from one that was only old.
+- **Decisions (user, 2026-11-30).** After the shown limit resets, show the next limit that is still
+  valid, or "—". Draw a last-known figure dimmed in the menu bar and put the words in the tooltip
+  and the VoiceOver label. Give the Codex row **Last known** and **Last checked**, and both rows
+  **Awaiting fresh reading** after a reset. Show the lowest valid limit even when it is last known
+  and a higher one is current. Settings follows the same figure.
+- **Change.** One selection in NeedlbarCore, `ProviderQuotaFigureSelector`, now feeds the live menu
+  bar renderer, the dashboard's Claude and Codex rows and the Claude row in Settings. The menu bar
+  image draws a last-known figure at 55% strength and stays a template image; the plain-text title
+  marks it with "?". Design:
+  `docs/superpowers/specs/2026-11-30-label-last-known-quota-design.md`; plan:
+  `docs/superpowers/plans/2026-11-30-label-last-known-quota.md`.
+- **Found while planning.** A reading is dropped only when its limit reset after it was taken. A
+  plain "the reset has passed" test would have blanked the acceptance fixtures, which set the reset
+  to the event time, and any idle window whose provider reports a reset already in the past.
+- **Unchanged.** The widget, the snapshot export, alerts, the Claude schedule and the saved
+  last-readings file. The types nothing in the app shows keep the old rule; deleting them is a
+  backlog line.
+- **Not checked.** On an installed build: whether the dimmed figure is readable in a light and a
+  dark menu bar, the tooltip and VoiceOver wording, the Codex row and Settings. Nothing was
+  installed, tagged or released.
+
 ## 2026-11-30 Last quota reading kept across relaunches (prepared, not released)
 
 - **Problem.** Quota readings lived only in memory. At launch the widget publisher wrote an empty
