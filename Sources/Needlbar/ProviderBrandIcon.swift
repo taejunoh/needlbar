@@ -31,17 +31,22 @@ struct ProviderBrandIcon: View {
         let visibleProviderName: String
         let rendering: Rendering
         let fallbackSymbol: String
+        /// How much to enlarge the bundled image inside the icon frame, for an official
+        /// file with built-in clear space. The file itself stays unmodified.
+        let imageScale: CGFloat
 
         init(
             resourceID: String?,
             visibleProviderName: String,
             rendering: Rendering,
-            fallbackSymbol: String
+            fallbackSymbol: String,
+            imageScale: CGFloat = 1
         ) {
             self.resourceID = resourceID
             self.visibleProviderName = visibleProviderName
             self.rendering = rendering
             self.fallbackSymbol = fallbackSymbol
+            self.imageScale = imageScale
         }
     }
 
@@ -55,9 +60,12 @@ struct ProviderBrandIcon: View {
         let accessibilityLabel: String
         let accessibility: Accessibility
         let failure: AssetFailure?
+        /// Applies to `image` only; a symbol always fills the frame.
+        let imageScale: CGFloat
 
         init(
             image: NSImage?,
+            imageScale: CGFloat = 1,
             sourceAspectRatio: CGFloat?,
             rendering: Rendering,
             fallbackSymbol: String?,
@@ -66,6 +74,7 @@ struct ProviderBrandIcon: View {
             failure: AssetFailure?
         ) {
             self.image = image
+            self.imageScale = imageScale
             self.frame = CGSize(width: 18, height: 18)
             self.contentMode = .fit
             self.sourceAspectRatio = sourceAspectRatio
@@ -134,13 +143,15 @@ struct ProviderBrandIcon: View {
             resourceID: nil,
             visibleProviderName: "Claude",
             rendering: .systemMonochrome,
-            fallbackSymbol: "sparkles"
+            fallbackSymbol: "text.bubble.fill"
         ),
         .codex: CatalogueEntry(
             resourceID: "provider-brand-openai-blossom",
             visibleProviderName: "Codex",
             rendering: .systemMonochrome,
-            fallbackSymbol: "chevron.left.forwardslash.chevron.right"
+            fallbackSymbol: "chevron.left.forwardslash.chevron.right",
+            // OpenAI's Blossom file is 716 px square with the mark in the middle 356 px.
+            imageScale: 2
         ),
         .cursor: CatalogueEntry(
             resourceID: "provider-brand-cursor-2d",
@@ -197,6 +208,7 @@ struct ProviderBrandIcon: View {
             let size = image.size
             return Plan(
                 image: image,
+                imageScale: entry.imageScale,
                 sourceAspectRatio: size.width / size.height,
                 rendering: entry.rendering,
                 fallbackSymbol: nil,
@@ -229,6 +241,7 @@ struct ProviderBrandIcon: View {
                 .resizable()
                 .renderingMode(.template)
                 .scaledToFit()
+                .scaleEffect(planValue.imageScale)
                 .foregroundStyle(Color.primary)
         } else {
             Image(systemName: planValue.fallbackSymbol ?? "questionmark")

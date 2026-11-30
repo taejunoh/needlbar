@@ -80,7 +80,7 @@ struct ProviderBrandIconTests {
         #expect(claude.resourceID == nil, "Claude has no bundled image")
         #expect(claude.visibleProviderName == "Claude")
         #expect(claude.rendering == .systemMonochrome)
-        #expect(claude.fallbackSymbol == "sparkles")
+        #expect(claude.fallbackSymbol == "text.bubble.fill")
 
         let codex = ProviderBrandIcon.catalogueEntry(for: .codex)
         #expect(codex.resourceID == "provider-brand-openai-blossom")
@@ -93,6 +93,23 @@ struct ProviderBrandIconTests {
         #expect(cursor.visibleProviderName == "Cursor")
         #expect(cursor.rendering == .systemMonochrome)
         #expect(cursor.fallbackSymbol == "cursorarrow")
+
+        // Only Codex's official file carries built-in clear space to scale past.
+        #expect(claude.imageScale == 1)
+        #expect(codex.imageScale == 2)
+        #expect(cursor.imageScale == 1)
+    }
+
+    @Test("Codex image is enlarged, its fallback symbol is not")
+    func codexImageScaleAppliesToTheImageOnly() {
+        let image = NSImage(size: NSSize(width: 16, height: 16))
+        let loaded = ProviderBrandIcon.plan(for: .codex, loader: .init { _ in .success(image) })
+        #expect(loaded.image != nil)
+        #expect(loaded.imageScale == 2)
+
+        let missing = ProviderBrandIcon.plan(for: .codex, loader: .init { _ in .failure(.missing) })
+        #expect(missing.image == nil)
+        #expect(missing.imageScale == 1)
     }
 
     @Test("Codex plan uses the provider-specific visible label")
@@ -130,7 +147,7 @@ struct ProviderBrandIconTests {
         }
     }
 
-    @Test("Claude is always the sparkles symbol and never loads an image")
+    @Test("Claude is always the text.bubble.fill symbol and never loads an image")
     func providerBrandClaudeIsAlwaysTheSparklesSymbol() {
         var loads = 0
         for loaderResult in [Result<NSImage, ProviderBrandIcon.AssetFailure>.success(NSImage(size: CGSize(width: 10, height: 10))),
@@ -140,7 +157,7 @@ struct ProviderBrandIconTests {
                 return loaderResult
             })
             #expect(plan.image == nil)
-            #expect(plan.fallbackSymbol == "sparkles")
+            #expect(plan.fallbackSymbol == "text.bubble.fill")
             #expect(plan.rendering == .systemMonochrome)
             #expect(plan.frame == CGSize(width: 18, height: 18))
             #expect(plan.accessibilityLabel == "Claude")
@@ -198,7 +215,7 @@ struct ProviderBrandIconTests {
         // Claude is a symbol, with no bundled image.
         let claude = ProviderBrandIcon.plan(for: .claude)
         #expect(claude.image == nil)
-        #expect(claude.fallbackSymbol == "sparkles")
+        #expect(claude.fallbackSymbol == "text.bubble.fill")
         #expect(claude.failure == nil)
     }
 
