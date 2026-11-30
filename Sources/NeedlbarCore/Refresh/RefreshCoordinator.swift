@@ -19,8 +19,8 @@ public struct SystemClock: ClockLike {
 public actor RefreshCoordinator {
     public static let safetyInterval: Duration = .seconds(5 * 60)
     public static let popoverQuotaRefreshThreshold: TimeInterval = 60
-    /// How often a deferred startup run, a passed reset, a backoff retry and the
-    /// periodic run are checked. It reads only actor and store state.
+    /// How often a deferred startup run and a passed reset are checked. It reads
+    /// only actor and store state.
     static let claudeUsageTickInterval: Duration = .seconds(60)
 
     private let usageRepository: any UsageRepository
@@ -434,7 +434,7 @@ public actor RefreshCoordinator {
         case .scheduled:
             guard let scheduledDueAt, let last = backgroundAttemptClock.latest else { return true }
             return last < scheduledDueAt
-        case .startup, .manual, .popover, .windowReset, .backoffRetry, .periodic, .automaticResumed:
+        case .startup, .manual, .popover, .windowReset, .automaticResumed:
             return true
         }
     }
@@ -528,8 +528,8 @@ public actor RefreshCoordinator {
         if action == .start { beginClaudeUsageProbe(trigger: trigger) }
     }
 
-    /// Starts the run that is due, if any: a deferred request, a displayed window
-    /// whose reset has passed, a retry after backoff, or the periodic run.
+    /// Starts the run that is due, if any: a deferred request, or a displayed window
+    /// whose reset has passed.
     private func evaluateClaudeUsageProbeTriggers(generation: UInt64) async {
         guard isRunning, generation == runGeneration, claudeUsageRepository != nil else { return }
         let snapshot = await store.snapshot(for: .claude)
@@ -602,24 +602,10 @@ public actor RefreshCoordinator {
             claudeUsageSchedule.recordSuccess()
             return
         }
-        // Not installed and plan usage unavailable wait for the next trigger, which
-        // includes the periodic run (spec §8; 2026-11-20 spec §4): waiting neither
-        // installs Claude Code nor signs it in. Every other failure, including a
-        // null usage report, retries under backoff. Both still record the backoff.
-        let code = Self.claudeErrorCode(in: result)
-        let retries = code != "notInstalled" && code != "requiresAuthentication"
-        claudeUsageSchedule.recordFailure(trigger: trigger, at: date, retriesWhenBackoffEnds: retries)
-    }
-
-    /// The Claude error code a run returned or threw, if it carried one.
-    private static func claudeErrorCode(in result: Result<QuotaRefreshResult, Error>) -> String? {
-        switch result {
-        case .success(let refresh):
-            return refresh.errors[.claude]?.code
-        case .failure(let error):
-            guard case .bridgeFailed(let errors)? = error as? BridgeFailure else { return nil }
-            return errors.first { $0.providerID == .claude }?.code
-        }
+        // Every failure, whatever its code, starts the backoff and nothing else:
+        // no run follows it. The next run is Check now, startup, turning automatic
+        // runs on or showing Claude again, or a reset.
+        claudeUsageSchedule.recordFailure(trigger: trigger, at: date)
     }
 
     private func requestStatusLineRead() {

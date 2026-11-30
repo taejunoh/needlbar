@@ -2,27 +2,6 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>provider-brand-claude</key>
-	<dict>
-		<key>provider</key>
-		<string>claude</string>
-		<key>file</key>
-		<string>provider-brand-claude.png</string>
-		<key>sourcePage</key>
-		<string>https://brandfolder.com/anthropic/collection/newsroom</string>
-		<key>sourceAsset</key>
-		<string>Anthropic media resources.zip :: Anthropic media resources/Anthropic logos/Claude logos/3 Claude Spark/PNG/Claude Spark - Clay.png</string>
-		<key>variant</key>
-		<string>Claude Spark - Clay</string>
-		<key>imageType</key>
-		<string>image/png</string>
-		<key>rendering</key>
-		<string>officialOrange</string>
-		<key>fallbackSymbol</key>
-		<string>sparkles</string>
-		<key>sha256</key>
-		<string>c7d8415b1edba67e5337d3684b480b563826f07be9e28e10ccc14bf92037ef6d</string>
-	</dict>
 	<key>provider-brand-openai-blossom</key>
 	<dict>
 		<key>provider</key>

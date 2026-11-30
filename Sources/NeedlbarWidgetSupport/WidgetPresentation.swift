@@ -105,8 +105,8 @@ public struct WidgetTodayFooter: Equatable, Sendable {
 
 public enum WidgetPresentation {
     public static let freshnessHorizon: TimeInterval = 15 * 60
-    /// Claude quota can refresh only every 15 minutes, while Codex and usage refresh
-    /// every 5, so its row keeps the app's 20-minute window.
+    /// Claude quota has no timed refresh, while Codex and usage refresh every 5
+    /// minutes, so its row keeps the app's 20-minute window.
     public static let claudeQuotaFreshnessHorizon: TimeInterval = 20 * 60
     /// The widget never asks WidgetKit to reload sooner than this after the current entry.
     public static let minimumReloadInterval: TimeInterval = 60

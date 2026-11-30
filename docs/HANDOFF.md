@@ -151,9 +151,9 @@ Claude's Keychain item or credentials file and no longer calls the usage endpoin
 through the installed `claude` and reads `usage_report`, with the status line second and last-known
 values third. **Allow Keychain access** and `requestClaudeKeychainAccess` are removed; that action
 never shipped. Runs have their own slot and schedule in `RefreshCoordinator`, so Codex and Cursor
-never wait for them, and the popover, wake and connectivity start none. A periodic run after 15
-minutes without one keeps readings current (user decision, 2026-11-03), and a reading stays current
-for 20 minutes, including on the widget's Claude row.
+never wait for them, and the popover, wake and connectivity start none. A reading stays current
+for 20 minutes, including on the widget's Claude row. The periodic run after 15 minutes without one
+(user decision, 2026-11-03) was removed on 2026-11-30; see "No timed Claude runs" below.
 
 The failure origins in that source are `claudeCliNotFound`, `usageReportNoUsage`,
 `usageProbeTimedOut`, `usageProbeOutputTooLarge`, `usageProbeFailed`,
@@ -164,8 +164,8 @@ history for the public v0.3.14.
 
 The probe sends SIGKILL to its process group after any exit. That covers the group it
 started; a process that moved to its own session or group is not covered. Claude runs on manual refresh and, only with
-automatic checks on (see below), on app start, a
-passed reset, a backoff retry and every 15 minutes; a dashboard open, waking or
+automatic checks on (see below), on app start, on turning checks on or showing Claude again, and
+on a passed reset (the backoff retry and the 15-minute run were removed on 2026-11-30); a dashboard open, waking or
 regaining a connection starts none. If Codex is failing, each dashboard open
 retries Codex; that starts no Claude run and no dialog.
 
@@ -206,6 +206,17 @@ each launch starts with no Claude value until **Check now** (*superseded 2026-11
 manual readings. `docs/releases/v0.3.15.md` describes opt-in automatic runs
 (2026-11-16); the new release plan still reviews it. Not yet checked on a real machine: with the setting off the unified log shows no
 automatic trigger, and after turning on it shows `automaticResumed` and then `periodic`.
+
+**No timed Claude runs (2026-11-30, prepared, not released).** After Anthropic Support's reply
+(STATUS, 2026-11-30) the user removed the `periodic` and `backoffRetry` triggers from
+`ClaudeUsageProbeSchedule`. With automatic checks on, the remaining automatic triggers are
+`startup`, `automaticResumed` and `windowReset`; the 5-minute floor and the backoff that refuses
+automatic runs after a failed one stay. A failed run, a missing Claude Code and plan usage
+unavailable all wait for the next run. The 20-minute freshness window is unchanged, so without the
+status line the Claude row usually shows last known with its checked time. The Settings caption and
+the first-run window text changed; the earlier paragraphs on cadence describe v0.3.15. Claude's
+provider icon is now the generic `sparkles` symbol and the Claude Spark PNG is removed, because the
+logo needs Anthropic's written permission. Not yet checked on a real machine.
 
 **Fable on the widget (2026-11-13, prepared, not released).** Design:
 `docs/superpowers/specs/2026-11-13-widget-fable-percent-design.md`. Plan:
@@ -265,7 +276,14 @@ check (*done 2026-11-20:* observed and handled by the plan usage unavailable sta
 2026-11-25* with the roadmap). The weekday log check is recorded in STATUS. The user chose to
 release without waiting for Anthropic's answer, on the stated reading. The v0.3.15 release plan of
 2026-11-02 is superseded. *Released 2026-11-29:* v0.3.15 was tagged and published without
-waiting for Anthropic's answer, which is still pending.
+waiting for Anthropic's answer. *Reply 2026-11-30:* Support gave no ruling, quoted the
+Commercial Terms, Consumer Terms §3 and logo rules, could not approve the Claude logo, and pointed
+to the Contact Sales form (STATUS, 2026-11-30). The user then chose to remove the timed runs and
+the automatic retry (automatic checks stay opt-in and event-driven: start, turn on or show again,
+shown reset), replace the Claude logo with the generic `sparkles` symbol, and ask again. Those changes are in
+PR #67, not released. The Contact Sales form rejects gmail.com and serves only large deals, so on
+2026-11-30 the user instead replied to the Support agent asking that the questions go to the team
+that handles the terms; that answer is pending. If Anthropic objects, the §11 fallback applies.
 
 ## Last quota reading kept across relaunches (2026-11-30, prepared, not released)
 

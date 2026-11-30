@@ -29,7 +29,7 @@ expect_fail() {
 
 assert_top_level_manifest() {
   manifest="$1/ProviderBrandAssets.plist"
-  for resource_id in provider-brand-claude provider-brand-openai-blossom provider-brand-cursor-2d; do
+  for resource_id in provider-brand-openai-blossom provider-brand-cursor-2d; do
     plutil -extract "$resource_id.provider" raw -o - "$manifest" >/dev/null 2>&1 || return 1
     plutil -extract "$resource_id.file" raw -o - "$manifest" >/dev/null 2>&1 || return 1
     plutil -extract "$resource_id.sourcePage" raw -o - "$manifest" >/dev/null 2>&1 || return 1
@@ -60,9 +60,9 @@ make_fixture missing-cursor
 rm "$tmp_dir/missing-cursor/provider-brand-cursor-2d.png"
 expect_fail "$tmp_dir/missing-cursor"
 
-make_fixture empty-claude
-: > "$tmp_dir/empty-claude/provider-brand-claude.png"
-expect_fail "$tmp_dir/empty-claude"
+make_fixture empty-openai
+: > "$tmp_dir/empty-openai/provider-brand-openai-blossom.png"
+expect_fail "$tmp_dir/empty-openai"
 
 make_fixture non-png-openai
 printf '%s\n' 'not a PNG' > "$tmp_dir/non-png-openai/provider-brand-openai-blossom.png"
@@ -73,7 +73,7 @@ printf '\000' >> "$tmp_dir/changed-cursor-hash/provider-brand-cursor-2d.png"
 expect_fail "$tmp_dir/changed-cursor-hash"
 
 make_fixture undeclared-png
-cp "$source_dir/provider-brand-claude.png" "$tmp_dir/undeclared-png/extra.png"
+cp "$source_dir/provider-brand-cursor-2d.png" "$tmp_dir/undeclared-png/extra.png"
 expect_fail "$tmp_dir/undeclared-png"
 
 printf '%s\n' 'provider brand asset fixture tests passed'
