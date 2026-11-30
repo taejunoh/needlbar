@@ -117,6 +117,27 @@ struct QuotaLastReadingPersisterTests {
         #expect(saved(writer.committed.last) == both)
     }
 
+    @Test func aRestoredCodexReadingStaysInTheFileAfterItsFailureAndAClaudeSuccess() async throws {
+        let (persister, writer) = makePersister()
+        let store = ProviderSnapshotStore(now: { self.now })
+        await store.restoreQuota(try claudeQuota(), for: .claude, lastSuccessfulAt: checkedAt)
+        await store.restoreQuota(try codexQuota(), for: .codex, lastSuccessfulAt: checkedAt)
+        await persister.persist(await store.snapshots())
+
+        await store.markQuotaFailure(
+            for: .codex, status: .error(message: "offline", lastSuccessfulAt: nil), at: now)
+        await persister.persist(await store.snapshots())
+        let fresh = try claudeQuota(sessionUsed: 40)
+        await store.applyQuota(fresh, for: .claude, at: now)
+        await persister.persist(await store.snapshots())
+
+        let expected: [ProviderID: QuotaLastReading] = [
+            .claude: QuotaLastReading(quota: fresh, lastSuccessfulAt: now),
+            .codex: QuotaLastReading(quota: try codexQuota(), lastSuccessfulAt: checkedAt),
+        ]
+        #expect(saved(writer.committed.last) == expected)
+    }
+
     @Test func aWriteErrorIsIgnoredAndTheNextUpdateTriesAgain() async throws {
         let (persister, writer) = makePersister()
         let store = ProviderSnapshotStore(now: { self.now })
