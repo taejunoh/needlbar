@@ -120,6 +120,22 @@ struct AcceptanceFixtureTests {
         }
     }
 
+    // Spec 2026-11-30 §4: an acceptance launch builds neither the restorer nor the
+    // persister, so a fixture never inherits a reading and never leaves one.
+    @Test func anAcceptanceLaunchHasNoSavedQuotaReadings() throws {
+        let fixture = try AcceptanceFixtureParser.parse(data: validFixtureData())
+        var fileWasMade = false
+        let persistence = QuotaLastReadingPersistence.make(for: .acceptance(fixture), file: {
+            fileWasMade = true
+            return QuotaLastReadingFileStore(
+                url: URL(fileURLWithPath: "/nonexistent-needlbar-directory/unused.json"),
+                writer: POSIXSnapshotFileWriter()
+            )
+        })
+        #expect(persistence == nil)
+        #expect(!fileWasMade)
+    }
+
     @Test @MainActor func inertSettingsActionsNeverStartsExcludedActions() {
         let actions = SettingsActions()
         actions.connect(.claude)

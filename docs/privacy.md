@@ -35,6 +35,8 @@ history database or history export.
 
 The App Group projection and notification ledger are local, private, and credential-free; projection bytes are bounded and written with private file permissions.
 
+Since the change prepared on 2026-11-30 (not yet released), the last successful quota reading of each provider is kept across restarts in `~/Library/Application Support/Needlbar/quota-last-readings-v1.json`. The file is local and private (folder mode 0700, file mode 0600), at most 16 KiB, and replaced atomically after each successful quota update. For each provider it holds the time of the reading and, for each quota window, a fixed category label (`claude.session`, `claude.weekly`, `claude.fable.weekly`, `codex.primary`, `codex.secondary`), the used percent and the reset time. It holds no credentials, account or organization identifiers, quota window titles, failure reasons or messages, status-line values, token usage, cost, paths, or any other provider output. At the next start Needlbar shows that reading again with its original time (Claude as **Last known**, Codex with the **Stale** label) until a new reading arrives, with no maximum age. The headline window's percent and reset time (and Claude's Fable window) were already in the App Group projection; the other windows are newly kept at rest in this file. Cursor has no quota reading, so it has no entry.
+
 Notification copy uses fixed provider/category labels only and excludes credentials, account identifiers, raw titles, payloads, paths, prompts, responses, and source content.
 
 ## Local reads
@@ -119,7 +121,7 @@ Usage and quota have separate network behavior:
   folder in the temporary directory that is emptied before each run, a minimal environment and a 60-second limit (30 seconds before 2026-11-12). Any network use, login renewal, Keychain
   prompt or transcript reading during that run belongs to `claude`. Needlbar reads only the `usage_report` field, an
   error label and, since 2026-11-20, whether `local_command_run` names the `usage` command, which
-  tells a run without plan usage from a changed format and is compared, never kept. It discards the rest without logging or storing it. It reads no Claude Keychain item
+  tells a run without plan usage from a changed format and is compared, never kept. It discards the rest without logging or storing it; of the report, only each window's used percent and reset time, the reading's time and a fixed window label are kept on disk, in the last-readings file described above (prepared 2026-11-30, not yet released). It reads no Claude Keychain item
   or credential file. v0.3.14 and earlier called the Anthropic usage endpoint with the token they read from
   Claude Code's Keychain item or credentials file.
   Needlbar does not bundle or modify Claude Code and has no Claude sign-in; how this relates to

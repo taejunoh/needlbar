@@ -169,6 +169,10 @@ is appended where #55 also edits, to keep conflicts small.
   line 858). They are updated.
 - With no `/usage` success since launch (the store is in memory only), the widget shows "Quota
   unavailable" with no reason, even after a relaunch while signed out; the app row shows the reason.
+  *Amended 2026-11-30 (prepared, not released):* resolved once a reading has been stored. The last
+  reading is restored at launch (`2026-11-30-persist-last-quota-reading-design.md`), so after a
+  relaunch and a signed-out check the widget says "Sign in to Claude Code · <time>". Before any
+  reading has ever been stored it still shows "Quota unavailable".
 - The widget search guard rejects certain names in widget sources, comments included (for example
   the core module's name or the word for the other language). New widget code and comments avoid
   them.

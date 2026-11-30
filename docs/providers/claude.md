@@ -66,6 +66,13 @@ reading wins regardless of source, and no source invents a value.
   Turning automatic checks off clears it, and while they are off no failure starts a wait or a retry.
 - **Freshness:** a reading is current for 20 minutes, then **Last known**. A failed run shows **Last
   known** at once. Status-line readings keep their own 15-minute recency and 24-hour maximum age.
+- **After a restart (prepared 2026-11-30, not released):** the last successful reading is kept in a
+  private local file and shown at once as **Last known** with its original checked time, however
+  recent it is, until the next run succeeds. It has no maximum age. A newer status-line reading
+  still wins for Session and Weekly. In the table below, "Last known or none" is therefore "none"
+  only before the first successful run on this Mac; after a relaunch it is "Last known". The widget
+  shows "Last checked" with that time, and after a run that reports no plan usage, "Sign in to
+  Claude Code" with it. `docs/privacy.md` lists what the file holds.
 
 Needlbar never runs `claude auth`, never opens a login flow and never writes Claude configuration.
 Claude Code may renew its own login during a run, and `claude` itself may show a Keychain prompt.
@@ -140,7 +147,7 @@ reading, while the row is not fresh; the schema version stays 1, and an older wi
 The column dims the figure and bar and says "Sign in to Claude Code · <time>", falling back to "Sign
 in to Claude Code" when the full caption does not fit, and VoiceOver always speaks the time. It is set
 even when a status-line reading is newer, because the widget shows only `/usage` values. With no
-`/usage` success since launch the widget shows "Quota unavailable" with no reason. If Claude Code
+`/usage` success since launch the widget shows "Quota unavailable" with no reason (amended 2026-11-30, prepared and not released: after a relaunch the restored reading is shown, and "Quota unavailable" appears only when no reading was ever stored). If Claude Code
 renames `usage_report`, runs would show this state instead of a changed format; the distinct origin
 keeps that visible in the log. The output of an API-key or usage-billed account has not been
 observed.

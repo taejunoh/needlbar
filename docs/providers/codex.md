@@ -42,4 +42,12 @@ browser flow, and let Needlbar verify the provider quota. Ensure the intended `C
 is selected. The app-server fallback also requires the `codex` executable to be installed
 and discoverable. A quota verification failure does not erase a previous valid snapshot.
 
+After a restart (prepared 2026-11-30, not released), Needlbar shows the last successful Codex quota
+reading from its private last-readings file, with the **Stale** label, until the quota check at
+startup replaces it, normally within seconds. If that check fails, the reading stays as the last
+valid snapshot, as in a running app; no reading shows only before the first successful check on
+this Mac. The file keeps each window's used percent and reset time and no title, so a
+restored window shows its default title (**Primary**, **Secondary**) until the next successful
+check. `docs/privacy.md` lists what the file holds.
+
 Needlbar does not own Codex credentials and has no Codex Disconnect button. Sign out or revoke the provider session through Codex/OpenAI-supported controls; the next Needlbar refresh will reflect the resulting authentication state.

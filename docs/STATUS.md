@@ -13,6 +13,30 @@
 - **Seen.** Settings sidebar via `NeedlbarSettingsStudioReview`, light and dark. The dashboard and
   widget were not seen. Nothing was installed, tagged or released.
 
+## 2026-11-30 Last quota reading kept across relaunches (prepared, not released)
+
+- **Problem.** Quota readings lived only in memory. At launch the widget publisher wrote an empty
+  projection before any check ran, so the widget showed "Quota unavailable" and the app's Claude row
+  started empty. With automatic Claude checks off, the default, both stayed empty until **Check now**.
+- **Decisions (user, 2026-11-30).** Keep the reading for the app rows and the widget, not the widget
+  alone. No age limit: a restored reading behaves as in an app that never quit. Claude and Codex now,
+  in a format keyed by provider. The menu bar stays as it is and shows a restored percent unlabelled;
+  labelling last-known values in the menu bar and Overview is the next change.
+- **Change.** A private file, `~/Library/Application Support/Needlbar/quota-last-readings-v1.json`
+  (0600, 16 KiB cap), holds each provider's last successful reading: its time and each window's ID,
+  used percent and reset time, and nothing else. A new first lifecycle step restores it into the
+  store as a stale value with its original time before anything observes the store; a writer that
+  starts and stops with the widget publisher saves each new successful reading. Claude shows **Last
+  known**, Codex **Stale**, the widget "Last checked"; the export says `stale`; alerts ignore it.
+  Design: `docs/superpowers/specs/2026-11-30-persist-last-quota-reading-design.md`; plan:
+  `docs/superpowers/plans/2026-11-30-persist-last-quota-reading.md`.
+- **Found while planning.** A time does not always survive seconds since 1970 exactly: about half
+  of sub-second times come back less than a microsecond away. It is stable after that first trip,
+  so the bytes on disk do not churn, and nothing compares the restored time for equality.
+- **Not checked.** On an installed build: a quit and relaunch with the widget and the Claude row
+  keeping the reading, and Codex's **Stale** label before its startup check. Nothing was installed,
+  tagged or released.
+
 ## 2026-11-30 Anthropic Support reply; timed Claude runs and the Claude logo removed (prepared, not released)
 
 - **Reply.** On 2026-11-30 a human Support agent answered the 2026-11-25 inquiry. Support gave no
