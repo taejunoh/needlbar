@@ -55,6 +55,10 @@ Follow the exact Task 2 checklist in the implementation plan rather than re-deri
 - Do not add presentation logic to `needlbar-bridge`.
 - Do not change the pinned `tokscale-core` revision without the fixture cross-check required by the design.
 - Prefer focused commits and avoid unrelated refactors.
+- After any verification that runs `make package` or `make smoke`, unregister the repo copy
+  (`/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u dist/Needlbar.app`)
+  and delete `dist/`. It shares the bundle and widget IDs with the installed app; a leftover copy
+  opened from Spotlight took over the widget registration on 2026-11-18 and 2026-11-24.
 - Update `docs/STATUS.md` whenever a task is completed, a blocker changes, or the next continuation point moves.
 
 ## Verification Entry Point
