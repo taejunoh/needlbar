@@ -342,6 +342,34 @@ struct QuotaNotificationServiceTests {
         #expect(retainedSession.reservedStages == [.twenty])
     }
 
+    // Spec 2026-11-30 §5: a reading restored from the last launch is stale, so it is
+    // never an alert observation or baseline, and the first live reading after it
+    // only sets the baseline, as on any launch.
+    @MainActor @Test func aRestoredQuotaReadingNeverAlertsAndTheFirstLiveReadingOnlySetsTheBaseline() async throws {
+        let fixture = try NotificationFixture(status: .authorized)
+        let restoredAt = fixture.clock.now.addingTimeInterval(-60)
+        let restored = QuotaSnapshot(windows: [
+            try QuotaWindow(id: "claude.session", title: "Session", usedPercent: 20, resetsAt: restoredAt.addingTimeInterval(3_600)),
+        ])
+        await fixture.store.restoreQuota(restored, for: .claude, lastSuccessfulAt: restoredAt)
+        await fixture.service.start()
+        await fixture.service.setEnabledFromSettings(true)
+        await fixture.service.reconcileLatestForTesting()
+        await fixture.service.waitUntilIdle()
+
+        #expect(await fixture.store.currentQuotaAlertSample(for: .claude).revision == 0)
+        #expect(await fixture.ledger.saveCount == 0)
+        #expect(await fixture.client.submissionCount == 0)
+
+        // 15% is below the 20% stage and far below the restored 80%: no alert.
+        await fixture.applyQuota(remaining: 15, for: .claude)
+        await fixture.service.reconcileLatestForTesting()
+        await fixture.service.waitUntilIdle()
+
+        #expect(await fixture.ledger.saveCount == 1)
+        #expect(await fixture.client.submissionCount == 0)
+    }
+
     // Amendment of 2026-10-22: alerts observe only current direct quota, so a
     // status-line value of any age, including one older than 24 hours, is
     // never an alert observation, baseline or crossing.
