@@ -18,12 +18,16 @@ enum MenuBarGlyphs {
         }
     }
 
-    static func line(_ text: String, role: MenuBarTextRole) -> CTLine {
+    /// The strength of a last-known quota figure. The image is a template, so this
+    /// is a share of the menu bar's own foreground colour in light and dark.
+    static let dimmedValueAlpha: CGFloat = 0.55
+
+    static func line(_ text: String, role: MenuBarTextRole, isDimmed: Bool = false) -> CTLine {
         let string = NSAttributedString(
             string: text,
             attributes: [
                 .font: font(for: role),
-                .foregroundColor: NSColor.black,
+                .foregroundColor: NSColor.black.withAlphaComponent(isDimmed ? dimmedValueAlpha : 1),
             ]
         )
         return CTLineCreateWithAttributedString(string as CFAttributedString)
@@ -53,12 +57,14 @@ struct MenuBarDashboardTwoLineLayout: Equatable {
         let role: MenuBarTextRole
         let baseline: CGPoint
         let inkRect: CGRect
+        let isDimmed: Bool
 
-        init(text: String, role: MenuBarTextRole, baseline: CGPoint, inkRect: CGRect) {
+        init(text: String, role: MenuBarTextRole, baseline: CGPoint, inkRect: CGRect, isDimmed: Bool = false) {
             self.text = text
             self.role = role
             self.baseline = baseline
             self.inkRect = inkRect
+            self.isDimmed = isDimmed
         }
     }
 
@@ -173,10 +179,16 @@ struct MenuBarDashboardTwoLineLayout: Equatable {
             origins.append(x)
             if let segment = column.segment, let label = column.label {
                 appendRun(label, role: .label, leadingX: x, baselineY: labelBaseline, runs: &runs)
-                appendRun(segment.primary.text, role: .value, leadingX: x, baselineY: valueBaseline, runs: &runs)
+                appendRun(
+                    segment.primary.text, role: .value, leadingX: x, baselineY: valueBaseline,
+                    isDimmed: segment.primary.isDimmed, runs: &runs
+                )
                 if let secondary = segment.secondary {
                     let secondaryX = x + partWidth(segment.primary, scale: scale) + partGap
-                    appendRun(secondary.text, role: .value, leadingX: secondaryX, baselineY: valueBaseline, runs: &runs)
+                    appendRun(
+                        secondary.text, role: .value, leadingX: secondaryX, baselineY: valueBaseline,
+                        isDimmed: secondary.isDimmed, runs: &runs
+                    )
                 }
             } else {
                 appendRun("+\(omittedCount)", role: .value, leadingX: x, baselineY: valueBaseline, runs: &runs)
@@ -198,11 +210,15 @@ struct MenuBarDashboardTwoLineLayout: Equatable {
         role: MenuBarTextRole,
         leadingX: CGFloat,
         baselineY: CGFloat,
+        isDimmed: Bool = false,
         runs: inout [Run]
     ) {
         let glyphBounds = MenuBarGlyphs.bounds(text, role: role)
         let baseline = CGPoint(x: leadingX - glyphBounds.minX, y: baselineY)
-        runs.append(.init(text: text, role: role, baseline: baseline, inkRect: glyphBounds.offsetBy(dx: baseline.x, dy: baseline.y)))
+        runs.append(.init(
+            text: text, role: role, baseline: baseline,
+            inkRect: glyphBounds.offsetBy(dx: baseline.x, dy: baseline.y), isDimmed: isDimmed
+        ))
     }
 
     @MainActor private static func partWidth(_ part: MenuBarDashboardValuePart, scale: CGFloat) -> CGFloat {
