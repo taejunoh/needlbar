@@ -1,21 +1,21 @@
-# Label last-known quota in the menu bar and the Overview panel
+# Label last-known quota in the menu bar, the Overview panel and Settings
 
 **Date:** 2026-11-30
 
 **Status:** Draft for the user's review. Approval authorizes an implementation plan only.
 Implementation, merge, installation, tag and release each still need the user's separate request.
 
-**Scope:** the menu bar and the Overview panel (the dashboard that opens from the menu bar) stop
-showing a quota percent that is no longer current as if it were. A last-known percent is drawn
+**Scope:** the menu bar, the Overview panel (the dashboard that opens from the menu bar) and the
+Claude row in Settings stop showing a quota percent that is no longer current as if it were, and
+all three take their figure from one selection. A last-known percent is drawn
 dimmed in the menu bar and named in its tooltip and VoiceOver label; a percent whose limit has
 reset since it was read is no longer shown; the Codex row says **Last known** and **Last checked**
 as the Claude row does; both rows say **Awaiting fresh reading** after a reset; and the Claude row
-shows the lowest still-valid window, as the menu bar does, instead of preferring a current one. It
-closes the open
-item "the menu bar and Overview show last-known values unlabelled" (`docs/HANDOFF.md`) and
-supersedes §2 "Menu bar unchanged" and the Menu bar and Codex rows of §5 in
+shows the lowest still-valid window, as the menu bar does, instead of preferring a current one.
+Settings follows the same rules in its own lines. It closes the open item "the menu bar and
+Overview show last-known values unlabelled" (`docs/HANDOFF.md`) and supersedes §2 "Menu bar unchanged" and the Menu bar and Codex rows of §5 in
 `2026-11-30-persist-last-quota-reading-design.md`. The widget, the snapshot export, quota alerts,
-the Claude schedule, the saved last-readings file, Settings, usage and cost are unchanged.
+the Claude schedule, the saved last-readings file, usage and cost are unchanged.
 
 ## 1. Problem
 
@@ -35,6 +35,9 @@ the Claude schedule, the saved last-readings file, Settings, usage and cost are 
   **Error** and neither **Last known** nor a time (`ProviderPopoverView.swift:151-157`).
 - **The two can disagree.** The Claude row prefers current windows
   (`ProviderPopoverView.swift:113-117`); the menu bar takes the lowest of all.
+- **Settings.** Its Claude row is built from the same presentation as the panel row
+  (`SettingsView.swift:280-292`), so it also prefers current windows and still lists "Last known
+  quota <percent>" after that limit has reset.
 - **The existing test covers the wrong type.** `theMenuBarShowsTheRestoredPercentUnlabelled`
   (`RestoredQuotaReadingPresentationTests.swift:173-187`) exercises `MenuBarTitleRenderer`, which
   nothing in the app calls.
@@ -52,8 +55,11 @@ the Claude schedule, the saved last-readings file, Settings, usage and cost are 
   until the reset, so a lower last-known window is a true upper bound and must not be hidden behind
   a higher current one. The same rule applies to the Claude and Codex rows of the panel, so the
   menu bar and the panel agree.
+- **Settings agrees too.** The Claude row in Settings uses the same selection: the lowest
+  still-valid window, "Last known" when it is last known, no percent for a window superseded by a
+  reset, and "Awaiting fresh reading" where the panel says it.
 - **Not in this change.** The unused `MenuBarTitleRenderer` and `OverviewPopoverView` are not
-  deleted; that becomes a backlog line (§11).
+  deleted; that becomes a backlog line (§12).
 
 ## 3. One selection: `ProviderQuotaFigureSelector`
 
@@ -133,7 +139,8 @@ reading is from the same day as `now`, otherwise the short date and short time.
 |---|---|---|
 | `MenuBarDashboardRenderer` (live menu bar, Settings preview) | `HeadlineQuotaSelector` | `ProviderQuotaFigureSelector` (§5) |
 | `SystemDashboardPresentation`, Claude and Codex rows | `ProviderPopoverPresentation` and `HeadlineQuotaSelector` | `ProviderQuotaFigureSelector` for the fields in §6 |
-| `ProviderPopoverPresentation` (Settings Claude row; unused `ProviderPopoverView`) | own current-first rule for Claude (`ProviderPopoverView.swift:110-117`); `HeadlineQuotaSelector` for other providers | unchanged, so it keeps current first |
+| Settings, Claude row (`SettingsClaudeQuotaPresentation`, `SettingsView.swift:280-306`) | the quota, source, last-known and last-checked lines from `ProviderPopoverPresentation` | those four lines from `ProviderQuotaFigureSelector` (§7) |
+| `ProviderPopoverPresentation` (unused `ProviderPopoverView`; still the source of the fields §6 and §7 leave alone) | own current-first rule for Claude (`ProviderPopoverView.swift:110-117`); `HeadlineQuotaSelector` for other providers | not edited, so the unused popover keeps current first |
 | `MenuBarTitleRenderer`, `OverviewPopoverPresentation` (not built into the app) | `HeadlineQuotaSelector` | unchanged |
 | `HeadlineQuotaSelector` | called by the sites above | unchanged; still called by the two rows above it, and its result no longer reaches the menu bar or the panel |
 | Widget (`WidgetProjectionMapper`, `WidgetPresentation`) | own headline rule | unchanged, apart from `lastCheckedTime` becoming public |
@@ -150,8 +157,10 @@ reading is from the same day as `now`, otherwise the short date and short time.
   80% and a last-known Weekly at 30% the row shows 80%. The row now takes its figure from the
   selector and shows 30% with "Last known" and that reading's time (§6).
 - *Panel, Codex row:* no change of number; all Codex windows share one status.
-- *Settings and the unused `ProviderPopoverView`:* `ProviderPopoverPresentation` is not edited, so
-  they keep current first (§9).
+- *Settings, Claude row:* it changes in the same two cases as the panel row, a window superseded
+  by a reset and a lower last-known window beside a current one (§7).
+- *The unused `ProviderPopoverView`:* `ProviderPopoverPresentation` is not edited, so it keeps
+  current first. Nothing in the app shows it.
 
 ## 5. Menu bar
 
@@ -206,7 +215,8 @@ Other metrics (tokens, cost, connection) are unchanged and never dimmed.
 provider's figure, and the *described reading* is `F.reading`, or when that is `nil` the most
 recently checked entry of `F.supersededByReset`. Claude's quota texts apply for every metric, as
 today. For Codex and Cursor the quota texts apply only when the row's metric is **Remaining**;
-with another metric the row is unchanged.
+with another metric the row is unchanged. The texts are built once, by `QuotaFigureTexts` (§7),
+which Settings reads as well, so the two cannot differ.
 
 | `AIProvider` field | Claude | Codex, Cursor (metric Remaining) |
 |---|---|---|
@@ -246,7 +256,65 @@ current.
   then the time of the reading that was superseded.
 - **Fable.** Unchanged, including "Reset unverified".
 
-## 7. Status-line readings (Claude)
+## 7. Settings
+
+**Shared texts.** New file `Sources/Needlbar/Modules/Provider/QuotaFigureTexts.swift`:
+
+```swift
+public struct QuotaFigureTexts: Equatable, Sendable {
+    public let percent: String?          // the percent of `F.reading`; nil when there is none
+    public let isLastKnown: Bool         // `F.reading` is last known
+    public let awaitingText: String?     // the `quotaAwaitingText` rule of §6
+    public let sourceText: String?       // Claude only, from the described reading
+    public let observationLabel: String  // "Received locally" for a status-line reading, else "Last checked"
+    public let lastCheckedText: String?  // the described reading's time, medium date and short time
+
+    public init(provider: ProviderID, figure: ProviderQuotaFigure)
+}
+```
+
+The panel's fields in §6 are built from these values (`compactQuotaValue` is `percent ?? "—"`,
+and so on), with the Codex conditions of that table applied on top.
+
+**Model.** `SettingsClaudeQuotaPresentation` (`SettingsView.swift:7-37`) gains
+`@Published private(set) var figure: QuotaFigureTexts`. It is set beside `value` in `init`,
+`update` and `reproject`, from the same Claude snapshot and the same `now`, through
+`ProviderQuotaFigureSelector`. `value` stays a `ProviderPopoverPresentation` and still supplies
+"Quota unavailable", the failure reason and the Fable lines.
+
+**Rows.** In `claudeUsageRowContent` (`SettingsView.swift:280-306`), in the present order:
+
+| Line | Today | After |
+|---|---|---|
+| Quota | "Quota <percent>" when a current window exists | "Quota <percent>" when `figure.percent` exists and `figure.isLastKnown` is false |
+| Source | `value.quotaSourceText` | `figure.sourceText` |
+| Last known | "Last known quota <percent>" when `value.quotaIsLastKnown` | "Last known quota <percent>" when `figure.isLastKnown` |
+| Awaiting (new) | — | `figure.awaitingText`, directly after the last-known line |
+| Quota unavailable, failure reason | from `value` | unchanged |
+| Last checked | `value.quotaObservationLabel` and `value.quotaLastCheckedText` | `figure.observationLabel` and `figure.lastCheckedText` |
+| Fable lines | from `value` | unchanged |
+
+Every line keeps its present style, caption size in the secondary colour. Settings does not dim
+anything; the words carry the state.
+
+**What the "Last known quota" line becomes.**
+
+- *Last known, reset ahead:* "Last known quota 64%", as today.
+- *A lower last-known window beside a current one:* "Last known quota 30%" with that reading's
+  source and time. Today Settings shows "Quota 80%" there.
+- *One window superseded, another still valid:* the line for the valid one ("Quota 81%" or "Last
+  known quota 81%"), then "Session · Awaiting fresh reading".
+- *Every window superseded:* no percent line at all. The source, "Awaiting fresh reading", and
+  "Last checked <time>" of the superseded reading. Today Settings shows "Last known quota 12%"
+  there.
+
+The view's unreachable bare "Last known" fallback (`SettingsView.swift:290`) is removed.
+
+**Transitions.** Settings already re-projects every second while open
+(`SettingsView.swift:144`) and on every snapshot (`SettingsWindowController.swift:125`); `figure`
+moves with `value`.
+
+## 8. Status-line readings (Claude)
 
 - The newer of the direct and status-line readings still wins each slot.
 - A status-line reading up to 15 minutes old with its reset ahead is current. The figure is at
@@ -259,7 +327,7 @@ current.
 - A status-line reading whose reset passed after it was received is superseded like any other. One
   with no reset time is never superseded; it ages out at 24 hours.
 
-## 8. Transitions
+## 9. Transitions
 
 System metrics tick once a second (`SystemMetricsService.swift:73-80`); each tick reaches
 `MenuBarController.reconcile`, which renders again with the current time. The presenter redraws
@@ -268,17 +336,20 @@ tooltip are part of the result. So the 20-minute and 15-minute boundaries, a res
 24-hour cut-off and the change of day in the tooltip all appear within about a second, with no new
 timer. The open panel already re-projects every second (`SystemDashboardPopoverView.swift:203`).
 
-## 9. Accepted trade-offs
+## 10. Accepted trade-offs
 
 - **Stricter than the widget.** The widget keeps the old figure dimmed with "Awaiting fresh
-  reading"; the menu bar and the panel row drop it. The menu bar has no room for the words.
+  reading"; the menu bar, the panel row and Settings drop it. The menu bar has no room for the
+  words, and the other two follow it so that all three agree.
 - **The figure can jump.** When Session drops out, the figure moves to Weekly (say 12% to 81%).
   Both are true: Session has refilled and Weekly is at most what was read.
 - **A last-known window can outrank a current one.** With a current Session at 80% and a
-  last-known Weekly at 30%, both surfaces show 30%, dimmed in the menu bar and "Last known" in the
-  row, and the current 80% is not shown on either. This reverses the Claude row's present rule.
-- **Settings disagrees in that case.** Settings and the unused `ProviderPopoverView` keep current
-  first and show 80% there.
+  last-known Weekly at 30%, all three surfaces show 30%, dimmed in the menu bar and "Last known"
+  in the row and in Settings, and the current 80% is not shown on any. This reverses the present
+  rule of the Claude row and of Settings.
+- **No failure reason in that case.** The panel row and Settings keep `ProviderPopoverPresentation`
+  for "Quota unavailable" and the failure reason, which still follow whether any window is
+  current. So a last-known figure shown beside a current window carries no reason line.
 - **Last known on arrival.** Under the existing Claude rule a window whose reported reset was
   already past when it was read is last known at once. If it is the lowest, the figure is dimmed
   beside a current higher window.
@@ -293,12 +364,11 @@ timer. The open panel already re-projects every second (`SystemDashboardPopoverV
 - **Dimming is the only cue in the image.** macOS also dims the whole bar on an inactive display,
   and Increase Contrast is not treated specially. The words are in the tooltip, VoiceOver and the
   panel.
-- **Settings.** The Claude row in Settings still lists a superseded percent as "Last known quota"
-  with its checked time.
 - **Unused types.** `MenuBarTitleRenderer` and `OverviewPopoverView` still show an unlabelled
-  figure. Nothing in the app shows them.
+  figure, and `ProviderPopoverView` keeps current first and a superseded percent. Nothing in the
+  app shows them.
 
-## 10. Testing
+## 11. Testing
 
 **Changed.**
 
@@ -322,8 +392,12 @@ timer. The open panel already re-projects every second (`SystemDashboardPopoverV
   `theHeadlineUsesTheRestoredPercentAsItDoesAnAgedInSessionOne`: retargeted to the new selector
   (window `claude.session`, 64, last known, the restored time).
 - `ClaudeQuotaFreshnessPresentationTests.swift:117-170`, the "direct reset" case (`:124`): after
-  the reset the panel row has no last-known figure and has "Awaiting fresh reading"; the popover
-  and Settings expectations stay.
+  the reset the panel row has no last-known figure and has "Awaiting fresh reading", and
+  `settings.figure` has no percent and the same awaiting text; the assertions on the popover and
+  on `settings.value` stay.
+- `RestoredQuotaReadingPresentationTests.swift:49-85`,
+  `claudeShowsTheRestoredReadingAsLastKnownOnEverySurface`: `settings.value == popover` (`:71`)
+  stays, and the test also expects `settings.figure` to be "64%", last known, with a checked time.
 - `ClaudeStatusLineMaximumAgePresentationTests.swift:176`: also expects
   "Claude 87%, last known, received " for the 23-hour reading.
 
@@ -341,20 +415,29 @@ the template pins (`MenuBarDashboardButtonPresenterTests.swift:25, 63`,
   reading time; an unknown reading time with a passed reset; a non-finite reset; Fable never
   appearing; other Claude windows only without Session and Weekly; Cursor empty even with kept
   windows; Codex current, stale, error with a value, one window superseded, both superseded; every
-  line of §7; `checkedTimeText` on the same day and on another day with a fixed calendar and
+  line of §8; `checkedTimeText` on the same day and on another day with a fixed calendar and
   locale; a current Session beside a lower last-known Weekly giving the Weekly as last known, and
   the reverse giving the Session as current; an equal percent preferring the current candidate,
   then Session before Weekly; and, across a table of Claude fixtures in which nothing is superseded
   and the lowest window is not a last-known one beside a current one, agreement with
   `ProviderPopoverPresentation`.
-- **The mixed case on both surfaces:** one Claude snapshot with a current Session at 80%
+- **The mixed case on all three surfaces:** one Claude snapshot with a current Session at 80%
   (status-line, a minute old) and a last-known Weekly at 30% (direct, an hour old, reset ahead),
-  usage fresh, at one `now`. The menu bar segment is "30%", dimmed, and the tooltip is "Claude 30%, last known,
-  checked " and the time. The panel row has `compactQuotaValue == "30%"`,
-  `compactQuotaLabel == "Last known"`, `quotaIsLastKnown`, `quotaLastKnownRemaining == "30%"`,
-  `quotaSourceText == "Claude usage"`, the direct reading's time, `statusText == nil` and no
-  awaiting text. `ProviderPopoverPresentation` on the same snapshot still gives "80%", which pins
-  the Settings trade-off. No existing panel test was found that pins this case.
+  usage fresh, at one `now`. The menu bar segment is "30%", dimmed, and the tooltip is
+  "Claude 30%, last known, checked " and the time. The panel row has
+  `compactQuotaValue == "30%"`, `compactQuotaLabel == "Last known"`, `quotaIsLastKnown`,
+  `quotaLastKnownRemaining == "30%"`, `quotaSourceText == "Claude usage"`, the direct reading's
+  time, `statusText == nil` and no awaiting text. `settings.figure` is "30%", last known, "Claude
+  usage", "Last checked" and the same time, and it equals the texts the panel row was built from.
+  `ProviderPopoverPresentation` on the same snapshot still gives "80%", which records that the
+  unused popover is the only place left on the old rule. No existing test was found that pins this
+  case.
+- **Settings:** `figure` after `init`, `update` and `reproject`, for each state of §7 (current,
+  last known, the mixed case, one window superseded, every window superseded, no Claude snapshot);
+  `figure` equal to the panel row's texts across the same table of fixtures at the same `now`; and
+  a hosted `SettingsView`, as `ClaudeCheckNowActionTests.swift:257` already builds one, showing
+  "Awaiting fresh reading" and no "Last known quota" line when every window is superseded, and
+  "Last known quota 30%" and no "Quota 80%" line in the mixed case.
 - **Renderer:** every row of the §5 table, expanded and compact; other metrics never dimmed; width
   samples unchanged.
 - **Layout and image:** a dimmed run has the same size and ink rectangle as an undimmed one; the
@@ -365,7 +448,8 @@ the template pins (`MenuBarDashboardButtonPresenterTests.swift:25, 63`,
 - **Panel:** every cell of the §6 table; `quotaAwaitingText` with and without a remaining reading;
   a Codex row with another metric unchanged; the standard row omits the separate last-known line
   for Codex.
-- **Manual, on an installed build, light and dark:** the dimmed figure is readable at its 11-point
+- **Manual, on an installed build, light and dark:** the Settings Claude row beside the panel row
+  in the last-known and awaiting states; the dimmed figure is readable at its 11-point
   size and tells apart from a current one beside it, on the built-in display, an external display
   and an inactive display; the tooltip text; VoiceOver on the status item, including the "—" case;
   a relaunch with the Codex row before its startup check lands; a reset passing while the panel is
@@ -373,18 +457,18 @@ the template pins (`MenuBarDashboardButtonPresenterTests.swift:25, 63`,
   installing, restart the old widget process by its process ID first (STATUS, 2026-11-13), and
   after any `make package` or `make smoke`, unregister and delete `dist/` (AGENTS.md).
 
-## 11. Documentation
+## 12. Documentation
 
 - `README.md`, "Usage and quota monitoring": rewrite the prepared-and-not-released paragraph, which
   says the menu bar shows the percent without a label and Codex shows the **Stale** label. State
-  the behaviour in §5 and §6. No version string, per the README contract test.
+  the behaviour in §5, §6 and §7. No version string, per the README contract test.
 - `docs/HANDOFF.md`: remove "the menu bar and Overview show last-known values unlabelled" from the
   open items; mark the "Next change" bullet done; correct the "Shown" bullet for Codex; add this
   change as prepared, not released, with the manual checks not yet seen.
 - `docs/STATUS.md`: a dated entry, prepared and not released.
 - `docs/providers/claude.md`: the Freshness and "After a restart" bullets gain the menu bar and
-  panel behaviour, including after a reset and that both show the lowest still-valid window even
-  when it is last known; note beside "the menu bar is unchanged" in the
+  panel behaviour and the Settings lines, including after a reset and that all three show the
+  lowest still-valid window even when it is last known; note beside "the menu bar is unchanged" in the
   plan-usage paragraph that a last-known figure is now dimmed.
 - `docs/providers/codex.md`: the restart paragraph says **Last known** with the checked time beside
   the **Stale** label, and "Awaiting fresh reading" after a reset.
