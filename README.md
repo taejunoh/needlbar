@@ -51,6 +51,31 @@ brew upgrade --cask needlbar
 
 The Cask has no `zap` stanza; uninstalling it does not remove Needlbar settings or other user data.
 
+## Merged, not yet released
+
+These changes are merged and not yet in a public release. Each is described in full in the
+sections linked below.
+
+- **Claude checks follow your actions, not a timer.** With automatic checks on, Claude Code's
+  `/usage` runs at app start, when checks are turned on or Claude is shown again, after a shown
+  limit resets, and when you open the dashboard (from the menu bar or the widget), at most once in
+  5 minutes. There is no timed run and no automatic retry after a failure. With automatic checks
+  off, only **Check now** runs it. See
+  [Claude quota from the Claude Code usage report](#claude-quota-from-the-claude-code-usage-report-v0315).
+- **The last reading survives a restart.** The last successful Claude and Codex quota reading is
+  kept in a private local file and shown again, as last known with its original time, until a new
+  reading arrives. See [Usage and quota monitoring](#usage-and-quota-monitoring).
+- **Old values are labelled.** The menu bar, the dashboard and Settings show the same figure for a
+  provider: the lowest limit that is still valid. A last-known figure is drawn dimmed in the menu
+  bar, with "last known" and the checked time in its tooltip; a figure whose limit has reset is
+  dropped, and the dashboard and Settings say **Awaiting fresh reading**. See
+  [Usage and quota monitoring](#usage-and-quota-monitoring).
+- **Clicking the menu bar item closes the dashboard.** Where the menu bar is drawn by another
+  process, as on recent macOS, a click on the Needlbar item while the dashboard was open closed it
+  and opened it again; it now stays closed and starts no Claude check.
+- **No Anthropic logo.** Claude is shown with a generic symbol instead of Anthropic's logo. See
+  [Claude Code and Anthropic's terms](#claude-code-and-anthropics-terms).
+
 ## Current features
 
 ### SYSTEM Settings information (v0.3.7)
@@ -347,7 +372,7 @@ The main dashboard combines enabled CPU, RAM, disk, network, battery, and AI usa
 AI summaries default to remaining subscription quota (the most constrained
 available window), not token totals.
 
-The dashboard uses the official Claude, OpenAI Blossom/Codex, and Cursor icons with centered provider-title alignment.
+The dashboard uses the OpenAI Blossom for Codex and the Cursor icon, with centered provider-title alignment. Earlier releases also used Anthropic's Claude logo; since 2026-11-30 (not yet released) Claude is shown with a generic speech-bubble symbol instead.
 
 Saved metric selections are preserved;
 tokens and estimated cost remain selectable in Settings. An unavailable quota
