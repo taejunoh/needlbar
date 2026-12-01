@@ -409,48 +409,10 @@ public struct SystemDashboardPopoverView: View {
                 }
             }
 
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(provider.compactQuotaLabel)
-                    .foregroundStyle(.secondary)
-                if let status = provider.statusText {
-                    Text("· \(status)")
-                        .foregroundStyle(.orange)
-                }
-            }
-            .font(.caption2)
-            if let awaiting = provider.quotaAwaitingText {
-                Text(awaiting)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-
-            if let action = provider.action,
-               case .openClaudeUsage = action,
-               claudeUsageState.showsFailure {
-                Text(claudeUsageState.failureMessage)
-                    .font(.caption2)
-                    .foregroundStyle(.orange)
-                    .accessibilityLabel(claudeUsageState.failureMessage)
-            }
+            claudeFigureLines(provider)
 
             if provider.checkNowOnRow {
                 claudeCheckControls(provider)
-            }
-
-            if let fable = provider.fable {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    HStack(spacing: 4) {
-                        Text("Fable")
-                        if let status = fable.compactStatusText {
-                            Text("· \(status)")
-                                .accessibilityLabel(status)
-                        }
-                    }
-                    .foregroundStyle(fable.statusText == nil ? Color.secondary : Color.orange)
-                    Spacer(minLength: 8)
-                    DashboardMetricText(value: .init("\(fable.remaining) remaining"))
-                }
-                .font(.caption)
             }
 
             DisclosureGroup(
@@ -499,6 +461,87 @@ public struct SystemDashboardPopoverView: View {
             .accessibilityHint("Shows when quota was checked, Check now and links")
         }
         .accessibilityElement(children: .contain)
+    }
+
+    /// The lines between the headline and the controls: the caption, the awaiting
+    /// line, a failed open of the usage page, and Fable. Fable shares the caption
+    /// line while its state is the caption's and the two fit side by side;
+    /// otherwise it keeps a line of its own, below the others.
+    @ViewBuilder
+    private func claudeFigureLines(_ provider: SystemDashboardPresentation.AIProvider) -> some View {
+        if let fable = provider.fable, fable.placement == .captionLine {
+            ViewThatFits(in: .horizontal) {
+                claudeFigureLines(provider, fableOnCaptionLine: fable, fableOnOwnLine: nil)
+                claudeFigureLines(provider, fableOnCaptionLine: nil, fableOnOwnLine: fable)
+            }
+        } else {
+            claudeFigureLines(provider, fableOnCaptionLine: nil, fableOnOwnLine: provider.fable)
+        }
+    }
+
+    private func claudeFigureLines(
+        _ provider: SystemDashboardPresentation.AIProvider,
+        fableOnCaptionLine: SystemDashboardPresentation.FableQuotaDetail?,
+        fableOnOwnLine: SystemDashboardPresentation.FableQuotaDetail?
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(provider.compactQuotaLabel)
+                    .foregroundStyle(.secondary)
+                if let status = provider.statusText {
+                    Text("· \(status)")
+                        .foregroundStyle(.orange)
+                }
+                if let fable = fableOnCaptionLine {
+                    Spacer(minLength: 8)
+                    // No status words and no orange here: on this line Fable's
+                    // state is the caption's. VoiceOver is told it in the value.
+                    HStack(spacing: 4) {
+                        Text("Fable")
+                            .foregroundStyle(.secondary)
+                        Text(fable.remaining)
+                            .fontWeight(.semibold)
+                            .monospacedDigit()
+                    }
+                    .fixedSize()
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityAddTraits(.isStaticText)
+                    .accessibilityLabel("Fable")
+                    .accessibilityValue(fable.captionAccessibilityValue)
+                }
+            }
+            .font(.caption2)
+            if let awaiting = provider.quotaAwaitingText {
+                Text(awaiting)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
+            if let action = provider.action,
+               case .openClaudeUsage = action,
+               claudeUsageState.showsFailure {
+                Text(claudeUsageState.failureMessage)
+                    .font(.caption2)
+                    .foregroundStyle(.orange)
+                    .accessibilityLabel(claudeUsageState.failureMessage)
+            }
+
+            if let fable = fableOnOwnLine {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    HStack(spacing: 4) {
+                        Text("Fable")
+                        if let status = fable.compactStatusText {
+                            Text("· \(status)")
+                                .accessibilityLabel(status)
+                        }
+                    }
+                    .foregroundStyle(fable.statusText == nil ? Color.secondary : Color.orange)
+                    Spacer(minLength: 8)
+                    DashboardMetricText(value: .init("\(fable.remaining) remaining"))
+                }
+                .font(.caption)
+            }
+        }
     }
 
     /// The controls inside Quota details: whichever of "Check now" and "View

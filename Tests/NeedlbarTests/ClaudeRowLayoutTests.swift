@@ -195,6 +195,77 @@ struct ClaudeRowLayoutTests {
         #expect(off > failed, "and the checks-off caption another")
     }
 
+    // MARK: - Fable
+
+    @Test func fableSharesTheCaptionLineAndIsSpokenWithItsState() throws {
+        let now = Date()
+        let cases: [(String, ProviderSnapshot, String)] = [
+            ("current", try Fixtures.claude(now: now), "8% remaining"),
+            ("aged", try Fixtures.claude(age: 3_600, now: now), "8% remaining, last known"),
+            ("no Fable value", try Fixtures.claude(fable: false, now: now), "unavailable"),
+        ]
+        for (name, snapshot, spoken) in cases {
+            try Self.hosted(snapshot, expanded: false) { hosted, _, row in
+                #expect(row.fable?.placement == .captionLine, "\(name)")
+                let fable = hosted.items.filter { $0.label == "Fable" }
+                #expect(fable.map(\.value) == [spoken], "\(name) \(hosted.items)")
+                #expect(fable.first?.role == "AXStaticText", "\(name)")
+                // No line of its own: that form is a plain "Fable" text.
+                #expect(!hosted.staticTexts.contains("Fable"), "\(name) \(hosted.staticTexts)")
+                // It sits on the caption line, above the disclosure.
+                let caption = try #require(Self.index(hosted) { $0.value == row.compactQuotaLabel })
+                let shared = try #require(Self.index(hosted) { $0.label == "Fable" })
+                let disclosure = try #require(Self.index(hosted) { $0.role == "AXDisclosureTriangle" })
+                #expect(caption < shared, "\(name)")
+                #expect(shared < disclosure, "\(name)")
+            }
+        }
+    }
+
+    @Test func fableKeepsALineOfItsOwnWhenItsStateDiffersAndSitsAboveTheControls() throws {
+        let now = Date()
+        let beside = try Fixtures.claude(age: 3_600, statusLine: Fixtures.recentStatusLine(now: now), now: now)
+        try Self.hosted(beside, checksOff: true, expanded: false) { hosted, _, row in
+            #expect(row.fable?.placement == .ownLine)
+            #expect(!hosted.items.contains { $0.label == "Fable" }, "\(hosted.items)")
+            #expect(hosted.staticTexts.filter { $0 == "Fable" }.count == 1, "\(hosted.staticTexts)")
+            #expect(hosted.staticTexts.contains("Last known · Stale"), "\(hosted.staticTexts)")
+            // Values come before controls.
+            let fable = try #require(Self.index(hosted) { $0.value == "Fable" })
+            let caption = try #require(Self.index(hosted) { $0.value == "Automatic checks are off." })
+            let check = try #require(Self.index(hosted) { $0.label == Self.checkNow })
+            #expect(fable < caption)
+            #expect(caption < check)
+        }
+    }
+
+    @Test func fableDropsToItsOwnLineWhenTheCaptionLeavesNoRoom() throws {
+        let now = Date()
+        let long = try Fixtures.claude(
+            age: 3_600, status: .requiresAuthentication, usageStatus: .stale(lastSuccessfulAt: now), now: now)
+        try Self.hosted(long, expanded: false) { hosted, _, row in
+            #expect(row.statusText == "Usage stale · Quota sign-in required")
+            #expect(row.fable?.placement == .captionLine, "the model still asks for the caption line")
+            #expect(!hosted.items.contains { $0.label == "Fable" }, "\(hosted.items)")
+            #expect(hosted.staticTexts.filter { $0 == "Fable" }.count == 1, "\(hosted.staticTexts)")
+        }
+        // The measuring host makes the same choice, so the panel is sized for it.
+        let aged = try Self.height(Self.model(try Fixtures.claude(age: 3_600, now: now)), expanded: false)
+        #expect(try Self.height(Self.model(long), expanded: false) > aged)
+    }
+
+    @Test func sharingTheCaptionLineKeepsTheRowTheSameHeightAsItAges() throws {
+        let now = Date()
+        let current = try Self.height(Self.model(try Fixtures.claude(now: now)), expanded: false)
+        let aged = try Self.height(Self.model(try Fixtures.claude(age: 3_600, now: now)), expanded: false)
+        let noFable = try Self.height(Self.model(try Fixtures.claude(fable: false, now: now)), expanded: false)
+        let beside = try Self.height(Self.model(try Fixtures.claude(
+            age: 3_600, statusLine: Fixtures.recentStatusLine(now: now), now: now)), expanded: false)
+        #expect(aged == current, "no line comes or goes when a reading turns last known")
+        #expect(noFable == current)
+        #expect(beside > current, "a Fable line of its own costs one line")
+    }
+
     // MARK: - Another metric
 
     @Test func theRowForAnotherMetricKeepsItsControlsAndHasNoDisclosure() throws {
