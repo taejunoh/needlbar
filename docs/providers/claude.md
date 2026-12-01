@@ -96,7 +96,7 @@ reading wins regardless of source, and no source invents a value.
   last run left a failure reason, and while there is no reading; a reading that has only aged past
   its 20 minutes leaves it in the details. The usage link is the **Usage** button beside the
   figure while the reading is not recent or came from the status line, and inside the details
-  otherwise, so there is always exactly one. Fable takes a line of its own, in its earlier form,
+  otherwise, so there are never two (with the details closed and a current reading, none is visible). Fable takes a line of its own, in its earlier form,
   when it carries a reason of its own or when only one of Fable and the figure is last known, and
   also when the caption is too long to share the line. The row for any other metric is unchanged.
 - **After a restart (prepared 2026-11-30, not released):** the last successful reading is kept in a

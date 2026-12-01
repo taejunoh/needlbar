@@ -64,6 +64,20 @@ struct ClaudeRowLayoutTests {
         }
     }
 
+    @Test func onlyTheDisclosureCarriesTheQuotaDetailsHint() throws {
+        try Self.hosted(try Fixtures.claude(now: Date()), expanded: true, apiBillingLink: true) { hosted, _, _ in
+            // Other rows carry their own help (a tooltip), so look for this hint.
+            let helped = hosted.items.filter { $0.help.contains("when quota was checked") }
+            #expect(helped.count == 1, "\(helped.map { "\($0.role)|\($0.label)|\($0.help)" })")
+            #expect(helped.first?.role == "AXDisclosureTriangle", "\(helped)")
+            #expect(helped.first?.label == "Quota details", "\(helped)")
+            for title in [Self.checkNow, Self.usageLink, Self.checkBalance] {
+                let item = try #require(Self.index(hosted) { $0.label == title }.map { hosted.items[$0] })
+                #expect(item.help.isEmpty, "\(title) carries help: \(item.help)")
+            }
+        }
+    }
+
     @Test func everyStateShowsExactlyOneCheckNowAndOneUsageLink() async throws {
         for state in try Self.states(now: Date()) {
             for checksOff in [false, true] {

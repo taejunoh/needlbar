@@ -416,7 +416,6 @@ public struct SystemDashboardPopoverView: View {
             }
 
             DisclosureGroup(
-                "Quota details",
                 isExpanded: Binding(
                     get: { layout.quotaDetailsExpanded },
                     set: { expanded in
@@ -456,9 +455,13 @@ public struct SystemDashboardPopoverView: View {
                     claudeDetailActions(provider)
                 }
                 .padding(.top, 3)
+            } label: {
+                // The hint belongs to the disclosure alone: on the group it would be
+                // spoken again by every line and control inside it.
+                Text("Quota details")
+                    .accessibilityHint("Shows when quota was checked, when it resets, and more actions.")
             }
             .font(.caption2)
-            .accessibilityHint("Shows when quota was checked, Check now and links")
         }
         .accessibilityElement(children: .contain)
     }
