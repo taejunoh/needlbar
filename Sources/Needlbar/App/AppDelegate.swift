@@ -287,6 +287,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 onModuleActivated: { _ in
                     Task { await refreshCoordinator.popoverOpened() }
                 },
+                onOverviewShown: {
+                    Task { await refreshCoordinator.dashboardOpened() }
+                },
                 onRetryRequested: {
                     Task { await refreshCoordinator.manualRefresh() }
                 },

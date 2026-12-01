@@ -165,9 +165,11 @@ history for the public v0.3.14.
 The probe sends SIGKILL to its process group after any exit. That covers the group it
 started; a process that moved to its own session or group is not covered. Claude runs on manual refresh and, only with
 automatic checks on (see below), on app start, on turning checks on or showing Claude again, and
-on a passed reset (the backoff retry and the 15-minute run were removed on 2026-11-30); a dashboard open, waking or
-regaining a connection starts none. If Codex is failing, each dashboard open
-retries Codex; that starts no Claude run and no dialog.
+on a passed reset (the backoff retry and the 15-minute run were removed on 2026-11-30); waking or
+regaining a connection starts none. A dashboard open starts none in the released build; with the
+change prepared on 2026-11-30 it starts one under the 5-minute floor (see "Claude check when the
+dashboard opens" below). If Codex is failing, each dashboard open
+retries Codex; that retry starts no Claude run and no dialog.
 
 **Cadence and deadline (2026-11-12, prepared, not released).** Design:
 `docs/superpowers/specs/2026-11-12-claude-usage-probe-cadence-design.md`. Plan:
@@ -210,7 +212,8 @@ automatic trigger, and after turning on it shows `automaticResumed` and then `pe
 **No timed Claude runs (2026-11-30, prepared, not released).** After Anthropic Support's reply
 (STATUS, 2026-11-30) the user removed the `periodic` and `backoffRetry` triggers from
 `ClaudeUsageProbeSchedule`. With automatic checks on, the remaining automatic triggers are
-`startup`, `automaticResumed` and `windowReset`; the 5-minute floor and the backoff that refuses
+`startup`, `automaticResumed` and `windowReset` (and `dashboardOpened`, added the same day; see
+"Claude check when the dashboard opens" below); the 5-minute floor and the backoff that refuses
 automatic runs after a failed one stay. A failed run, a missing Claude Code and plan usage
 unavailable all wait for the next run. The 20-minute freshness window is unchanged, so without the
 status line the Claude row usually shows last known with its checked time. The Settings caption and
@@ -357,6 +360,49 @@ showed a fresh, an aged, a restored and a since-reset percent as the same figure
   tooltip and what VoiceOver says, including for "—"; the Codex row before its startup check lands;
   a reset passing while the panel is open; Settings beside the panel row. If 55% is too faint or
   too close to full strength, the value changes only with the user's agreement.
+
+## Claude check when the dashboard opens (2026-11-30, prepared, not released)
+
+Design: `docs/superpowers/specs/2026-11-30-claude-check-on-open-design.md`. Plan:
+`docs/superpowers/plans/2026-11-30-claude-check-on-open.md`. The case behind it: Needlbar showed
+Fable at 34% remaining, checked 14:50, and claude.ai showed 25% about an hour later, because no
+run had started in between.
+
+- **What starts a run.** With automatic checks on, the Overview panel appearing starts one `/usage`
+  run: after a click on the menu bar item, or through the `needlbar://overview` link that a widget
+  tap opens (user decision, 2026-11-30). The closing click, Settings, Analytics and a panel left
+  open start none.
+- **Floor, backoff, drop.** The run starts only if 5 minutes have passed since the last run of any
+  kind started, none is in flight and no backoff is active. Otherwise
+  `ClaudeUsageProbeSchedule.request` returns before `pendingTrigger` is set, so the request is
+  dropped and neither the once-a-minute check nor the end of a run can start it later. A failed
+  open-triggered run counts toward the backoff.
+- **Where.** `MenuBarController.onOverviewShown`, called at the end of `showPanel`, is wired in
+  `AppDelegate` to `RefreshCoordinator.dashboardOpened()`, which requests the new trigger
+  `QuotaRefreshTrigger.dashboardOpened`. `onModuleActivated` and `popoverOpened()` are unchanged
+  and still fire on the closing click, for Codex, Cursor and the status-line read.
+- **Copy.** The Settings caption and the first-run window list "when you open the dashboard". The
+  first-run question is not asked again; its version stays 1.
+- **Off, hidden, smoke.** With automatic checks off, with Claude hidden from both the menu bar and
+  the dashboard, or with `NEEDLBAR_DISABLE_CLAUDE_USAGE_PROBE=1`, an open starts nothing.
+- **Policy.** This is one more event-driven run while Anthropic's answer on such runs is pending
+  (STATUS, 2026-11-30). It sits behind the one opt-in, and the §11 fallback (no run without a click
+  on **Check now**) removes it with the other automatic triggers. Telling Support about it is the
+  user's own follow-up in the same thread; nothing in the app sends anything.
+- **Not swapped: `get_usage`.** The source stays `claude -p /usage`. The spec's appendix has the
+  timing the user runs by hand, and the roadmap backlog line stays open until those numbers are
+  read.
+- **Not yet seen on an installed build:** with automatic checks on, one `trigger=dashboardOpened`
+  line in the `QuotaRefreshDiagnostic` log within seconds of opening the dashboard more than 5
+  minutes after the last run, and the row updating in place; no line on reopening inside 5
+  minutes; the same from a widget tap; with automatic checks off, `manual` only; the longer
+  Settings caption and first-run text wrapping without being cut. The triggers expected for Claude
+  in the log are then `startup`, `manual`, `windowReset`, `automaticResumed` and `dashboardOpened`.
+  Also not seen: closing the panel by clicking the menu-bar icon more than 5 minutes after the last
+  run must log no run and leave the panel closed (the real presenter's local mouse-down monitor was
+  not covered by tests).
+- **Widget tap versus popover open.** A widget tap starts the Claude check but not the
+  Codex/Cursor/status-line refresh that a popover open does (existing behaviour).
 
 ## CI runners
 

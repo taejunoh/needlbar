@@ -53,6 +53,9 @@ public enum QuotaRefreshTrigger: String, Sendable, Equatable {
     /// The one run requested when automatic Claude runs are turned on, or Claude is
     /// shown again, during a session. It keeps `startup` out of the middle of a log.
     case automaticResumed
+    /// The dashboard panel was shown. Claude only. It is answered at once or
+    /// dropped, never queued, so no run starts later without another open.
+    case dashboardOpened
 }
 
 public struct QuotaRecoveryRequestToken: Sendable {

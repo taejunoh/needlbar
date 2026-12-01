@@ -1,5 +1,34 @@
 # Needlbar Development Status
 
+## 2026-11-30 Claude check when the dashboard opens (prepared, not released)
+
+- **Problem.** Needlbar showed Fable at 34% remaining, checked 14:50, while claude.ai showed 25%
+  about an hour later. The figure was labelled last known, but looking at Needlbar brought no newer
+  one: after the timed run was removed earlier the same day, the only automatic runs were at app
+  start, on turning checks on or showing Claude again, and after a shown reset. Fable has no other
+  source, because the status-line data carries the five-hour and seven-day windows only.
+- **Decisions (user, 2026-11-30).** Start a check when the dashboard opens, now, under the existing
+  automatic-checks setting, the existing 5-minute floor and the existing backoff. Drop a refused
+  request instead of queueing it. Count a widget tap as an open. Do not swap `/usage` for Claude
+  Code's `get_usage` control request now.
+- **Change.** `MenuBarController` reports the Overview panel being shown, `RefreshCoordinator`
+  requests the new trigger `dashboardOpened`, and `ClaudeUsageProbeSchedule` starts it or drops it
+  and never leaves it pending. The closing click, Settings and a panel left open start nothing. The
+  Settings caption and the first-run window text list "when you open the dashboard". Design:
+  `docs/superpowers/specs/2026-11-30-claude-check-on-open-design.md`; plan:
+  `docs/superpowers/plans/2026-11-30-claude-check-on-open.md`.
+- **Records corrected.** `docs/providers/claude.md`, `docs/privacy.md` and `docs/architecture.md`
+  still described the 15-minute run and the automatic retry that were removed earlier on
+  2026-11-30. All three now describe the event-driven runs.
+- **`get_usage`.** A static read of Claude Code 2.1.329 found that it reads the same data through
+  the same fetch as `/usage`, so it would not make figures fresher; it could make a run lighter.
+  The spec's appendix has the timing the user runs by hand, and the backlog line stays open.
+- **Policy.** One more event-driven run while Anthropic's answer is pending: opt-in, at most once
+  in 5 minutes, and removed with the other automatic runs if Anthropic objects.
+- **Not checked.** On an installed build: the `dashboardOpened` log line, the row updating, no run
+  on reopening within 5 minutes, the widget tap, and the wrapped copy. Nothing was installed,
+  tagged or released, and no `claude` was run.
+
 ## 2026-11-30 Last-known quota labelled in the menu bar, dashboard and Settings (prepared, not released)
 
 - **Problem.** The menu bar showed a current percent, one past its 20 minutes, one restored after a

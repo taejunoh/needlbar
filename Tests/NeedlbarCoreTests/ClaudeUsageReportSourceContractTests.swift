@@ -73,6 +73,22 @@ struct ClaudeUsageReportSourceContractTests {
             "claudeUsageRepository: ClaudeUsageProbeSwitch.isDisabled() ? nil : RustQuotaRepository(bridge: bridge)"))
     }
 
+    /// A dashboard open reaches the Claude schedule from one place, the callback
+    /// that fires only after the panel is shown. The callback for a click on the
+    /// menu bar item also fires on the closing click, so it must not start a run.
+    @Test func productionReportsADashboardOpenOnlyFromThePanelBeingShown() throws {
+        let appDelegate = Self.root.appendingPathComponent("Sources/Needlbar/App/AppDelegate.swift")
+        let text = try String(contentsOf: appDelegate, encoding: .utf8)
+        let compact = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        #expect(compact.contains(
+            "onModuleActivated: { _ in Task { await refreshCoordinator.popoverOpened() } },"))
+        #expect(compact.contains(
+            "onOverviewShown: { Task { await refreshCoordinator.dashboardOpened() } },"))
+        let callers = try Self.swiftSources().filter { $0.text.contains(".dashboardOpened()") }
+        #expect(callers.map { URL(fileURLWithPath: $0.path).lastPathComponent } == ["AppDelegate.swift"])
+        #expect(text.components(separatedBy: ".dashboardOpened()").count == 2, "called from one place")
+    }
+
     /// A smoke run launches a built app. On a Mac with `claude` that would start a
     /// real `/usage`, which can renew the login, and the child would outlive the
     /// killed app. The script starts the executable directly, so a variable prefix

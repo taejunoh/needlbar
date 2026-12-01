@@ -51,19 +51,32 @@ reading wins regardless of source, and no source invents a value.
   says "Automatic checks are off." with **Turn on** beside **Check now**. Only with that on, and while
   Claude is shown on the menu bar or the dashboard, a run also starts at app start, when automatic
   checks are turned on or Claude is shown again (at once if 5 minutes have passed since the last
-  start, otherwise with the next periodic run), when a
-  displayed window's reset passes, and after 15 minutes without a run. The widget and notifications
-  do not count as shown. Turning automatic checks off drops queued runs and backoff and does not
-  stop a run already started. Automatic runs are in
-  practice 15 minutes apart: the minimum of 5 minutes between them matters only after a reset or a
-  failed run. Only one runs at a time. Since 2026-11-12 a change in Claude Code's local usage
-  records no longer starts a run, because each run makes `claude` scan its session transcripts from
-  the last 7 days and those changes started a run every 5 minutes during use. Manual refresh skips the interval and backoff but joins
-  a run in flight. Opening the dashboard, waking the Mac and regaining a connection do not
-  themselves start a run, but a periodic run that fell due during sleep starts within about a minute
-  of waking, when the once-a-minute check finds it overdue. If Codex is failing, each dashboard open retries Codex; that starts no Claude run and no dialog.
-- **After failures:** automatic runs wait 5, 10, 20, then 30 minutes. Any success resets this.
-  Turning automatic checks off clears it, and while they are off no failure starts a wait or a retry.
+  start; otherwise none, because that reading is at most 5 minutes old), when a displayed window's
+  reset passes, and, with the change prepared on 2026-11-30 (not released), when the dashboard
+  opens. The widget and notifications do not count as shown. Turning automatic checks off drops
+  queued runs and backoff and does not stop a run already started. Automatic runs are at least 5
+  minutes apart, counted from the start of the last run of any kind, **Check now** included, and
+  only one runs at a time. There is no timed run: the run after 15 minutes without one, which the
+  released v0.3.15 has, was removed on 2026-11-30 (not released). Since 2026-11-12 a change in
+  Claude Code's local usage records no longer starts a run, because each run makes `claude` scan
+  its session transcripts from the last 7 days and those changes started a run every 5 minutes
+  during use. Manual refresh skips the interval and backoff but joins a run in flight. Waking the
+  Mac and regaining a connection do not themselves start a run; a reset that passed while the Mac
+  slept starts one within about a minute of waking, when the once-a-minute check finds it. If
+  Codex is failing, each dashboard open retries Codex; that retry starts no Claude run and no dialog.
+- **On opening the dashboard (prepared 2026-11-30, not released):** an open is the Overview panel
+  appearing, after a click on the menu bar item or through the `needlbar://overview` link that a
+  tap on the widget opens. The click that closes the panel, opening Settings or Analytics, and a
+  panel left open do not count. With automatic checks on, an open starts one run if 5 minutes have
+  passed since the last run started, no run is in flight and no backoff is active. Otherwise the
+  request is dropped, not queued: nothing starts later unless the dashboard is opened again. Its
+  log line reads `trigger=dashboardOpened`. With automatic checks off, or Claude hidden from both
+  the menu bar and the dashboard, an open starts nothing.
+- **After failures:** a failed automatic run starts a wait of 5, 10, 20, then 30 minutes in which
+  automatic runs, dashboard opens included, are refused. Nothing runs when the wait ends: the
+  automatic retry of the released v0.3.15 was removed on 2026-11-30 (not released). Any success
+  resets the wait, and **Check now** ignores it. Turning automatic checks off clears it, and while
+  they are off no failure starts one.
 - **Freshness:** a reading is current for 20 minutes, then **Last known**. A failed run shows **Last
   known** at once. Status-line readings keep their own 15-minute recency and 24-hour maximum age.
 - **The figure shown (prepared 2026-11-30, not released):** the menu bar, the dashboard row and
@@ -103,20 +116,24 @@ clamped to 0-100. Everything else in the output is discarded without being logge
 | Timed out, too much output, or the process failed | **Could not check Claude Code** and the last checked time | Last known | Backoff |
 | Rate limited | **Temporarily limited** and the last checked time | Last known | Backoff |
 | No readable report | **Could not read Claude Code's usage report** and the last checked time | Last known | Backoff |
-| Plan usage not reported (since 2026-11-20) | **Claude Code didn't report plan usage**, and "Claude Code usually shows plan usage only when it's signed in with a Claude plan. Run claude auth login in Terminal, then choose Check now in Needlbar. API keys and usage-billed accounts have no plan limits to show."; no sign-in button. The widget says "Sign in to Claude Code" with the last checked time | Last known or none | The next periodic run when automatic checks are on (no backoff retry; the backoff time still delays it), or Check now |
+| Plan usage not reported (since 2026-11-20) | **Claude Code didn't report plan usage**, and "Claude Code usually shows plan usage only when it's signed in with a Claude plan. Run claude auth login in Terminal, then choose Check now in Needlbar. API keys and usage-billed accounts have no plan limits to show."; no sign-in button. The widget says "Sign in to Claude Code" with the last checked time | Last known or none | Check now, or with automatic checks on the next automatic run, which waits out the backoff |
 
-With automatic checks on, the run after 15 minutes counts as a trigger, so the first state is tried
-again about every 15 minutes, further apart under backoff. With automatic checks off, the next
-attempt in every row is the next **Check now**. A null `rate_limits` or null or empty `limits` is also what
+Since 2026-11-30 (not released) nothing retries by itself. "Backoff" in the table means that the
+next automatic run (app start, turning checks on or showing Claude again, a shown reset, a
+dashboard open) is refused until the wait ends, while **Check now** runs at once. With automatic
+checks off, the next attempt in every row is the next **Check now**. A null `rate_limits` or null or empty `limits` is also what
 Claude Code's schema reports while its own usage fetch is failing (offline, 429, 5xx), so it is not
 treated as signed out. A signed-out run was observed on 2026-11-20: it exits 0 with no
 `usage_report`, and Needlbar recognises it from its own output and shows plan usage unavailable
 (see below); a non-zero exit is still a process failure. By a static read of Claude Code (not
 observed), API-key, usage-billed and `claude setup-token` sessions take the same branch and show
 plan usage unavailable too. With automatic checks on, usage, in Claude Code or outside it such as on the web,
-appears within about 15 minutes while the app is running and the Mac is awake, or about 17 when a
-run is slow. That means about 96 runs a day, plus runs after resets and retries after failures
-(amended 2026-11-12: it was up to 288 a day while usage-record changes started runs). A run costs
+appears after the next run: **Check now**, the next app start, the next shown reset or, with the
+change prepared on 2026-11-30, the next dashboard open more than 5 minutes after the last run
+started. That is a few runs a day plus at most one per dashboard open, so at most 12 an hour. The
+released v0.3.15 ran about every 15 minutes, about 96 runs a day plus runs after resets and
+retries after failures (up to 288 a day before 2026-11-12, while usage-record changes started
+runs). A run costs
 more as the recent transcripts grow: on one Mac the median run took about 4.9 s on 2026-11-05 and
 about 8.1 s on 2026-11-12, and one run on 2026-11-05 took about 5.2 s of CPU and 454 MB of peak
 memory. CPU and memory were not measured again.
@@ -148,8 +165,8 @@ earlier reading the quota status is authentication required; after one it is an 
 last-known values, as for a changed format. Claude still has no sign-in button, and the menu bar is
 unchanged (since the change prepared on 2026-11-30 a last-known figure is dimmed there; see
 "The figure shown" above). While status-line windows are recent, the reason sits once on the Fable line, which only
-`/usage` fills. There is no backoff retry, and the backoff time is still recorded, so repeated
-failures can push the periodic run, when automatic checks are on, out to 20 or 30 minutes. **Check now** runs once and the same
+`/usage` fills. There is no backoff retry, and the backoff time is still recorded, so after repeated
+failures the next automatic run, when automatic checks are on, is refused for 20 or 30 minutes. **Check now** runs once and the same
 reason returns.
 
 The Overview widget's Claude row carries `staleReason: "planUsageUnavailable"` only after an earlier

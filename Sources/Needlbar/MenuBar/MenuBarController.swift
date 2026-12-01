@@ -96,6 +96,7 @@ public final class MenuBarController: NSObject {
     private let globalMouseDownMonitor: any GlobalMouseDownMonitoring
     private let panelPresenter: any MenuPanelPresenting
     private let onModuleActivated: @MainActor (MenuModuleID) -> Void
+    private let onOverviewShown: @MainActor () -> Void
     private let onRetryRequested: @MainActor () -> Void
     private let onProviderLoginRequested: @MainActor (ProviderID) -> Void
     private let onSettingsRequested: @MainActor () -> Void
@@ -141,6 +142,7 @@ public final class MenuBarController: NSObject {
         globalMouseDownMonitor: any GlobalMouseDownMonitoring = AppKitGlobalMouseDownMonitor(),
         panelPresenter: any MenuPanelPresenting = AppKitMenuPanelPresenter(),
         onModuleActivated: @escaping @MainActor (MenuModuleID) -> Void = { _ in },
+        onOverviewShown: @escaping @MainActor () -> Void = {},
         onRetryRequested: @escaping @MainActor () -> Void = {},
         onProviderLoginRequested: @escaping @MainActor (ProviderID) -> Void = { _ in },
         onSettingsRequested: @escaping @MainActor () -> Void = {},
@@ -158,6 +160,7 @@ public final class MenuBarController: NSObject {
         self.globalMouseDownMonitor = globalMouseDownMonitor
         self.panelPresenter = panelPresenter
         self.onModuleActivated = onModuleActivated
+        self.onOverviewShown = onOverviewShown
         self.onRetryRequested = onRetryRequested
         self.onProviderLoginRequested = onProviderLoginRequested
         self.onSettingsRequested = onSettingsRequested
@@ -204,6 +207,7 @@ public final class MenuBarController: NSObject {
         globalMouseDownMonitor: any GlobalMouseDownMonitoring = AppKitGlobalMouseDownMonitor(),
         panelPresenter: any MenuPanelPresenting = AppKitMenuPanelPresenter(),
         onModuleActivated: @escaping @MainActor (MenuModuleID) -> Void = { _ in },
+        onOverviewShown: @escaping @MainActor () -> Void = {},
         onRetryRequested: @escaping @MainActor () -> Void = {},
         onProviderLoginRequested: @escaping @MainActor (ProviderID) -> Void = { _ in },
         onSettingsRequested: @escaping @MainActor () -> Void = {},
@@ -227,6 +231,7 @@ public final class MenuBarController: NSObject {
             globalMouseDownMonitor: globalMouseDownMonitor,
             panelPresenter: panelPresenter,
             onModuleActivated: onModuleActivated,
+            onOverviewShown: onOverviewShown,
             onRetryRequested: onRetryRequested,
             onProviderLoginRequested: onProviderLoginRequested,
             onSettingsRequested: onSettingsRequested,
@@ -459,6 +464,9 @@ public final class MenuBarController: NSObject {
             else { return }
             self.panelPresenter.dismiss()
         }
+        // The panel is on screen. A closing click and a failed presentation
+        // return before this line, so neither is reported as an open.
+        onOverviewShown()
     }
 
     private func cancelGlobalMouseDownMonitoring() {

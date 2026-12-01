@@ -179,8 +179,9 @@ does not mark the background refresh fresh.
 Prepared for the next release, not in v0.3.14: Claude has no login path. `RefreshCoordinator` runs
 Claude on its own slot, off the cooperative pool, under `ClaudeUsageProbeSchedule`: on manual
 refresh at any time and, only while automatic runs are allowed, at app start, on being allowed again
-(`automaticResumed`), when a displayed reset passes,
-and after 15 minutes without a run, at most once every 5 minutes with backoff. Automatic runs are
+(`automaticResumed`), when a displayed reset passes and, prepared but not released, when the
+dashboard is shown (`dashboardOpened`), at most once per 5 minutes from the start of the last run,
+with backoff; a refused open is dropped, not queued, and no run is timed. Automatic runs are
 allowed while the user's setting (`needlbar.claude.automaticUsageChecks.enabled`, off by default
 since 2026-11-16) is on and `claudeIsShown` holds for the menu bar or the dashboard. The app computes
 that on the main actor and `ClaudeAutomaticRunsRelay` sends it through one serial channel to
@@ -188,13 +189,12 @@ that on the main actor and `ClaudeAutomaticRunsRelay` sends it through one seria
 non-manual trigger, queues nothing and records no backoff; turning off does not cancel a run in
 flight. Since 2026-11-12 a
 changed Claude total in the usage refresh no longer starts a run, because each run scans the last 7
-days of Claude Code transcripts, so automatic runs are in practice 15 minutes apart; the usage
-refresh still reads that total for tokens and cost. A run is stopped after 60 seconds (30 before
+days of Claude Code transcripts; the usage refresh still reads that total for tokens and cost. A run is stopped after 60 seconds (30 before
 that date). The Codex and Cursor refresh never waits for it.
 A stop cancels by run ID through `needlbar_claude_usage_report_cancel_through`, which signals the
 process group before returning. After any exit the probe also sends SIGKILL to the process group it
-started; a process that moved to its own session or group is not covered. A dashboard open, a wake or a regained connection starts no Claude run; if
-Codex is failing, each dashboard open retries Codex, with no Claude run and no dialog.
+started; a process that moved to its own session or group is not covered. A wake or a regained connection starts no Claude run; if
+Codex is failing, each dashboard open retries Codex, with no dialog.
 
 ## Bridge contract
 

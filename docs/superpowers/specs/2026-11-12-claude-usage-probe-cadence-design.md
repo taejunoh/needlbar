@@ -104,7 +104,8 @@ follows 15 minutes after that start. The design is
 `docs/superpowers/specs/2026-11-16-claude-automatic-checks-opt-in-design.md`.
 
 The 5-minute minimum interval, single flight, the once-a-minute trigger check, and the rule
-that opening the dashboard, waking the Mac or regaining a connection starts no run all stay.
+that opening the dashboard, waking the Mac or regaining a connection starts no run all stay
+(*superseded 2026-11-30 for the dashboard:* `2026-11-30-claude-check-on-open-design.md`).
 In practice automatic runs are now 15 minutes apart; the 5-minute minimum matters only after a
 reset or a failure.
 
