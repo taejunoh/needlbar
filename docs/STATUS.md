@@ -1,5 +1,37 @@
 # Needlbar Development Status
 
+## 2026-12-01 Local install of main 521c955: last reading kept, last-known labelled, check on open (local only, not released)
+
+- **Installed.** A Developer ID-signed package of `main` at `521c955` (PRs #68, #71 and #73 on top
+  of the earlier local install; version string still 0.3.15 / 18) replaced the running app at
+  `/Users/taejunoh/Developer/LFG/needlbar-runtime/latest/Needlbar.app`. The previous app is
+  zipped under `needlbar-runtime/backups/pre-main-521c955.TD3NV9Va`. Not notarized.
+- **Team ID matters for the package.** The first package was built with only
+  `NEEDLBAR_CODESIGN_IDENTITY` set; `scripts/build-widget-extension.sh` then printed "widget
+  extension built with synthetic App Group identity" and both host and widget carried the App Group
+  `TESTTEAMID.com.taejunoh.needlbar`, which would have left the widget on grey placeholders. It was
+  not installed. The installed package was built with `NEEDLBAR_TEAM_ID=3BMF4LM6TM` as well, and
+  host and widget carry `3BMF4LM6TM.com.taejunoh.needlbar`.
+- **Checks.** `codesign --verify --deep --strict` passed. The old host was stopped by its process
+  ID and the old widget process, which still mapped the previous binary, was stopped too. The new
+  host and widget map the installed executables (inode checked), `pluginkit` lists one
+  `com.taejunoh.needlbar.widget` at the installed path, and Launch Services lists only the installed
+  app. `dist/` was unregistered and deleted. The automatic-checks setting stayed on, the startup run
+  succeeded, and the last-readings file exists with mode 0600.
+- **Seen by the user.**
+  - Opening the dashboard more than 5 minutes after the last run logged one
+    `trigger=dashboardOpened` run that succeeded in about 9 seconds.
+  - With automatic checks turned off and Needlbar quit and reopened, the restored Claude figure was
+    drawn dimmed in a dark menu bar and stayed readable beside a full-strength CPU figure; the tooltip
+    read "AI Claude 40%, last known, checked 7:54 AM · Codex 42%" (Codex had refreshed at start).
+  - Turning automatic checks back on started a run; Settings then showed the current figure without
+    "Last known", and the longer caption wrapped onto two lines without being cut.
+  - For this check Claude was moved up in the menu bar modules, because with CPU, RAM and Disk first
+    it sat inside the "+3" overflow and its figure was not drawn at all.
+- **Not yet seen.** The dimmed figure in a light menu bar, on an inactive display and with Increase
+  Contrast; the dashboard and Settings rows while a reading is last known; a reset passing; closing
+  the panel by clicking the menu-bar icon; a widget tap starting a run; VoiceOver.
+
 ## 2026-11-30 Claude check when the dashboard opens (prepared, not released)
 
 - **Problem.** Needlbar showed Fable at 34% remaining, checked 14:50, while claude.ai showed 25%

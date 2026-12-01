@@ -320,8 +320,9 @@ reading within milliseconds.
   last-known values unlabelled", which now also covers a restored value: with automatic checks off
   the menu bar can show an old Claude percent until **Check now**. *Done 2026-11-30 (prepared, not
   released):* see the next section.
-- **Not yet seen on an installed build:** a quit and relaunch with the widget and the Claude row
-  keeping the reading; the Codex row's **Last known · Stale** before its startup check lands. After installing,
+- **Seen on an installed build (2026-12-01, STATUS):** a quit and relaunch keeping the reading,
+  shown dimmed in the menu bar with a last-known tooltip.
+- **Not yet seen on an installed build:** the widget and the dashboard Claude row after a relaunch; the Codex row's **Last known · Stale** before its startup check lands. After installing,
   stop the old widget process by its process ID first (STATUS, 2026-11-13). `.stale` is a quota
   status no production path produced before, so its rendering is first exercised here.
 - **Smoke runs.** A `make smoke` run restores from and rewrites the real last-readings file, as it
@@ -355,8 +356,10 @@ showed a fresh, an aged, a restored and a since-reset percent as the same figure
   export, alerts, the Claude schedule and the saved file. `HeadlineQuotaSelector`,
   `MenuBarTitleRenderer`, `OverviewPopoverView` and `ProviderPopoverView` keep the old rule; nothing
   in the app shows the last three, and deleting them is a backlog line in the roadmap.
+- **Seen on an installed build (2026-12-01, STATUS):** the dimmed figure is readable in a dark menu
+  bar, and the tooltip reads "AI Claude 40%, last known, checked 7:54 AM · Codex 42%".
 - **Not yet seen on an installed build:** whether the dimmed figure is readable at its 11-point
-  size in a light and a dark menu bar, on an inactive display and with Increase Contrast on; the
+  size in a light menu bar, on an inactive display and with Increase Contrast on; the
   tooltip and what VoiceOver says, including for "—"; the Codex row before its startup check lands;
   a reset passing while the panel is open; Settings beside the panel row. If 55% is too faint or
   too close to full strength, the value changes only with the user's agreement.
@@ -392,6 +395,9 @@ run had started in between.
 - **Not swapped: `get_usage`.** The source stays `claude -p /usage`. The spec's appendix has the
   timing the user runs by hand, and the roadmap backlog line stays open until those numbers are
   read.
+- **Seen on an installed build (2026-12-01, STATUS):** opening the dashboard more than 5 minutes
+  after the last run logged one `dashboardOpened` run that succeeded; the Settings caption wraps
+  without being cut.
 - **Not yet seen on an installed build:** with automatic checks on, one `trigger=dashboardOpened`
   line in the `QuotaRefreshDiagnostic` log within seconds of opening the dashboard more than 5
   minutes after the last run, and the row updating in place; no line on reopening inside 5
