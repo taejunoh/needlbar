@@ -1,5 +1,41 @@
 # Needlbar Development Status
 
+## 2026-12-01 Closing click on the status item fixed and seen; local installs of main 9a8a2c3 and e338465 (local only, not released)
+
+- **Found on the installed build.** With the dashboard open, a click on the Needlbar status item
+  closed the panel and opened it again, and the re-open started a `dashboardOpened` Claude run
+  (10:32:42 on main `521c955`). The close-then-reopen dates from August; the dashboard-open check
+  turned it into a Claude run.
+- **Cause.** On macOS 27 the menu bar is drawn by `MenuBarAgent`, so a press on the item is a
+  mouse-down in another process. The controller's global mouse-down monitor dismissed the panel
+  about 20 ms before the item's action arrived, and the action then found the panel closed and
+  presented it again.
+- **First fix, PR #75, did not hold.** It ignored a press inside the item's screen frame. On the
+  installed build (main `9a8a2c3`, 12:16:25) the closing click came with the pointer against the top
+  edge of the external display; WindowServer logged the press at the screen's top row, one point
+  outside the frame, so the panel still re-opened with a run. `MenuBarAgent` also draws the item on
+  both displays, and the item's position moved as its width changed, so geometry cannot identify the
+  click on this path.
+- **Second fix, PR #76.** The global monitor dismisses as before and arms a one-shot 0.5 s window;
+  the first item action inside it is the same click and does not re-open. Keyboard and VoiceOver
+  activations never arm it; a double-click closes then opens; a right-click on the item closes the
+  panel. CI attempt 1 of #76 crashed with signal 11 in the parallel Swift run (no test named);
+  attempt 2 at the same head passed, so it is recorded as a flaky crash.
+- **Installed and seen.** Developer ID packages of `main` at `9a8a2c3` and then `e338465` were
+  installed as before (team ID set, App Group `3BMF4LM6TM.com.taejunoh.needlbar` on host and widget,
+  one widget registration, `dist/` removed; backups under `needlbar-runtime/backups/pre-main-*`).
+  On `e338465` the user opened the dashboard from the external display's status item (one
+  `dashboardOpened` run) and closed it with a click on the item twice: each time the log shows the
+  panel closing, the item's action arriving about 30 ms later, and no re-open and no run.
+- **Also seen this session.** Opening `needlbar://overview` (the widget tap's route) more than 5
+  minutes after the last run started one run; with automatic checks off and the app relaunched, the
+  dashboard showed the restored Claude figure as "Last known · Stale" with "Automatic checks are
+  off.", Fable "Last known · Stale", and no run; over 45 idle minutes no Claude run started.
+- **Flaky tests noted.** `RefreshCoordinatorTests.cursorProviderUnavailableQuotaIsUnavailableWhileClaudeRemainsAnError`
+  failed once in a full local run and once on `main` CI and passed on rerun.
+- **Not yet seen.** The dimmed figure in a light menu bar; Settings while a reading is last known; a
+  shown reset passing; VoiceOver.
+
 ## 2026-12-01 Local install of main 521c955: last reading kept, last-known labelled, check on open (local only, not released)
 
 - **Installed.** A Developer ID-signed package of `main` at `521c955` (PRs #68, #71 and #73 on top
