@@ -488,6 +488,10 @@ import Testing
     let configuration = ModuleConfiguration(defaults: freshMenuBarDefaults())
     var monitor = configuration.systemMonitor
     monitor.ai[.claude]?.apiBillingLinkVisible = true
+    // The row for another metric keeps the Claude API line on the row. The compact
+    // row holds it inside Quota details, where a failure resizes only an open
+    // disclosure (ClaudeRowLayoutTests).
+    monitor.ai[.claude]?.metric = .usage
     configuration.setSystemMonitor(monitor)
     let presenter = FakeMenuPanelPresenter()
     var outcomes = [false, true]
@@ -661,6 +665,10 @@ struct MenuBarControllerTests {
             panelPresenter: presenter,
             onOverviewShown: { opens += 1 }
         )
+        // A fixed clock: the press and the action below are one click, however
+        // long a busy main actor keeps this test waiting between them.
+        let clock = FakeUptime()
+        controller.uptime = { clock.now }
 
         await controller.refresh()
         let overview = try #require(factory.created.first)

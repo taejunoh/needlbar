@@ -355,7 +355,8 @@ public struct SystemDashboardPopoverView: View {
 
     /// On its own line, so "View Claude usage" keeps its place and its width.
     /// While automatic checks are off, a neutral caption sits above it and
-    /// "Turn on" beside it.
+    /// "Turn on" beside it. The compact Claude row shows these only while
+    /// `checkNowOnRow`; otherwise its "Check now" is inside Quota details.
     @ViewBuilder
     private func claudeCheckControls(_ provider: SystemDashboardPresentation.AIProvider) -> some View {
         if let prompt = provider.automaticChecksPrompt {
@@ -432,7 +433,9 @@ public struct SystemDashboardPopoverView: View {
                     .accessibilityLabel(claudeUsageState.failureMessage)
             }
 
-            claudeCheckControls(provider)
+            if provider.checkNowOnRow {
+                claudeCheckControls(provider)
+            }
 
             if let fable = provider.fable {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -450,28 +453,6 @@ public struct SystemDashboardPopoverView: View {
                 .font(.caption)
             }
 
-            if let action = provider.apiBillingAction {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(action.providerLabel)
-                    Spacer(minLength: 8)
-                    Button("Check balance") { performAPIBillingAction(action) }
-                        .buttonStyle(.borderless)
-                        .font(.caption)
-                        .accessibilityLabel("Check balance in \(action.providerLabel)")
-                }
-                .font(.caption)
-                if billingState.showsFailure(for: action.provider) {
-                    Text(billingState.failureMessage)
-                        .font(.caption2)
-                        .foregroundStyle(.orange)
-                        .accessibilityLabel(billingState.failureMessage)
-                    Button("Retry") { performAPIBillingAction(action) }
-                        .buttonStyle(.borderless)
-                        .font(.caption)
-                        .accessibilityLabel("Retry opening \(action.providerLabel) billing page")
-                }
-            }
-
             DisclosureGroup(
                 "Quota details",
                 isExpanded: Binding(
@@ -483,37 +464,97 @@ public struct SystemDashboardPopoverView: View {
                     }
                 )
             ) {
-                VStack(alignment: .leading, spacing: 3) {
-                    if let source = provider.quotaSourceText {
-                        Text(source)
-                    }
-                    if provider.quotaIsLastKnown {
-                        Text(provider.quotaLastKnownRemaining.map { "Last known · \($0) remaining" } ?? "Last known")
-                    }
-                    if provider.quotaUnavailable {
-                        Text("Quota unavailable")
-                    }
-                    if let reason = provider.quotaFailureReasonText {
-                        Text(reason)
-                            .accessibilityLabel(reason)
-                    }
-                    if let lastChecked = provider.quotaLastCheckedText {
-                        Text("\(provider.quotaObservationLabel) \(lastChecked)")
-                    }
-                    if let fable = provider.fable {
-                        Text(fable.resetCaption)
-                        if let checked = fable.lastCheckedText {
-                            Text("Fable checked \(checked)")
+                VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        if let source = provider.quotaSourceText {
+                            Text(source)
+                        }
+                        if provider.quotaIsLastKnown {
+                            Text(provider.quotaLastKnownRemaining.map { "Last known · \($0) remaining" } ?? "Last known")
+                        }
+                        if provider.quotaUnavailable {
+                            Text("Quota unavailable")
+                        }
+                        if let reason = provider.quotaFailureReasonText {
+                            Text(reason)
+                                .accessibilityLabel(reason)
+                        }
+                        if let lastChecked = provider.quotaLastCheckedText {
+                            Text("\(provider.quotaObservationLabel) \(lastChecked)")
+                        }
+                        if let fable = provider.fable {
+                            Text(fable.resetCaption)
+                            if let checked = fable.lastCheckedText {
+                                Text("Fable checked \(checked)")
+                            }
                         }
                     }
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    claudeDetailActions(provider)
                 }
-                .font(.caption2)
-                .foregroundStyle(.secondary)
                 .padding(.top, 3)
             }
             .font(.caption2)
+            .accessibilityHint("Shows when quota was checked, Check now and links")
         }
         .accessibilityElement(children: .contain)
+    }
+
+    /// The controls inside Quota details: whichever of "Check now" and "View
+    /// Claude usage" is not on the row, then the Claude API link. They are outside
+    /// the text block so they do not take its secondary colour. A failed open
+    /// shows its message directly under the link that failed.
+    @ViewBuilder
+    private func claudeDetailActions(_ provider: SystemDashboardPresentation.AIProvider) -> some View {
+        let checkNow = provider.checkNowOnRow ? nil : provider.checkNowAction
+        if checkNow != nil || provider.claudeUsageLinkInDetails || provider.apiBillingAction != nil {
+            VStack(alignment: .leading, spacing: 4) {
+                if checkNow != nil || provider.claudeUsageLinkInDetails {
+                    HStack(spacing: 12) {
+                        if let checkNow {
+                            Button(checkNow.title) { onClaudeCheckNow() }
+                                .buttonStyle(.borderless)
+                                .font(.caption)
+                                .accessibilityLabel(checkNow.title)
+                        }
+                        if provider.claudeUsageLinkInDetails {
+                            Button("View Claude usage") { performClaudeUsageAction() }
+                                .buttonStyle(.borderless)
+                                .font(.caption)
+                                .accessibilityLabel("View Claude usage")
+                        }
+                    }
+                }
+                if provider.claudeUsageLinkInDetails, claudeUsageState.showsFailure {
+                    Text(claudeUsageState.failureMessage)
+                        .font(.caption2)
+                        .foregroundStyle(.orange)
+                        .accessibilityLabel(claudeUsageState.failureMessage)
+                }
+                if let action = provider.apiBillingAction {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(action.providerLabel)
+                        Spacer(minLength: 8)
+                        Button("Check balance") { performAPIBillingAction(action) }
+                            .buttonStyle(.borderless)
+                            .font(.caption)
+                            .accessibilityLabel("Check balance in \(action.providerLabel)")
+                    }
+                    .font(.caption)
+                    if billingState.showsFailure(for: action.provider) {
+                        Text(billingState.failureMessage)
+                            .font(.caption2)
+                            .foregroundStyle(.orange)
+                            .accessibilityLabel(billingState.failureMessage)
+                        Button("Retry") { performAPIBillingAction(action) }
+                            .buttonStyle(.borderless)
+                            .font(.caption)
+                            .accessibilityLabel("Retry opening \(action.providerLabel) billing page")
+                    }
+                }
+            }
+        }
     }
 
     private func standardProviderRow(_ provider: SystemDashboardPresentation.AIProvider) -> some View {
