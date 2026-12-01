@@ -634,8 +634,21 @@ struct MenuBarControllerTests {
 
     // MARK: - The click that closes the dashboard (2026-12-01)
 
-    @Test func aPressOnTheStatusItemSeenByTheGlobalMonitorLeavesTheClosingToTheItemsAction() async throws {
+    /// Measured on macOS 27.2.1, where MenuBarAgent draws the menu bar: the
+    /// item's frame as the app sees it on a display arranged above the main
+    /// one, and that display's visible frame under its 30-point menu bar.
+    private static let hostedMenuBarAnchor = StatusItemPresentationAnchor(
+        buttonFrameInScreen: NSRect(x: 1_083, y: 2_250.5, width: 160, height: 24),
+        visibleFrameInScreen: NSRect(x: -503, y: 982, width: 2_304, height: 1_266)
+    )
+    /// The press WindowServer logged for a closing click that re-opened the
+    /// panel: the pointer against the top edge of that display, which reports
+    /// the screen's maxY itself.
+    private static let pressAgainstTheTopEdge = NSPoint(x: 1_148.43359375, y: 2_278)
+
+    @Test func aPressOnTheStatusItemAgainstTheTopEdgeOfTheScreenClosesTheDashboardOnce() async throws {
         let factory = FakeStatusItemFactory()
+        factory.nextPresentationAnchor = Self.hostedMenuBarAnchor
         let monitor = FakeGlobalMouseDownMonitor()
         let presenter = FakeMenuPanelPresenter()
         var opens = 0
@@ -658,15 +671,51 @@ struct MenuBarControllerTests {
         // One click on the item while the dashboard is shown. Where the menu bar
         // is drawn by another process, the press reaches the global monitor
         // first and the item's action follows.
-        await monitor.sendMouseDown(location: NSPoint(x: 12, y: 12))
-        #expect(presenter.isShown)
+        await monitor.sendMouseDown(location: Self.pressAgainstTheTopEdge)
         overview.performAction()
         for _ in 0..<10 { await Task.yield() }
 
         #expect(!presenter.isShown)
         #expect(presenter.presentCount == 1)
-        #expect(presenter.dismissCount == 1)
         #expect(opens == 1)
+    }
+
+    @Test func theClosingPressAnswersForOneActionAndOnlyForAMoment() async throws {
+        let factory = FakeStatusItemFactory()
+        let monitor = FakeGlobalMouseDownMonitor()
+        let presenter = FakeMenuPanelPresenter()
+        let controller = makeMenuBarController(
+            configuration: ModuleConfiguration(defaults: freshMenuBarDefaults()),
+            snapshotStore: ProviderSnapshotStore(),
+            loginCoordinator: testLoginCoordinator(),
+            statusItemFactory: factory,
+            globalMouseDownMonitor: monitor,
+            panelPresenter: presenter
+        )
+        let clock = FakeUptime()
+        controller.uptime = { clock.now }
+
+        await controller.refresh()
+        let overview = try #require(factory.created.first)
+        overview.performAction()
+        #expect(await eventually { presenter.presentCount == 1 })
+
+        // A press elsewhere closes the panel. An action after the window has
+        // passed is a new click, or the keyboard, and opens it.
+        await monitor.sendMouseDown(at: 0)
+        #expect(!presenter.isShown)
+        clock.now += MenuBarController.closingPressWindow + 0.001
+        overview.performAction()
+        #expect(await eventually { presenter.presentCount == 2 })
+
+        // A double-click on the item: the first click closes, the second opens.
+        await monitor.sendMouseDown(at: 1)
+        overview.performAction()
+        for _ in 0..<10 { await Task.yield() }
+        #expect(!presenter.isShown)
+        #expect(presenter.presentCount == 2)
+        overview.performAction()
+        #expect(await eventually { presenter.presentCount == 3 })
     }
 
     @Test func aPressElsewhereSeenByTheGlobalMonitorStillDismissesThePanel() async {
@@ -1451,6 +1500,11 @@ private final class FakeStatusItemHandle: StatusItemHandle {
         usesIconFallback = result.usesIconFallback
         dashboardResults.append(result)
     }
+}
+
+@MainActor
+private final class FakeUptime {
+    var now: TimeInterval = 1_000
 }
 
 @MainActor

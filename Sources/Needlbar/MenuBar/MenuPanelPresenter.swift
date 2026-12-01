@@ -57,14 +57,20 @@ public enum MenuPanelEventPolicy {
             && !isOnStatusItem(mouseScreenPoint, anchor: anchor)
     }
 
-    /// Whether a screen point is on the status item, over the full thickness of
-    /// the menu bar: a button shorter than the bar is still clicked from the
-    /// strips above and below it, the top edge of the screen included.
+    /// Whether a screen point is on the status item: within the button's width,
+    /// from the bottom of the menu bar upward. There is no upper bound, because
+    /// the top of the bar cannot be derived from the button. The button is not
+    /// always centred in the bar, and the pointer held against the top edge of
+    /// the screen reports the screen's maxY itself, which a rectangle ending
+    /// there does not contain. Only this app's own mouse-downs are tested with
+    /// this, so a point above the screen is not another app's window.
     public static func isOnStatusItem(_ screenPoint: NSPoint, anchor: StatusItemPresentationAnchor) -> Bool {
         let button = anchor.buttonFrameInScreen
         guard button.width > 0, button.height > 0 else { return false }
-        let strip = max(0, button.minY - anchor.visibleFrameInScreen.maxY)
-        return button.insetBy(dx: 0, dy: -strip).contains(screenPoint)
+        let menuBarBottom = min(button.minY, anchor.visibleFrameInScreen.maxY)
+        return screenPoint.x >= button.minX
+            && screenPoint.x < button.maxX
+            && screenPoint.y >= menuBarBottom
     }
 
     public static func shouldDismiss(keyCode: UInt16) -> Bool {

@@ -117,6 +117,15 @@ public final class MenuBarController: NSObject {
     private var providerObservationTask: Task<Void, Never>?
     private var combinedObservationTask: Task<Void, Never>?
     private var globalMouseDownMonitoringToken: (any GlobalMouseDownMonitoringToken)?
+    /// How long after a mouse-down closed the panel the status item's action is
+    /// still that same click. Where another process draws the menu bar, the
+    /// action followed the press by 19 ms (macOS 27.2.1); the rest is margin for
+    /// a busy main thread and for an action sent on mouse-up.
+    static let closingPressWindow: TimeInterval = 0.5
+    /// Monotonic seconds. Tests replace it.
+    var uptime: @MainActor () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+    /// Set when a mouse-down outside the panel closed it; see `activate`.
+    private var closingPressDeadline: TimeInterval?
     private var panelPresentationGeneration: UInt64 = 0
     private var snapshotRequestGeneration: UInt64 = 0
     private var observationGeneration: UInt64 = 0
@@ -375,10 +384,14 @@ public final class MenuBarController: NSObject {
         onModuleActivated(module)
         snapshotRequestGeneration &+= 1
         let requestGeneration = snapshotRequestGeneration
+        // A press that closed the panel answers for one action, and not for long.
+        let isTheClickThatClosedThePanel = closingPressDeadline.map { uptime() <= $0 } ?? false
+        closingPressDeadline = nil
         if panelPresenter.isShown, activeMenuModule == module {
             panelPresenter.dismiss()
             return
         }
+        guard !isTheClickThatClosedThePanel else { return }
         Task { @MainActor [weak self] in
             guard let self else { return }
             let snapshot = await self.combinedSnapshotStore.snapshot()
@@ -467,18 +480,23 @@ public final class MenuBarController: NSObject {
         activeMenuModule = module
         displayedDashboardLayout = layout
         displayedDashboardAnchor = anchor
+        closingPressDeadline = nil
         panelPresentationGeneration &+= 1
         let presentationGeneration = panelPresentationGeneration
-        globalMouseDownMonitoringToken = globalMouseDownMonitor.start { [weak self] location in
+        globalMouseDownMonitoringToken = globalMouseDownMonitor.start { [weak self] _ in
             guard let self,
                 self.panelPresentationGeneration == presentationGeneration,
                 self.panelPresenter.isShown
             else { return }
-            // Where the menu bar is drawn by another process, a press on the
-            // status item is a mouse-down in that process and arrives here.
-            // It is the item's own click: its action closes the panel.
-            guard !MenuPanelEventPolicy.isOnStatusItem(location, anchor: anchor) else { return }
             self.panelPresenter.dismiss()
+            // Where the menu bar is drawn by another process, a press on the
+            // status item is a mouse-down in that process: it closes the panel
+            // here, and the item's action arrives a moment later. That action
+            // is the same click and must not open the panel again. Where the
+            // press landed does not settle whose click it is: the item's frame
+            // is known for one display only, goes stale as the item's width
+            // changes, and leaves out the top edge of the screen.
+            self.closingPressDeadline = self.uptime() + MenuBarController.closingPressWindow
         }
         // The panel is on screen. A closing click and a failed presentation
         // return before this line, so neither is reported as an open.
