@@ -632,6 +632,91 @@ struct MenuBarControllerTests {
         #expect(opens == 2)
     }
 
+    // MARK: - The click that closes the dashboard (2026-12-01)
+
+    @Test func aPressOnTheStatusItemSeenByTheGlobalMonitorLeavesTheClosingToTheItemsAction() async throws {
+        let factory = FakeStatusItemFactory()
+        let monitor = FakeGlobalMouseDownMonitor()
+        let presenter = FakeMenuPanelPresenter()
+        var opens = 0
+        let controller = makeMenuBarController(
+            configuration: ModuleConfiguration(defaults: freshMenuBarDefaults()),
+            snapshotStore: ProviderSnapshotStore(),
+            loginCoordinator: testLoginCoordinator(),
+            statusItemFactory: factory,
+            globalMouseDownMonitor: monitor,
+            panelPresenter: presenter,
+            onOverviewShown: { opens += 1 }
+        )
+
+        await controller.refresh()
+        let overview = try #require(factory.created.first)
+        overview.performAction()
+        #expect(await eventually { presenter.presentCount == 1 })
+        #expect(opens == 1)
+
+        // One click on the item while the dashboard is shown. Where the menu bar
+        // is drawn by another process, the press reaches the global monitor
+        // first and the item's action follows.
+        await monitor.sendMouseDown(location: NSPoint(x: 12, y: 12))
+        #expect(presenter.isShown)
+        overview.performAction()
+        for _ in 0..<10 { await Task.yield() }
+
+        #expect(!presenter.isShown)
+        #expect(presenter.presentCount == 1)
+        #expect(presenter.dismissCount == 1)
+        #expect(opens == 1)
+    }
+
+    @Test func aPressElsewhereSeenByTheGlobalMonitorStillDismissesThePanel() async {
+        let monitor = FakeGlobalMouseDownMonitor()
+        let presenter = FakeMenuPanelPresenter()
+        let controller = makeMenuBarController(
+            configuration: ModuleConfiguration(defaults: freshMenuBarDefaults()),
+            snapshotStore: ProviderSnapshotStore(),
+            loginCoordinator: testLoginCoordinator(),
+            statusItemFactory: FakeStatusItemFactory(),
+            globalMouseDownMonitor: monitor,
+            panelPresenter: presenter
+        )
+
+        controller.openOverview()
+        #expect(presenter.isShown)
+        // Beside the 24-point item, in the menu bar item next to it.
+        await monitor.sendMouseDown(location: NSPoint(x: 30, y: 12))
+
+        #expect(!presenter.isShown)
+        #expect(presenter.dismissCount == 1)
+    }
+
+    @Test func clickingTheTemporaryLinkItemClosesItsPanelAndRemovesTheItem() async throws {
+        let factory = FakeStatusItemFactory()
+        let presenter = FakeMenuPanelPresenter()
+        var opens = 0
+        let controller = makeMenuBarController(
+            configuration: ModuleConfiguration(defaults: freshMenuBarDefaults()),
+            snapshotStore: ProviderSnapshotStore(),
+            loginCoordinator: testLoginCoordinator(),
+            statusItemFactory: factory,
+            panelPresenter: presenter,
+            onOverviewShown: { opens += 1 }
+        )
+
+        // No refresh yet, so the link makes a temporary item to hang the panel from.
+        controller.openOverview()
+        let temporary = try #require(factory.created.first)
+        #expect(presenter.isShown)
+
+        temporary.performAction()
+
+        #expect(await eventually { !presenter.isShown })
+        #expect(presenter.presentCount == 1)
+        #expect(factory.removed.count == 1)
+        #expect(factory.removed.first === temporary)
+        #expect(opens == 1)
+    }
+
     @Test func theOverviewLinkReportsAnOpenAndClosingThroughItReportsNone() {
         let configuration = ModuleConfiguration(defaults: freshMenuBarDefaults())
         configuration.overview = ModuleSettings(isEnabled: false, metric: .quotaRemaining)
@@ -1434,31 +1519,32 @@ private final class FakeGlobalMouseDownMonitor: GlobalMouseDownMonitoring {
     private(set) var startCount = 0
     private(set) var cancelCount = 0
     private(set) var callbackInvocationCount = 0
-    private var callbacks: [(@MainActor () -> Void)?] = []
+    private var callbacks: [(@MainActor (NSPoint) -> Void)?] = []
 
     init(eventLog: FakeEventLog? = nil) {
         self.eventLog = eventLog
     }
 
-    func start(_ callback: @escaping @MainActor () -> Void) -> any GlobalMouseDownMonitoringToken {
+    func start(_ callback: @escaping @MainActor (NSPoint) -> Void) -> any GlobalMouseDownMonitoringToken {
         startCount += 1
         eventLog?.events.append("monitor")
-        callbacks.append { [weak self] in
+        callbacks.append { [weak self] location in
             self?.callbackInvocationCount += 1
-            callback()
+            callback(location)
         }
         return Token { [weak self] in
             self?.cancelCount += 1
         }
     }
 
-    func sendMouseDown(at index: Int = 0) async {
-        await scheduleMouseDown(at: index).value
+    /// The default location is away from `FakeStatusItemHandle.literalAnchor`.
+    func sendMouseDown(at index: Int = 0, location: NSPoint = NSPoint(x: 600, y: 300)) async {
+        await scheduleMouseDown(at: index, location: location).value
     }
 
-    func scheduleMouseDown(at index: Int) -> Task<Void, Never> {
+    func scheduleMouseDown(at index: Int, location: NSPoint = NSPoint(x: 600, y: 300)) -> Task<Void, Never> {
         Task { @MainActor [callbacks] in
-            callbacks[index]?()
+            callbacks[index]?(location)
         }
     }
 
