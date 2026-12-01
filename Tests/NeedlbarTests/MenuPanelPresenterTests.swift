@@ -54,7 +54,6 @@ struct MenuPanelPresenterTests {
         let elsewhere = [
             NSPoint(x: 530.5, y: 965),  // the menu bar item to the left
             NSPoint(x: 570, y: 965),    // the menu bar item to the right
-            NSPoint(x: 550, y: 982),    // a display arranged above this one
             NSPoint(x: 900, y: 500),    // the desktop
         ]
 
@@ -82,6 +81,21 @@ struct MenuPanelPresenterTests {
         #expect(MenuPanelEventPolicy.isOnStatusItem(NSPoint(x: 1_220, y: 2_277.5), anchor: anchor))
         #expect(MenuPanelEventPolicy.isOnStatusItem(NSPoint(x: 1_220, y: 2_248), anchor: anchor))
         #expect(!MenuPanelEventPolicy.isOnStatusItem(NSPoint(x: 1_220, y: 2_247.5), anchor: anchor))
+    }
+
+    @Test func thePointerAgainstTheTopEdgeOfTheScreenIsOnTheStatusItem() {
+        // Measured on macOS 27.2.1: a 24-point button 2.5 points above the bottom
+        // of a 30-point menu bar, on a display whose top edge is y 2278. The
+        // pointer held against that edge reports y 2278 itself.
+        let anchor = StatusItemPresentationAnchor(
+            buttonFrameInScreen: NSRect(x: 1_083, y: 2_250.5, width: 160, height: 24),
+            visibleFrameInScreen: NSRect(x: -503, y: 982, width: 2_304, height: 1_266)
+        )
+
+        #expect(MenuPanelEventPolicy.isOnStatusItem(NSPoint(x: 1_148.43359375, y: 2_278), anchor: anchor))
+        #expect(MenuPanelEventPolicy.isOnStatusItem(NSPoint(x: 1_083, y: 2_248), anchor: anchor))
+        #expect(!MenuPanelEventPolicy.isOnStatusItem(NSPoint(x: 1_148, y: 2_247.5), anchor: anchor))
+        #expect(!MenuPanelEventPolicy.isOnStatusItem(NSPoint(x: 1_243, y: 2_278), anchor: anchor))
     }
 
     @Test func aMouseDownOnTheStatusItemLeavesThePanelForTheItemsActionToClose() {
