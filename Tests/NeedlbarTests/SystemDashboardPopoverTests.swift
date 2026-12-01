@@ -29,13 +29,22 @@ import NeedlbarClaudeStatusLineSupport
         snapshot: dashboardFixtureSnapshot(), configuration: .init()
     ).ai.first { $0.provider == .claude }?.apiBillingAction == nil)
 
-    let normalHeight = try #require(SystemDashboardPopoverMeasurement.naturalHeight(for: model))
+    // The Claude API line and its failure are inside Quota details: they are
+    // measured with the disclosure open, and closed a failure changes nothing.
+    let open = SystemDashboardPopoverLayout(height: SystemDashboardPanelSizing.fallbackHeight)
+    open.quotaDetailsExpanded = true
+    let normalHeight = try #require(SystemDashboardPopoverMeasurement.naturalHeight(for: model, layout: open))
     var failedBillingState = DashboardAPIBillingLinkState()
     failedBillingState.recordOpenResult(false, for: .claude)
     let failureHeight = try #require(SystemDashboardPopoverMeasurement.naturalHeight(
-        for: model, billingState: failedBillingState
+        for: model, layout: open, billingState: failedBillingState
     ))
     #expect(failureHeight > normalHeight)
+    let closedHeight = try #require(SystemDashboardPopoverMeasurement.naturalHeight(for: model))
+    let closedFailureHeight = try #require(SystemDashboardPopoverMeasurement.naturalHeight(
+        for: model, billingState: failedBillingState
+    ))
+    #expect(closedFailureHeight == closedHeight)
 
     configuration.ai[.claude]?.apiBillingLinkVisible = false
     #expect(SystemDashboardPresentation(

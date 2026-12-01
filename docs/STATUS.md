@@ -1,5 +1,35 @@
 # Needlbar Development Status
 
+## 2026-12-01 Calmer Claude row on the dashboard (prepared, not released)
+
+- **Feedback.** On the installed build the user said the dashboard's Claude row "has too much
+  stuff stuck on it". With a current reading it had six lines (the figure, "Quota remaining",
+  **Check now**, Fable, Claude API, **Quota details**) against two for Codex.
+- **Decisions (user, 2026-12-01).** Fable moves onto the caption line, "Quota remaining" at the
+  left and "Fable 8%" at the right. **Check now** and the Claude API link move inside **Quota
+  details**, which also gains a **View Claude usage** link. **Check now** is on the row only while
+  automatic checks are off, after a run that left a failure reason, or without a reading. Fable
+  takes a line of its own only when its state differs from the figure's. The label "Quota
+  details" stays, and the Claude row for another metric does not change.
+- **Change.** `SystemDashboardPresentation.AIProvider` gains `checkNowOnRow` and
+  `claudeUsageLinkInDetails`; `FableQuotaDetail` gains `placement` and
+  `captionAccessibilityValue`. The compact row in `SystemDashboardPopoverView` reads them, and
+  falls back to a Fable line of its own when the caption and Fable do not fit side by side.
+  Design: `docs/superpowers/specs/2026-12-01-calmer-claude-row-design.md`; plan:
+  `docs/superpowers/plans/2026-12-01-calmer-claude-row.md`.
+- **Where the spec was wrong.** It says the row for another metric keeps its "Fable weekly"
+  lines. That row shows none: the Fable detail exists only for the metric Remaining. It lists one
+  existing test to change; a second, `dashboardBillingFailureAndRecoveryResizeThePresentedPanel`,
+  measured a Claude API failure on the compact row and now uses the row for another metric.
+- **A timing test given a fixed clock.**
+  `aPressOnTheStatusItemAgainstTheTopEdgeOfTheScreenClosesTheDashboardOnce` used the real 0.5 s
+  closing-press window between two awaits. In whole-suite runs it failed whenever the main actor
+  was busy for longer than that, before this change as well, and the new hosted tests made that
+  more likely. It now sets the controller's clock, as the test after it already did.
+- **Not checked.** On an installed build: the three-line row in light and dark, the details'
+  contents, the row with checks off, the row after a failed run, Fable on its own line, VoiceOver
+  and the panel's height. Nothing was installed, tagged or released, and no `claude` was run.
+
 ## 2026-12-01 Closing click on the status item fixed and seen; local installs of main 9a8a2c3 and e338465 (local only, not released)
 
 - **Found on the installed build.** With the dashboard open, a click on the Needlbar status item

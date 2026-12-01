@@ -19,7 +19,7 @@ public struct ClaudeCheckNowAction: Equatable, Sendable {
             localized: "claudeQuota.action.checkNow",
             defaultValue: "Check now",
             bundle: .main,
-            comment: "Button that checks Claude quota now instead of waiting for the next automatic check. Shown in the dashboard's Claude row and beside View Claude usage in Settings."
+            comment: "Button that checks Claude quota now instead of waiting for the next automatic check. Shown in the dashboard's Claude row or its Quota details, and beside View Claude usage in Settings."
         ))
     }
 }

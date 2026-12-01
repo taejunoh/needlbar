@@ -355,7 +355,8 @@ public struct SystemDashboardPopoverView: View {
 
     /// On its own line, so "View Claude usage" keeps its place and its width.
     /// While automatic checks are off, a neutral caption sits above it and
-    /// "Turn on" beside it.
+    /// "Turn on" beside it. The compact Claude row shows these only while
+    /// `checkNowOnRow`; otherwise its "Check now" is inside Quota details.
     @ViewBuilder
     private func claudeCheckControls(_ provider: SystemDashboardPresentation.AIProvider) -> some View {
         if let prompt = provider.automaticChecksPrompt {
@@ -408,12 +409,108 @@ public struct SystemDashboardPopoverView: View {
                 }
             }
 
+            claudeFigureLines(provider)
+
+            if provider.checkNowOnRow {
+                claudeCheckControls(provider)
+            }
+
+            DisclosureGroup(
+                isExpanded: Binding(
+                    get: { layout.quotaDetailsExpanded },
+                    set: { expanded in
+                        guard layout.quotaDetailsExpanded != expanded else { return }
+                        layout.quotaDetailsExpanded = expanded
+                        onQuotaDetailsExpansionChanged()
+                    }
+                )
+            ) {
+                VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        if let source = provider.quotaSourceText {
+                            Text(source)
+                        }
+                        if provider.quotaIsLastKnown {
+                            Text(provider.quotaLastKnownRemaining.map { "Last known · \($0) remaining" } ?? "Last known")
+                        }
+                        if provider.quotaUnavailable {
+                            Text("Quota unavailable")
+                        }
+                        if let reason = provider.quotaFailureReasonText {
+                            Text(reason)
+                                .accessibilityLabel(reason)
+                        }
+                        if let lastChecked = provider.quotaLastCheckedText {
+                            Text("\(provider.quotaObservationLabel) \(lastChecked)")
+                        }
+                        if let fable = provider.fable {
+                            Text(fable.resetCaption)
+                            if let checked = fable.lastCheckedText {
+                                Text("Fable checked \(checked)")
+                            }
+                        }
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    claudeDetailActions(provider)
+                }
+                .padding(.top, 3)
+            } label: {
+                // The hint belongs to the disclosure alone: on the group it would be
+                // spoken again by every line and control inside it.
+                Text("Quota details")
+                    .accessibilityHint("Shows when quota was checked, when it resets, and more actions.")
+            }
+            .font(.caption2)
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    /// The lines between the headline and the controls: the caption, the awaiting
+    /// line, a failed open of the usage page, and Fable. Fable shares the caption
+    /// line while its state is the caption's and the two fit side by side;
+    /// otherwise it keeps a line of its own, below the others.
+    @ViewBuilder
+    private func claudeFigureLines(_ provider: SystemDashboardPresentation.AIProvider) -> some View {
+        if let fable = provider.fable, fable.placement == .captionLine {
+            ViewThatFits(in: .horizontal) {
+                claudeFigureLines(provider, fableOnCaptionLine: fable, fableOnOwnLine: nil)
+                claudeFigureLines(provider, fableOnCaptionLine: nil, fableOnOwnLine: fable)
+            }
+        } else {
+            claudeFigureLines(provider, fableOnCaptionLine: nil, fableOnOwnLine: provider.fable)
+        }
+    }
+
+    private func claudeFigureLines(
+        _ provider: SystemDashboardPresentation.AIProvider,
+        fableOnCaptionLine: SystemDashboardPresentation.FableQuotaDetail?,
+        fableOnOwnLine: SystemDashboardPresentation.FableQuotaDetail?
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(provider.compactQuotaLabel)
                     .foregroundStyle(.secondary)
                 if let status = provider.statusText {
                     Text("· \(status)")
                         .foregroundStyle(.orange)
+                }
+                if let fable = fableOnCaptionLine {
+                    Spacer(minLength: 8)
+                    // No status words and no orange here: on this line Fable's
+                    // state is the caption's. VoiceOver is told it in the value.
+                    HStack(spacing: 4) {
+                        Text("Fable")
+                            .foregroundStyle(.secondary)
+                        Text(fable.remaining)
+                            .fontWeight(.semibold)
+                            .monospacedDigit()
+                    }
+                    .fixedSize()
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityAddTraits(.isStaticText)
+                    .accessibilityLabel("Fable")
+                    .accessibilityValue(fable.captionAccessibilityValue)
                 }
             }
             .font(.caption2)
@@ -432,9 +529,7 @@ public struct SystemDashboardPopoverView: View {
                     .accessibilityLabel(claudeUsageState.failureMessage)
             }
 
-            claudeCheckControls(provider)
-
-            if let fable = provider.fable {
+            if let fable = fableOnOwnLine {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     HStack(spacing: 4) {
                         Text("Fable")
@@ -449,71 +544,63 @@ public struct SystemDashboardPopoverView: View {
                 }
                 .font(.caption)
             }
+        }
+    }
 
-            if let action = provider.apiBillingAction {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(action.providerLabel)
-                    Spacer(minLength: 8)
-                    Button("Check balance") { performAPIBillingAction(action) }
-                        .buttonStyle(.borderless)
-                        .font(.caption)
-                        .accessibilityLabel("Check balance in \(action.providerLabel)")
-                }
-                .font(.caption)
-                if billingState.showsFailure(for: action.provider) {
-                    Text(billingState.failureMessage)
-                        .font(.caption2)
-                        .foregroundStyle(.orange)
-                        .accessibilityLabel(billingState.failureMessage)
-                    Button("Retry") { performAPIBillingAction(action) }
-                        .buttonStyle(.borderless)
-                        .font(.caption)
-                        .accessibilityLabel("Retry opening \(action.providerLabel) billing page")
-                }
-            }
-
-            DisclosureGroup(
-                "Quota details",
-                isExpanded: Binding(
-                    get: { layout.quotaDetailsExpanded },
-                    set: { expanded in
-                        guard layout.quotaDetailsExpanded != expanded else { return }
-                        layout.quotaDetailsExpanded = expanded
-                        onQuotaDetailsExpansionChanged()
-                    }
-                )
-            ) {
-                VStack(alignment: .leading, spacing: 3) {
-                    if let source = provider.quotaSourceText {
-                        Text(source)
-                    }
-                    if provider.quotaIsLastKnown {
-                        Text(provider.quotaLastKnownRemaining.map { "Last known · \($0) remaining" } ?? "Last known")
-                    }
-                    if provider.quotaUnavailable {
-                        Text("Quota unavailable")
-                    }
-                    if let reason = provider.quotaFailureReasonText {
-                        Text(reason)
-                            .accessibilityLabel(reason)
-                    }
-                    if let lastChecked = provider.quotaLastCheckedText {
-                        Text("\(provider.quotaObservationLabel) \(lastChecked)")
-                    }
-                    if let fable = provider.fable {
-                        Text(fable.resetCaption)
-                        if let checked = fable.lastCheckedText {
-                            Text("Fable checked \(checked)")
+    /// The controls inside Quota details: whichever of "Check now" and "View
+    /// Claude usage" is not on the row, then the Claude API link. They are outside
+    /// the text block so they do not take its secondary colour. A failed open
+    /// shows its message directly under the link that failed.
+    @ViewBuilder
+    private func claudeDetailActions(_ provider: SystemDashboardPresentation.AIProvider) -> some View {
+        let checkNow = provider.checkNowOnRow ? nil : provider.checkNowAction
+        if checkNow != nil || provider.claudeUsageLinkInDetails || provider.apiBillingAction != nil {
+            VStack(alignment: .leading, spacing: 4) {
+                if checkNow != nil || provider.claudeUsageLinkInDetails {
+                    HStack(spacing: 12) {
+                        if let checkNow {
+                            Button(checkNow.title) { onClaudeCheckNow() }
+                                .buttonStyle(.borderless)
+                                .font(.caption)
+                                .accessibilityLabel(checkNow.title)
+                        }
+                        if provider.claudeUsageLinkInDetails {
+                            Button("View Claude usage") { performClaudeUsageAction() }
+                                .buttonStyle(.borderless)
+                                .font(.caption)
+                                .accessibilityLabel("View Claude usage")
                         }
                     }
                 }
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .padding(.top, 3)
+                if provider.claudeUsageLinkInDetails, claudeUsageState.showsFailure {
+                    Text(claudeUsageState.failureMessage)
+                        .font(.caption2)
+                        .foregroundStyle(.orange)
+                        .accessibilityLabel(claudeUsageState.failureMessage)
+                }
+                if let action = provider.apiBillingAction {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(action.providerLabel)
+                        Spacer(minLength: 8)
+                        Button("Check balance") { performAPIBillingAction(action) }
+                            .buttonStyle(.borderless)
+                            .font(.caption)
+                            .accessibilityLabel("Check balance in \(action.providerLabel)")
+                    }
+                    .font(.caption)
+                    if billingState.showsFailure(for: action.provider) {
+                        Text(billingState.failureMessage)
+                            .font(.caption2)
+                            .foregroundStyle(.orange)
+                            .accessibilityLabel(billingState.failureMessage)
+                        Button("Retry") { performAPIBillingAction(action) }
+                            .buttonStyle(.borderless)
+                            .font(.caption)
+                            .accessibilityLabel("Retry opening \(action.providerLabel) billing page")
+                    }
+                }
             }
-            .font(.caption2)
         }
-        .accessibilityElement(children: .contain)
     }
 
     private func standardProviderRow(_ provider: SystemDashboardPresentation.AIProvider) -> some View {

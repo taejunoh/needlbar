@@ -94,6 +94,13 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         public let isLastKnown: Bool
         public let statusText: String?
         public let lastCheckedText: String?
+        /// Where the compact Claude row shows Fable: beside the caption while its
+        /// state is the main figure's, on a line of its own when the two differ.
+        public let placement: Placement
+        /// What VoiceOver says after "Fable" while it sits on the caption line.
+        public let captionAccessibilityValue: String
+
+        public enum Placement: Equatable, Sendable { case captionLine, ownLine }
 
         public var compactStatusText: String? {
             let labels = [isLastKnown ? String(localized: "Last known") : nil, statusText].compactMap { $0 }
@@ -179,6 +186,12 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         public let compactQuotaValue: String
         public let compactQuotaLabel: String
         public let showsCompactClaudeQuota: Bool
+        /// Claude only. True: the compact row shows the check controls on the row.
+        /// False: "Check now" is inside Quota details.
+        public let checkNowOnRow: Bool
+        /// Claude only. True: Quota details holds the "View Claude usage" link,
+        /// because the headline does not.
+        public let claudeUsageLinkInDetails: Bool
     }
 
     public let moduleIDs: [MonitorModuleID]
@@ -285,7 +298,8 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
                 apiBillingAction: preference.apiBillingLinkVisible ? ProviderAPIBillingAction(provider: provider) : nil,
                 fable: Self.fableDetail(
                     provider: provider, metric: preference.metric, snapshot: providerSnapshot,
-                    failureReasonText: popover.fableFailureReasonText, now: now),
+                    failureReasonText: popover.fableFailureReasonText,
+                    figureIsLastKnown: figureIsLastKnown, now: now),
                 quotaIsLastKnown: figureIsLastKnown,
                 // Claude's row names the percent again in its own line; another
                 // provider's row already shows it as the row's value.
@@ -302,7 +316,13 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
                 compactQuotaLabel: figureIsLastKnown
                     ? String(localized: "Last known")
                     : String(localized: "Quota remaining"),
-                showsCompactClaudeQuota: provider == .claude && preference.metric == .remaining
+                showsCompactClaudeQuota: provider == .claude && preference.metric == .remaining,
+                // Age alone does not bring the button back: with automatic checks on,
+                // opening the dashboard has already started a run.
+                checkNowOnRow: isClaude && (claudeAutomaticChecksOff
+                    || providerSnapshot?.claudeQuotaFailureReason != nil
+                    || figure.reading == nil),
+                claudeUsageLinkInDetails: isClaude && popover.authenticationAction == nil
             )
         }
 
@@ -353,6 +373,7 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         metric: AIProviderDisplayMetric,
         snapshot: ProviderSnapshot?,
         failureReasonText: String?,
+        figureIsLastKnown: Bool,
         now: Date
     ) -> FableQuotaDetail? {
         guard provider == .claude, metric == .remaining else { return nil }
@@ -363,15 +384,22 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
                 freshness: .unavailable,
                 isLastKnown: false,
                 statusText: failureReasonText,
-                lastCheckedText: nil
+                lastCheckedText: nil,
+                // A missing value never takes a line unless it has a reason to show.
+                placement: failureReasonText == nil ? .captionLine : .ownLine,
+                captionAccessibilityValue: "unavailable"
             )
         }
         let freshness: PresentationFreshness = window.isLastKnown
             ? (snapshot.quotaStatus == .fresh ? .stale : PresentationFreshness(snapshot.quotaStatus))
             : .fresh
         let hasSafeClaudeFallbackReason = snapshot.claudeQuotaFailureReason != nil
+        let remaining = MetricFormatter.quotaRemaining(window.remainingPercent)
+        // On the caption line Fable borrows the caption's state, so it sits there
+        // only while the two agree and it has no reason of its own.
+        let sharesTheFigureState = failureReasonText == nil && window.isLastKnown == figureIsLastKnown
         return FableQuotaDetail(
-            remaining: MetricFormatter.quotaRemaining(window.remainingPercent),
+            remaining: remaining,
             resetCaption: window.isLastKnown ? String(localized: "Reset unverified")
                 : MetricFormatter.reset(window.resetsAt).map { String(localized: "Resets \($0)") }
                     ?? String(localized: "Reset unavailable"),
@@ -380,7 +408,11 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
             statusText: failureReasonText ?? (hasSafeClaudeFallbackReason ? nil : Self.fableStatus(freshness)),
             lastCheckedText: window.isLastKnown
                 ? window.observedAt.map { DateFormatter.localizedString(from: $0, dateStyle: .medium, timeStyle: .short) }
-                : nil
+                : nil,
+            placement: sharesTheFigureState ? .captionLine : .ownLine,
+            captionAccessibilityValue: window.isLastKnown
+                ? "\(remaining) remaining, last known"
+                : "\(remaining) remaining"
         )
     }
 

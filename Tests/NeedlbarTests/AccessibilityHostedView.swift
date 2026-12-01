@@ -12,6 +12,8 @@ final class AccessibilityHostedView {
         let label: String
         /// A plain `Text` carries its words here, not in its label.
         var value = ""
+        /// The accessibility help (AXHelp), which is where a hint is spoken from.
+        var help = ""
         var description: String { "\(role)|\(label)" }
     }
 
@@ -85,7 +87,8 @@ final class AccessibilityHostedView {
         let role = (node.value(forKey: "accessibilityRole") as? String) ?? ""
         let label = (node.value(forKey: "accessibilityLabel") as? String) ?? ""
         let value = (node.value(forKey: "accessibilityValue") as? String) ?? ""
-        if !(node is NSView) { items.append((Item(role: role, label: label, value: value), node)) }
+        let help = (node.value(forKey: "accessibilityHelp") as? String) ?? ""
+        if !(node is NSView) { items.append((Item(role: role, label: label, value: value, help: help), node)) }
         for child in (node.value(forKey: "accessibilityChildren") as? [Any]) ?? [] {
             walk(child, into: &items, depth: depth + 1)
         }

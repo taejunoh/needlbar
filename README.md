@@ -73,6 +73,11 @@ sections linked below.
 - **Clicking the menu bar item closes the dashboard.** Where the menu bar is drawn by another
   process, as on recent macOS, a click on the Needlbar item while the dashboard was open closed it
   and opened it again; it now stays closed and starts no Claude check.
+- **A shorter Claude row on the dashboard.** With a current reading the row is three lines: the
+  figure, "Quota remaining" with the Fable percent beside it, and **Quota details**. **Check now**,
+  a **View Claude usage** link and the optional Claude API link are inside **Quota details**.
+  **Check now** is on the row itself while automatic checks are off, after a failed check, or when
+  there is no reading. See [Usage and quota monitoring](#usage-and-quota-monitoring).
 - **No Anthropic logo.** Claude is shown with a generic symbol instead of Anthropic's logo. See
   [Claude Code and Anthropic's terms](#claude-code-and-anthropics-terms).
 
@@ -295,6 +300,8 @@ Prepared and not yet released: the last successful Claude and Codex quota readin
 
 Prepared and not yet released: the menu bar, the Overview panel and the Claude row in Settings show one quota figure for each provider, the lowest limit that is still valid. While that figure is last known, the menu bar draws it dimmed, and its tooltip and VoiceOver label say so with the checked time, for example "Claude 64%, last known, checked 14:05". The panel row and Settings say **Last known** with the time, and the Codex row now does the same. A percent whose limit has reset since it was read is no longer shown: the figure moves to the next limit that is still valid, or to "—" when there is none, and the panel row and Settings say **Awaiting fresh reading**. A lower last-known limit is shown even beside a current higher one, because what remains can only fall until the reset. The widget is unchanged.
 
+Prepared and not yet released: the dashboard's Claude row is shorter while its metric is Remaining. With a current reading it has three lines: the figure, "Quota remaining" with the Fable percent at the right of the same line (for example "Fable 8%"), and the **Quota details** disclosure. **Check now**, a **View Claude usage** link and the optional Claude API **Check balance** link are inside **Quota details**, under the source, the checked time and Fable's reset. **Check now** is on the row instead while automatic checks are off (with "Automatic checks are off." and **Turn on**), after a check that failed, and when the row has no reading. A reading that is only more than 20 minutes old does not bring it back, because opening the dashboard has already started a check. While the reading is not recent, or came from Claude Code's status line, the usage link is the **Usage** button beside the figure, as before, and is not repeated in the details. Fable takes a line of its own only when its state differs from the figure's (it carries a failure reason of its own, or only one of the two is last known) or when the caption is too long to share the line. A failed open of the usage page or the billing page shows its message under the link that failed. The Claude row for any other metric, the Codex and Cursor rows, Settings, the menu bar and the widget are unchanged.
+
 Settings is a native Module Studio for module and provider visibility, ordering, display metrics, and existing actions. Claude exposes an explicit **View Claude usage** link to its provider-owned usage page; Codex retains its provider-owned browser sign-in action (`codex login`). Needlbar does not implement a second OAuth flow. Cursor has no Needlbar credential or connection workflow.
 
 ### Claude passive quota recovery
@@ -381,7 +388,10 @@ is not replaced by a token count, and Cursor retains its Spending dashboard link
 Claude quota details can show Fable weekly remaining and reset when the provider
 supplies a supported Fable limit; Fable shares the plan's weekly pool and is not
 additional independent capacity. The separate Fable detail appears beneath
-Claude when its selected metric is Remaining. It does not change the menu-bar
+Claude when its selected metric is Remaining. Not yet released: it is a percent
+on the caption line (for example "Fable 8%"), and a line of its own only when
+its state differs from the figure's or when the caption is too long to share
+the line. It does not change the menu-bar
 headline, snapshot export, or quota notifications. The widget shows the remaining Fable
 percent as small text beside the big Claude number (see Widget and quota notifications).
 Missing Fable data is shown as unavailable rather than estimated from tokens or the
