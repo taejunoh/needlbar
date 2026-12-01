@@ -404,9 +404,8 @@ run had started in between.
   minutes; the same from a widget tap; with automatic checks off, `manual` only; the longer
   Settings caption and first-run text wrapping without being cut. The triggers expected for Claude
   in the log are then `startup`, `manual`, `windowReset`, `automaticResumed` and `dashboardOpened`.
-  Also not seen: closing the panel by clicking the menu-bar icon more than 5 minutes after the last
-  run must log no run and leave the panel closed (the real presenter's local mouse-down monitor was
-  not covered by tests).
+  Seen on 2026-12-01 (STATUS): a click on the status item closes the panel with no re-open and no
+  run, after PR #76; a `needlbar://overview` open starts one run; 45 idle minutes start none.
 - **Widget tap versus popover open.** A widget tap starts the Claude check but not the
   Codex/Cursor/status-line refresh that a popover open does (existing behaviour).
 
