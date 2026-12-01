@@ -28,6 +28,88 @@ struct MenuPanelPresenterTests {
         #expect(!MenuPanelEventPolicy.shouldDismiss(keyCode: 36))
     }
 
+    // MARK: - A click on the status item belongs to the item (2026-12-01)
+
+    @Test func mouseDownOnTheStatusItemDoesNotRequestDismissal() {
+        // A 22-point button centred in a 33-point menu bar whose bottom is y 949.
+        let anchor = testAnchor()
+        let panelFrame = NSRect(x: 400.5, y: 599, width: 300, height: 350)
+        let onTheItem = [
+            NSPoint(x: 550, y: 965),      // the button
+            NSPoint(x: 531, y: 949),      // its left edge, at the bottom of the menu bar
+            NSPoint(x: 569.5, y: 981.5),  // its right edge, at the top edge of the screen
+        ]
+
+        for point in onTheItem {
+            #expect(MenuPanelEventPolicy.isOnStatusItem(point, anchor: anchor))
+            #expect(!MenuPanelEventPolicy.shouldDismiss(
+                mouseScreenPoint: point, panelFrame: panelFrame, anchor: anchor
+            ))
+        }
+    }
+
+    @Test func mouseDownAroundTheStatusItemStillRequestsDismissal() {
+        let anchor = testAnchor()
+        let panelFrame = NSRect(x: 400.5, y: 599, width: 300, height: 350)
+        let elsewhere = [
+            NSPoint(x: 530.5, y: 965),  // the menu bar item to the left
+            NSPoint(x: 570, y: 965),    // the menu bar item to the right
+            NSPoint(x: 550, y: 982),    // a display arranged above this one
+            NSPoint(x: 900, y: 500),    // the desktop
+        ]
+
+        for point in elsewhere {
+            #expect(!MenuPanelEventPolicy.isOnStatusItem(point, anchor: anchor))
+            #expect(MenuPanelEventPolicy.shouldDismiss(
+                mouseScreenPoint: point, panelFrame: panelFrame, anchor: anchor
+            ))
+        }
+        // Just below the menu bar is the panel, not the item.
+        let inThePanel = NSPoint(x: 550, y: 948.5)
+        #expect(!MenuPanelEventPolicy.isOnStatusItem(inThePanel, anchor: anchor))
+        #expect(!MenuPanelEventPolicy.shouldDismiss(
+            mouseScreenPoint: inThePanel, panelFrame: panelFrame, anchor: anchor
+        ))
+    }
+
+    @Test func aButtonAsTallAsAnOverlaidMenuBarIsTheWholeStatusItem() {
+        // The menu bar hides itself, so the visible frame reaches the top of the screen.
+        let anchor = StatusItemPresentationAnchor(
+            buttonFrameInScreen: NSRect(x: 1_200, y: 2_248, width: 40, height: 30),
+            visibleFrameInScreen: NSRect(x: -503, y: 982, width: 2_304, height: 1_296)
+        )
+
+        #expect(MenuPanelEventPolicy.isOnStatusItem(NSPoint(x: 1_220, y: 2_277.5), anchor: anchor))
+        #expect(MenuPanelEventPolicy.isOnStatusItem(NSPoint(x: 1_220, y: 2_248), anchor: anchor))
+        #expect(!MenuPanelEventPolicy.isOnStatusItem(NSPoint(x: 1_220, y: 2_247.5), anchor: anchor))
+    }
+
+    @Test func aMouseDownOnTheStatusItemLeavesThePanelForTheItemsActionToClose() {
+        let window = FakeMenuPanelWindow()
+        let monitor = FakeMenuPanelDismissalMonitor()
+        let presenter = AppKitMenuPanelPresenter(window: window, dismissalMonitor: monitor)
+        var dismissCallbackCount = 0
+        presenter.onDismiss = { dismissCallbackCount += 1 }
+        #expect(presenter.present(
+            FixedSizeViewController(size: NSSize(width: 300, height: 350)),
+            anchoredAt: testAnchor()
+        ))
+
+        // The status item, with the pointer against the top edge of the screen.
+        monitor.sendMouseDown(at: NSPoint(x: 550, y: 981.5))
+
+        #expect(presenter.isShown)
+        #expect(dismissCallbackCount == 0)
+        #expect(window.orderOutCallCount == 0)
+
+        // Anywhere else is still an outside click.
+        monitor.sendMouseDown(at: NSPoint(x: 900, y: 500))
+
+        #expect(!presenter.isShown)
+        #expect(dismissCallbackCount == 1)
+        #expect(window.orderOutCallCount == 1)
+    }
+
     @Test func successfulPresentationUsesPlacementAndStartsOneMonitor() {
         let window = FakeMenuPanelWindow()
         let monitor = FakeMenuPanelDismissalMonitor()
@@ -252,6 +334,7 @@ private final class FakeMenuPanelDismissalMonitor: MenuPanelDismissalMonitoring 
     private(set) var startCallCount = 0
     private(set) var panelFrameProviders: [@MainActor () -> NSRect] = []
     private(set) var dismissHandlers: [@MainActor () -> Void] = []
+    private(set) var anchors: [StatusItemPresentationAnchor] = []
 
     var token: FakeMenuPanelDismissalMonitoringToken {
         tokens[0]
@@ -259,14 +342,26 @@ private final class FakeMenuPanelDismissalMonitor: MenuPanelDismissalMonitoring 
 
     func start(
         panelFrame: @escaping @MainActor () -> NSRect,
+        anchor: StatusItemPresentationAnchor,
         dismiss: @escaping @MainActor () -> Void
     ) -> any MenuPanelDismissalMonitoringToken {
         startCallCount += 1
         let token = FakeMenuPanelDismissalMonitoringToken()
         tokens.append(token)
         panelFrameProviders.append(panelFrame)
+        anchors.append(anchor)
         dismissHandlers.append(dismiss)
         return token
+    }
+
+    /// What the AppKit monitor does with a mouse-down at a screen point.
+    func sendMouseDown(at screenPoint: NSPoint, session index: Int = 0) {
+        guard MenuPanelEventPolicy.shouldDismiss(
+            mouseScreenPoint: screenPoint,
+            panelFrame: panelFrameProviders[index](),
+            anchor: anchors[index]
+        ) else { return }
+        dismissHandlers[index]()
     }
 }
 

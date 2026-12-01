@@ -35,6 +35,7 @@ public protocol MenuPanelDismissalMonitoringToken: AnyObject {
 public protocol MenuPanelDismissalMonitoring: AnyObject {
     func start(
         panelFrame: @escaping @MainActor () -> NSRect,
+        anchor: StatusItemPresentationAnchor,
         dismiss: @escaping @MainActor () -> Void
     ) -> any MenuPanelDismissalMonitoringToken
 }
@@ -42,6 +43,28 @@ public protocol MenuPanelDismissalMonitoring: AnyObject {
 public enum MenuPanelEventPolicy {
     public static func shouldDismiss(mouseScreenPoint: NSPoint, panelFrame: NSRect) -> Bool {
         !panelFrame.contains(mouseScreenPoint)
+    }
+
+    /// A mouse-down on the status item the panel hangs from is that item's own
+    /// click, and the item's action closes the panel. Dismissing here as well
+    /// closes the panel before the action runs, and the action then opens it again.
+    public static func shouldDismiss(
+        mouseScreenPoint: NSPoint,
+        panelFrame: NSRect,
+        anchor: StatusItemPresentationAnchor
+    ) -> Bool {
+        shouldDismiss(mouseScreenPoint: mouseScreenPoint, panelFrame: panelFrame)
+            && !isOnStatusItem(mouseScreenPoint, anchor: anchor)
+    }
+
+    /// Whether a screen point is on the status item, over the full thickness of
+    /// the menu bar: a button shorter than the bar is still clicked from the
+    /// strips above and below it, the top edge of the screen included.
+    public static func isOnStatusItem(_ screenPoint: NSPoint, anchor: StatusItemPresentationAnchor) -> Bool {
+        let button = anchor.buttonFrameInScreen
+        guard button.width > 0, button.height > 0 else { return false }
+        let strip = max(0, button.minY - anchor.visibleFrameInScreen.maxY)
+        return button.insetBy(dx: 0, dy: -strip).contains(screenPoint)
     }
 
     public static func shouldDismiss(keyCode: UInt16) -> Bool {
@@ -97,6 +120,7 @@ public final class AppKitMenuPanelPresenter: MenuPanelPresenting {
         shown = true
         dismissalMonitoringToken = dismissalMonitor.start(
             panelFrame: { [weak self] in self?.window.frame ?? .zero },
+            anchor: anchor,
             dismiss: { [weak self] in
                 guard let self, self.presentationGeneration == generation else { return }
                 self.dismiss()
@@ -193,6 +217,7 @@ public final class AppKitMenuPanelDismissalMonitor: MenuPanelDismissalMonitoring
 
     public func start(
         panelFrame: @escaping @MainActor () -> NSRect,
+        anchor: StatusItemPresentationAnchor,
         dismiss: @escaping @MainActor () -> Void
     ) -> any MenuPanelDismissalMonitoringToken {
         let localMonitor = NSEvent.addLocalMonitorForEvents(
@@ -208,7 +233,8 @@ public final class AppKitMenuPanelDismissalMonitor: MenuPanelDismissalMonitoring
                 || event.type == .otherMouseDown
             if isMouseDown, MenuPanelEventPolicy.shouldDismiss(
                 mouseScreenPoint: NSEvent.mouseLocation,
-                panelFrame: panelFrame()
+                panelFrame: panelFrame(),
+                anchor: anchor
             ) {
                 Task { @MainActor in dismiss() }
             }

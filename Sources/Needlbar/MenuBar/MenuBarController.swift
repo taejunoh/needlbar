@@ -45,19 +45,22 @@ public protocol GlobalMouseDownMonitoringToken: AnyObject {
 
 @MainActor
 public protocol GlobalMouseDownMonitoring: AnyObject {
-    func start(_ handler: @escaping @MainActor () -> Void) -> any GlobalMouseDownMonitoringToken
+    /// The handler receives the pointer's screen location at the mouse-down.
+    func start(_ handler: @escaping @MainActor (NSPoint) -> Void) -> any GlobalMouseDownMonitoringToken
 }
 
 @MainActor
 public final class AppKitGlobalMouseDownMonitor: GlobalMouseDownMonitoring {
     public init() {}
 
-    public func start(_ handler: @escaping @MainActor () -> Void) -> any GlobalMouseDownMonitoringToken {
+    public func start(_ handler: @escaping @MainActor (NSPoint) -> Void) -> any GlobalMouseDownMonitoringToken {
         let monitor = NSEvent.addGlobalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         ) { _ in
+            // Read the pointer now; the handler runs a turn later.
+            let location = NSEvent.mouseLocation
             Task { @MainActor in
-                handler()
+                handler(location)
             }
         }
         return Token(monitor: monitor)
@@ -318,6 +321,15 @@ public final class MenuBarController: NSObject {
         } else {
             let created = statusItemFactory.makeStatusItem()
             created.title = "Needlbar"
+            // The temporary item is there only while its panel is shown, so its
+            // click closes the panel. Closing removes the item, so that waits
+            // until the click has been delivered.
+            created.action = { [weak self, weak created] in
+                Task { @MainActor [weak self, weak created] in
+                    guard let self, let created, self.deepLinkStatusItem === created else { return }
+                    self.panelPresenter.dismiss()
+                }
+            }
             deepLinkStatusItem = created
             item = created
         }
@@ -457,11 +469,15 @@ public final class MenuBarController: NSObject {
         displayedDashboardAnchor = anchor
         panelPresentationGeneration &+= 1
         let presentationGeneration = panelPresentationGeneration
-        globalMouseDownMonitoringToken = globalMouseDownMonitor.start { [weak self] in
+        globalMouseDownMonitoringToken = globalMouseDownMonitor.start { [weak self] location in
             guard let self,
                 self.panelPresentationGeneration == presentationGeneration,
                 self.panelPresenter.isShown
             else { return }
+            // Where the menu bar is drawn by another process, a press on the
+            // status item is a mouse-down in that process and arrives here.
+            // It is the item's own click: its action closes the panel.
+            guard !MenuPanelEventPolicy.isOnStatusItem(location, anchor: anchor) else { return }
             self.panelPresenter.dismiss()
         }
         // The panel is on screen. A closing click and a failed presentation
