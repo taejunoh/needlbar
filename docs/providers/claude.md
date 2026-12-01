@@ -44,7 +44,7 @@ reading wins regardless of source, and no source invents a value.
 - **Switch:** launching the app with `NEEDLBAR_DISABLE_CLAUDE_USAGE_PROBE=1` starts no run. The smoke
   script sets it, so a smoke launch never starts a real `claude` that could renew the login and outlive
   the killed app.
-- **When:** on manual refresh (**Check now**, on the dashboard's Claude row and in Settings beside **View Claude usage**) at any time.
+- **When:** on manual refresh (**Check now**, on the dashboard's Claude row or inside its **Quota details**, and in Settings beside **View Claude usage**) at any time.
   Automatic runs are opt-in since 2026-11-16 and off by default, including after an update: a
   first-run window asks once, Settings
   has the toggle **Check Claude quota automatically**, and while it is off the dashboard's Claude row
@@ -87,7 +87,18 @@ reading wins regardless of source, and no source invents a value.
   time. A reading whose limit has reset since it was taken is no longer shown as a percent: the
   figure moves to the other window or to "—", and the row and Settings say **Awaiting fresh
   reading**, with the window's name in front when the other window still shows. A reading taken at
-  or after its reset time is kept. Fable keeps its own line and is never the figure.
+  or after its reset time is kept. Fable keeps its own value and is never the figure.
+- **The dashboard row (prepared 2026-12-01, not released):** while Claude's metric is Remaining and
+  the reading is current, the row is three lines: the figure, "Quota remaining" with "Fable" and
+  its percent at the right, and **Quota details**. Inside the details, under the source, the
+  checked time and Fable's reset, are **Check now**, a **View Claude usage** link and the optional
+  Claude API link. **Check now** is on the row instead while automatic checks are off, while the
+  last run left a failure reason, and while there is no reading; a reading that has only aged past
+  its 20 minutes leaves it in the details. The usage link is the **Usage** button beside the
+  figure while the reading is not recent or came from the status line, and inside the details
+  otherwise, so there is always exactly one. Fable takes a line of its own, in its earlier form,
+  when it carries a reason of its own or when only one of Fable and the figure is last known, and
+  also when the caption is too long to share the line. The row for any other metric is unchanged.
 - **After a restart (prepared 2026-11-30, not released):** the last successful reading is kept in a
   private local file and shown at once as **Last known** with its original checked time, however
   recent it is, until the next run succeeds. It has no maximum age. A newer status-line reading

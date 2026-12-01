@@ -409,6 +409,48 @@ run had started in between.
 - **Widget tap versus popover open.** A widget tap starts the Claude check but not the
   Codex/Cursor/status-line refresh that a popover open does (existing behaviour).
 
+## Calmer Claude row on the dashboard (2026-12-01, prepared, not released)
+
+Design: `docs/superpowers/specs/2026-12-01-calmer-claude-row-design.md`. Plan:
+`docs/superpowers/plans/2026-12-01-calmer-claude-row.md`. The case behind it: on the installed
+build the user said the Claude row "has too much stuff stuck on it", six lines against Codex's two.
+
+- **The row.** While Claude's metric is Remaining and the reading is current: the figure,
+  "Quota remaining" with "Fable 8%" at the right of the same line, and **Quota details**. Only
+  `compactClaudeQuotaRow` changed; `standardProviderRow`, which draws Claude for every other
+  metric and Codex and Cursor, did not.
+- **Check now.** `AIProvider.checkNowOnRow` is true while automatic checks are off, while the
+  snapshot carries a `claudeQuotaFailureReason`, or while the figure has no reading. Otherwise the
+  button is inside **Quota details**. Age alone does not bring it back, because a reading turns
+  last known after 20 minutes and an open has already started a run; a rule on age would add and
+  remove a line on most opens.
+- **Usage link.** `AIProvider.claudeUsageLinkInDetails` is true exactly when the headline has no
+  **Usage** button, so one link exists at a time. A failed open shows its message under the link
+  that failed.
+- **Claude API link.** Its line, its failure message and **Retry** are inside **Quota details**.
+  A failure changes the panel's height only while the disclosure is open.
+- **Fable.** `FableQuotaDetail.placement` is `captionLine` unless Fable has a reason of its own or
+  only one of Fable and the figure is last known. On the caption line it shows no status word and
+  no orange; VoiceOver hears the state in its value ("8% remaining, last known"). A missing Fable
+  value shows "Fable —" there. `ViewThatFits` moves Fable to its own line when the caption is too
+  long, which with today's copy is the status naming both streams.
+- **Open choices the user accepted as drafted (spec §10).** One usage link at a time; the source
+  line kept in the details; "Fable —" kept; an error status with no failure reason leaves
+  **Check now** in the details.
+- **Found while planning.** The row for another metric never shows Fable lines: the Fable detail
+  exists only for Remaining, so that part of `standardProviderRow` is not reached. The acceptance
+  build passes no automatic-checks preference, so it shows **Check now** on the row only after a
+  failure or without a reading.
+- **Tests.** `ClaudeRowPlacementTests` (the three model flags) and `ClaudeRowLayoutTests` (the
+  hosted row and its measured height). The closing-click test in `MenuBarControllerTests` has a
+  fixed clock since this change: with the real 0.5 s window it failed in whole-suite runs whenever
+  the main actor was busy, before this change as well.
+- **Not yet seen on an installed build:** the three-line row beside the Codex row, light and dark;
+  the details' contents and each button working there; **Check now** and **Turn on** on the row
+  with checks off; **Check now** arriving on the row after a failed run and the panel resizing;
+  Fable on its own line when its state differs; what VoiceOver says for the caption line, the
+  disclosure and its hint.
+
 ## CI runners
 
 CI and release workflows run on `macos-15` (Xcode 16.2 still pinned) because
