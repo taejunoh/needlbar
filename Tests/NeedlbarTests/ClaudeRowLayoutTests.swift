@@ -262,6 +262,10 @@ struct ClaudeRowLayoutTests {
             #expect(row.fable?.placement == .captionLine, "the model still asks for the caption line")
             #expect(!hosted.items.contains { $0.label == "Fable" }, "\(hosted.items)")
             #expect(hosted.staticTexts.filter { $0 == "Fable" }.count == 1, "\(hosted.staticTexts)")
+            // Its state is the caption's, so the dropped line repeats none of it.
+            let status = try #require(row.fable?.compactStatusText)
+            #expect(!hosted.staticTexts.contains(status), "\(hosted.staticTexts)")
+            #expect(!hosted.staticTexts.contains { $0.contains("Authentication required") }, "\(hosted.staticTexts)")
         }
         // The measuring host makes the same choice, so the panel is sized for it.
         let aged = try Self.height(Self.model(try Fixtures.claude(age: 3_600, now: now)), expanded: false)

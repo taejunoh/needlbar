@@ -455,6 +455,8 @@ public struct SystemDashboardPopoverView: View {
                     claudeDetailActions(provider)
                 }
                 .padding(.top, 3)
+                // Room between the last detail line and the next provider's row.
+                .padding(.bottom, 6)
             } label: {
                 // The hint belongs to the disclosure alone: on the group it would be
                 // spoken again by every line and control inside it.
@@ -475,7 +477,10 @@ public struct SystemDashboardPopoverView: View {
         if let fable = provider.fable, fable.placement == .captionLine {
             ViewThatFits(in: .horizontal) {
                 claudeFigureLines(provider, fableOnCaptionLine: fable, fableOnOwnLine: nil)
-                claudeFigureLines(provider, fableOnCaptionLine: nil, fableOnOwnLine: fable)
+                // Dropped only for want of room: its state is still the caption's,
+                // so the line carries no status words of its own.
+                claudeFigureLines(
+                    provider, fableOnCaptionLine: nil, fableOnOwnLine: fable, fableSharesCaptionState: true)
             }
         } else {
             claudeFigureLines(provider, fableOnCaptionLine: nil, fableOnOwnLine: provider.fable)
@@ -485,7 +490,8 @@ public struct SystemDashboardPopoverView: View {
     private func claudeFigureLines(
         _ provider: SystemDashboardPresentation.AIProvider,
         fableOnCaptionLine: SystemDashboardPresentation.FableQuotaDetail?,
-        fableOnOwnLine: SystemDashboardPresentation.FableQuotaDetail?
+        fableOnOwnLine: SystemDashboardPresentation.FableQuotaDetail?,
+        fableSharesCaptionState: Bool = false
     ) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -533,12 +539,13 @@ public struct SystemDashboardPopoverView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     HStack(spacing: 4) {
                         Text("Fable")
-                        if let status = fable.compactStatusText {
+                        if !fableSharesCaptionState, let status = fable.compactStatusText {
                             Text("· \(status)")
                                 .accessibilityLabel(status)
                         }
                     }
-                    .foregroundStyle(fable.statusText == nil ? Color.secondary : Color.orange)
+                    .foregroundStyle(
+                        fableSharesCaptionState || fable.statusText == nil ? Color.secondary : Color.orange)
                     Spacer(minLength: 8)
                     DashboardMetricText(value: .init("\(fable.remaining) remaining"))
                 }
@@ -580,7 +587,10 @@ public struct SystemDashboardPopoverView: View {
                 }
                 if let action = provider.apiBillingAction {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        // Secondary like the detail lines above; the button is the
+                        // only bright thing on this line.
                         Text(action.providerLabel)
+                            .foregroundStyle(.secondary)
                         Spacer(minLength: 8)
                         Button("Check balance") { performAPIBillingAction(action) }
                             .buttonStyle(.borderless)
