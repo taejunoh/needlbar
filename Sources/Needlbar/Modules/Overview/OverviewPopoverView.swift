@@ -193,7 +193,7 @@ extension ProviderID {
         switch self {
         case .claude: "Claude"
         case .codex: "Codex"
-        case .cursor: "Cursor"
+        case .cursor: "Grok"
         }
     }
 }

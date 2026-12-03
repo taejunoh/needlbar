@@ -27,6 +27,6 @@ fn cursor_unavailable_error() -> QuotaError {
     QuotaError::new(
         Some(ProviderId::Cursor),
         QuotaErrorCode::ProviderUnavailable,
-        "Cursor personal quota is available in Cursor Spending.",
+        "Grok personal quota is available in Grok Spending.",
     )
 }

@@ -1156,7 +1156,7 @@ struct MenuBarControllerTests {
         for (provider, action) in [
             (ProviderID.claude, ProviderAuthenticationAction.openClaudeUsage(title: "View Claude usage")),
             (.codex, .browserLogin(title: "Sign in with ChatGPT")),
-            (.cursor, .openCursorSpending(title: "Open Cursor Spending")),
+            (.cursor, .openCursorSpending(title: "Open Grok Spending")),
         ] {
             presenter.markShownForTesting()
             controller.performPresentedAuthenticationAction(action, for: provider)

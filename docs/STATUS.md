@@ -1,5 +1,15 @@
 # Needlbar Development Status
 
+## 2026-12-03 Cursor is shown as Grok (prepared, not released)
+
+- **Why.** Cursor was renamed Grok Build on 2026-11-30 (announced on its official forum). The user
+  chose the short name "Grok" on one row, not a second row beside Cursor.
+- **Change.** The dashboard, menu bar (compact label "GR"), Settings and widget say "Grok"; the
+  button is **Open Grok Spending**; Settings names "Grok Build, formerly Cursor" once.
+- **Unchanged.** The internal id `cursor`, saved settings, the widget projection, the cache path,
+  the dashboard URL, and the cube icon, which the brand page still offered on 2026-12-03.
+- **Not done.** Reading Grok Build terminal sessions, and a Gemini provider, are separate work.
+
 ## 2026-12-01 Calmer Claude row on the dashboard (prepared, not released)
 
 - **Feedback.** On the installed build the user said the dashboard's Claude row "has too much

@@ -451,7 +451,7 @@ public enum MenuBarDashboardRenderer {
         switch provider {
         case .claude: return "Claude"
         case .codex: return "Codex"
-        case .cursor: return "Cursor"
+        case .cursor: return "Grok"
         }
     }
 
@@ -459,7 +459,7 @@ public enum MenuBarDashboardRenderer {
         switch provider {
         case .claude: return "CL"
         case .codex: return "CX"
-        case .cursor: return "CU"
+        case .cursor: return "GR"
         }
     }
 

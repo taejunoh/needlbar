@@ -155,7 +155,7 @@ struct ProviderBrandIcon: View {
         ),
         .cursor: CatalogueEntry(
             resourceID: "provider-brand-cursor-2d",
-            visibleProviderName: "Cursor",
+            visibleProviderName: "Grok",
             rendering: .systemMonochrome,
             fallbackSymbol: "cursorarrow"
         ),

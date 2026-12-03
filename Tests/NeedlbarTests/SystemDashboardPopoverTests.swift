@@ -219,7 +219,7 @@ import NeedlbarClaudeStatusLineSupport
     )
 
     #expect(presentation.ai.first(where: { $0.provider == .claude })?.action == .openClaudeUsage(title: "View Claude usage"))
-    #expect(presentation.ai.first(where: { $0.provider == .cursor })?.action == .openCursorSpending(title: "Open Cursor Spending"))
+    #expect(presentation.ai.first(where: { $0.provider == .cursor })?.action == .openCursorSpending(title: "Open Grok Spending"))
     #expect(presentation.ai.first(where: { $0.provider == .codex })?.action == nil)
 }
 
@@ -227,18 +227,18 @@ import NeedlbarClaudeStatusLineSupport
     let actions: [ProviderAuthenticationAction] = [
         .openClaudeUsage(title: "View Claude usage"),
         .browserLogin(title: "Sign in with ChatGPT"),
-        .openCursorSpending(title: "Open Cursor Spending"),
+        .openCursorSpending(title: "Open Grok Spending"),
     ]
 
     #expect(actions.map(SystemDashboardPopoverView.visibleActionTitle) == [
         "View Claude usage",
         "Sign in",
-        "Open Cursor Spending",
+        "Open Grok Spending",
     ])
     #expect(actions.map(SystemDashboardPopoverView.accessibilityActionTitle) == [
         "View Claude usage",
         "Sign in with ChatGPT",
-        "Open Cursor Spending",
+        "Open Grok Spending",
     ])
 }
 
