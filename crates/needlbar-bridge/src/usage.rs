@@ -69,6 +69,41 @@ struct ProviderPeriods {
     last_30_days: UsagePeriod,
 }
 
+impl ProviderPeriods {
+    fn add(
+        &mut self,
+        client: &tokscale_core::ClientContribution,
+        date: &str,
+        provider: &str,
+        today: NaiveDate,
+        last_7_days_start: NaiveDate,
+        last_30_days_start: NaiveDate,
+    ) -> Result<(), BridgeError> {
+        let date = NaiveDate::parse_from_str(date, "%Y-%m-%d").map_err(|error| {
+            bridge_error(
+                Some(provider),
+                "invalidUsageDate",
+                format!("invalid graph contribution date: {error}"),
+            )
+        })?;
+        let usage = normalize_client_contribution(client, provider)?;
+        self.seen = true;
+        self.all_time.add(&usage, provider)?;
+        if date == today {
+            self.today.add(&usage, provider)?;
+        }
+        if (last_7_days_start..=today).contains(&date) {
+            self.last_7_days.add(&usage, provider)?;
+            let daily_total = self.last_7_days_daily.entry(date).or_default();
+            *daily_total = checked_add(*daily_total, usage.total_tokens, provider)?;
+        }
+        if (last_30_days_start..=today).contains(&date) {
+            self.last_30_days.add(&usage, provider)?;
+        }
+        Ok(())
+    }
+}
+
 pub fn collect_usage() -> Result<Vec<UsageProviderSnapshot>, BridgeError> {
     collect_usage_for_home(None, true)
 }
@@ -124,30 +159,26 @@ fn aggregate_report(
             let Some(provider) = provider_for_client(&client.client) else {
                 continue;
             };
-            let date =
-                NaiveDate::parse_from_str(&contribution.date, "%Y-%m-%d").map_err(|error| {
-                    bridge_error(
-                        Some(provider),
-                        "invalidUsageDate",
-                        format!("invalid graph contribution date: {error}"),
-                    )
-                })?;
-            let usage = normalize_client_contribution(client, provider)?;
-            let provider_periods = periods
-                .get_mut(provider)
-                .expect("known provider initialized from PROVIDER_CLIENTS");
-            provider_periods.seen = true;
-            provider_periods.all_time.add(&usage, provider)?;
-            if date == today {
-                provider_periods.today.add(&usage, provider)?;
-            }
-            if (last_7_days_start..=today).contains(&date) {
-                provider_periods.last_7_days.add(&usage, provider)?;
-                let daily_total = provider_periods.last_7_days_daily.entry(date).or_default();
-                *daily_total = checked_add(*daily_total, usage.total_tokens, provider)?;
-            }
-            if (last_30_days_start..=today).contains(&date) {
-                provider_periods.last_30_days.add(&usage, provider)?;
+            // Already dropped, see below.
+            let Some(provider_periods) = periods.get_mut(provider) else {
+                continue;
+            };
+            let added = provider_periods.add(
+                client,
+                &contribution.date,
+                provider,
+                today,
+                last_7_days_start,
+                last_30_days_start,
+            );
+            match added {
+                Ok(()) => {}
+                // Antigravity's format is undocumented. A value that cannot be
+                // used costs the Gemini figures, never the other providers'.
+                Err(_) if provider == "gemini" => {
+                    periods.remove(provider);
+                }
+                Err(error) => return Err(error),
             }
         }
     }
@@ -155,9 +186,7 @@ fn aggregate_report(
     Ok(PROVIDER_CLIENTS
         .iter()
         .filter_map(|(provider, _)| {
-            let periods = periods
-                .remove(provider)
-                .expect("known provider initialized from PROVIDER_CLIENTS");
+            let periods = periods.remove(provider)?;
             periods.seen.then(|| UsageProviderSnapshot {
                 provider: (*provider).to_owned(),
                 all_time_split: periods.all_time,

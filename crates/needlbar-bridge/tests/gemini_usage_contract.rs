@@ -28,11 +28,22 @@ fn bytes(field: u64, value: &[u8]) -> Vec<u8> {
 
 /// One conversation that began `days_before` days before its one response.
 fn conversation(path: &Path, id: &str, model: &str, answered: u64, days_before: u64) {
+    conversation_with_input(path, id, model, answered, days_before, 100);
+}
+
+fn conversation_with_input(
+    path: &Path,
+    id: &str,
+    model: &str,
+    answered: u64,
+    days_before: u64,
+    input: u64,
+) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     let usage = [
-        number(2, 100),
-        number(5, 1_000),
-        number(9, 20),
+        number(2, input),
+        number(5, input.saturating_mul(10)),
+        number(9, input / 5),
         number(10, 3),
         bytes(11, id.as_bytes()),
     ]
@@ -117,4 +128,31 @@ fn gemini_cli_recordings_are_not_read_as_gemini_usage() {
     let snapshots = collect_usage_from_home(home.path()).unwrap();
 
     assert!(snapshots.is_empty());
+}
+
+#[test]
+fn an_unusable_antigravity_value_does_not_cost_the_other_providers() {
+    let home = tempfile::tempdir().unwrap();
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Fixtures/usage/cursor/usage.csv");
+    let cache = home.path().join(".config/tokscale/cursor-cache/usage.csv");
+    fs::create_dir_all(cache.parent().unwrap()).unwrap();
+    fs::copy(fixture, cache).unwrap();
+    let now = chrono::Utc::now().timestamp() as u64;
+    conversation_with_input(
+        &home
+            .path()
+            .join(".gemini/antigravity-acp/conversations/c.db"),
+        "huge",
+        "gemini-4-carbon",
+        now,
+        0,
+        // Input and cache at the limit: the total does not fit.
+        i64::MAX as u64,
+    );
+
+    let snapshots = collect_usage_from_home(home.path()).unwrap();
+
+    let providers: Vec<&str> = snapshots.iter().map(|s| s.provider.as_str()).collect();
+    assert_eq!(providers, ["cursor"]);
 }

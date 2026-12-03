@@ -37,6 +37,7 @@ conversations span up to 8 days, so "today" would be wrong.
 - Date each response by the first of: its own time; the earliest step that names its id; the
   nearest earlier dated response, else the nearest later one; the conversation's creation; the
   file's modification time. Tokens are never dropped for want of a time.
+  A time outside 2020 to tomorrow is treated as missing.
 - Read `metadata` from `steps` and nothing else; `step_payload` is never selected.
 - Do not add files to Antigravity's folder. Opening a closed WAL database normally can create
   `-wal` and `-shm` files. So open as `immutable` unless both a non-empty `-wal` and a `-shm`
@@ -47,6 +48,8 @@ conversations span up to 8 days, so "today" would be wrong.
 its own client called `gemini` (Gemini CLI); it is not requested. A missing Gemini is not an error
 in the envelope: many users have no Antigravity. Analytics, diagnostics and quota keep three
 providers.
+A Gemini value that cannot be used (the format is undocumented) drops the Gemini figures and leaves
+the other providers' alone.
 
 The app ignores provider names it does not know, so PR 1 changes nothing on screen.
 
@@ -77,6 +80,7 @@ mid-November 2026), so earlier history is incomplete.
 | Usage on the wrong day | a conversation over three days without response times, one row unmatched |
 | Files added to Antigravity's folder | same directory listing before and after reading a closed WAL database |
 | Newest usage missing | rows still in the WAL of an open writer are counted |
+| A bad value costs the other providers | an unrepresentable Gemini total beside valid Cursor usage |
 | Conversation text leaks | a marker in `step_payload` and undecoded fields is absent from the parsed output |
 | Widget goes blank | new bytes to a frozen copy of the old decoder, and old bytes to the new one |
 | Saved order lost | `[cursor, codex, claude]` keeps its order and gains `gemini` |

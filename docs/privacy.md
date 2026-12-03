@@ -54,7 +54,8 @@ Antigravity keeps token counts in the same database values as other conversation
 values, which can contain conversation text, are loaded into memory. Only token counts, model names,
 response ids, times and the workspace path are decoded. Conversation text is not decoded, stored,
 logged, exported or sent, and the `step_payload` column is never selected. The databases are opened
-read-only and without creating files in Antigravity's folder.
+read-only, and normally without creating files in Antigravity's folder: if Antigravity closes a
+conversation at the moment it is being opened, SQLite can leave its empty helper files beside it.
 
 Needlbar does not create or refresh the Cursor cache and does not read Cursor.app credentials,
 browser profiles, or browser cookies. The bridge migration may remove only the obsolete
