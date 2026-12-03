@@ -65,6 +65,17 @@ public struct AIProviderDisplayPreference: Codable, Equatable, Sendable {
         self.apiBillingLinkVisible = apiBillingLinkVisible
     }
 
+    /// What a provider starts with, and what it has while nothing is saved for it. Gemini
+    /// has no quota to show, so it starts on the dashboard only, with its usage.
+    public static func defaults(for provider: ProviderID) -> AIProviderDisplayPreference {
+        switch provider {
+        case .claude, .codex, .cursor:
+            AIProviderDisplayPreference()
+        case .gemini:
+            AIProviderDisplayPreference(isVisible: false, metric: .usage, dashboardVisible: true)
+        }
+    }
+
     private enum CodingKeys: String, CodingKey {
         case menuBarVisible, dashboardVisible, isVisible, metric, apiBillingLinkVisible
     }
@@ -238,7 +249,7 @@ public struct SystemMonitorConfiguration: Codable, Equatable, Sendable {
         publicIPEnabled: Bool = false,
         aiOrder: [ProviderID] = ProviderID.allCases,
         ai: [ProviderID: AIProviderDisplayPreference] = Dictionary(
-            uniqueKeysWithValues: ProviderID.allCases.map { ($0, AIProviderDisplayPreference()) }
+            uniqueKeysWithValues: ProviderID.allCases.map { ($0, AIProviderDisplayPreference.defaults(for: $0)) }
         ),
         localIPEnabled: Bool = false,
         dashboardVisibleModules: Set<MonitorModuleID>? = nil
@@ -267,7 +278,7 @@ public struct SystemMonitorConfiguration: Codable, Equatable, Sendable {
             publicIPEnabled: try container.decodeIfPresent(Bool.self, forKey: .publicIPEnabled) ?? false,
             aiOrder: try container.decodeIfPresent([ProviderID].self, forKey: .aiOrder) ?? ProviderID.allCases,
             ai: try container.decodeIfPresent([ProviderID: AIProviderDisplayPreference].self, forKey: .ai)
-                ?? Dictionary(uniqueKeysWithValues: ProviderID.allCases.map { ($0, AIProviderDisplayPreference()) }),
+                ?? Dictionary(uniqueKeysWithValues: ProviderID.allCases.map { ($0, AIProviderDisplayPreference.defaults(for: $0)) }),
             localIPEnabled: try container.decodeIfPresent(Bool.self, forKey: .localIPEnabled) ?? false,
             dashboardVisibleModules: try container.decodeIfPresent(Set<MonitorModuleID>.self, forKey: .dashboardVisibleModules) ?? shared
         )

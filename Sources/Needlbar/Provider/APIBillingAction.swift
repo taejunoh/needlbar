@@ -10,7 +10,7 @@ public enum ProviderAPIBillingAction: Equatable, Sendable {
             self = .claude
         case .codex:
             self = .codex
-        case .cursor:
+        case .cursor, .gemini:
             return nil
         }
     }

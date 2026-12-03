@@ -50,7 +50,7 @@ struct SettingsStudioConfigurationPane: View {
                             moveButtons(index, count: model.orderedProviders.count, name: id.displayName, move: model.moveAIProviders)
                         }
                     }.onMove(perform: model.moveAIProviders)
-                }.frame(height: 195)
+                }.frame(height: 257)
             case let .module(id):
                 SettingsStudioSection(title: surface == .menuBar ? "Show in menu bar" : "Show in dashboard") {
                     moduleToggle(id)
@@ -74,7 +74,7 @@ struct SettingsStudioConfigurationPane: View {
                         Text("Display value (shared)")
                         Spacer(minLength: 12)
                         Picker("Display value (shared)", selection: Binding(
-                            get: { model.value.ai[id]?.metric ?? .remaining },
+                            get: { (model.value.ai[id] ?? .defaults(for: id)).metric },
                             set: { model.setAIProvider(id, metric: $0) })) {
                             ForEach(AIProviderDisplayMetric.allCases, id: \.self) { Text($0.title).tag($0) }
                         }.labelsHidden()

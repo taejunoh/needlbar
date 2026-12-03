@@ -39,7 +39,7 @@ public final class SystemMonitorSettingsModel: ObservableObject {
     }
 
     public func isVisible(_ provider: ProviderID, surface: MonitorDisplaySurface) -> Bool {
-        let preference = value.ai[provider] ?? AIProviderDisplayPreference()
+        let preference = value.ai[provider] ?? .defaults(for: provider)
         return surface == .menuBar ? preference.menuBarVisible : preference.dashboardVisible
     }
 
@@ -87,7 +87,7 @@ public final class SystemMonitorSettingsModel: ObservableObject {
         surface: MonitorDisplaySurface = .menuBar
     ) {
         var next = value
-        var preference = next.ai[provider] ?? AIProviderDisplayPreference()
+        var preference = next.ai[provider] ?? .defaults(for: provider)
         if let visible {
             if surface == .menuBar { preference.menuBarVisible = visible }
             else { preference.dashboardVisible = visible }

@@ -434,7 +434,7 @@ import NeedlbarClaudeStatusLineSupport
     fullConfiguration.visibleModules = Set(MonitorModuleID.allCases)
     let fullModel = SystemDashboardModel(snapshot: snapshot, configuration: fullConfiguration)
     #expect(fullModel.presentation.moduleIDs == [.cpu, .memory, .disk, .network, .battery, .ai])
-    #expect(fullModel.presentation.ai.map(\.provider) == [.claude, .codex, .cursor])
+    #expect(fullModel.presentation.ai.map(\.provider) == [.claude, .codex, .cursor, .gemini])
     let claude = try #require(fullModel.presentation.ai.first { $0.provider == .claude })
     let fable = try #require(claude.fable)
     #expect(fable.remaining == "75%")

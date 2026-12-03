@@ -83,7 +83,7 @@ import Testing
     model.moveAIProvider(.cursor, before: .claude)
 
     let saved = configuration.systemMonitor
-    #expect(saved.aiOrder == [.cursor, .claude, .codex])
+    #expect(saved.aiOrder == [.cursor, .claude, .codex, .gemini])
     #expect(saved.ai[.claude] == AIProviderDisplayPreference(metric: .remaining))
     #expect(saved.ai[.cursor] == AIProviderDisplayPreference(metric: .remaining))
 }

@@ -264,7 +264,7 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         )
 
         ai = configuration.aiOrder.compactMap { provider in
-            let preference = configuration.ai[provider] ?? AIProviderDisplayPreference()
+            let preference = configuration.ai[provider] ?? .defaults(for: provider)
             guard preference.dashboardVisible else { return nil }
             let providerSnapshot = snapshot.providers.first { $0.provider == provider }
             let popover = ProviderPopoverPresentation(snapshot: providerSnapshot ?? .unavailable(for: provider), now: now)

@@ -690,9 +690,19 @@ public actor RefreshCoordinator {
                 guard generation == runGeneration, applyResult else { return }
                 await store.markUsageFailure(for: provider, status: status(for: error), at: clock.now)
             }
+            // The bridge reports no error for Gemini, because many Macs have no Antigravity.
+            // A figure it no longer sends must still not stay marked as fresh.
+            if refresh.snapshots[.gemini] == nil, refresh.errors[.gemini] == nil,
+               await store.snapshot(for: .gemini).usage != nil {
+                guard generation == runGeneration, applyResult else { return }
+                await store.markUsageFailure(
+                    for: .gemini, status: .stale(lastSuccessfulAt: clock.now), at: clock.now)
+            }
         case .failure(let error):
             let status = DataStatus.error(message: String(describing: error), lastSuccessfulAt: nil)
             for provider in ProviderID.allCases {
+                // Without a figure nothing says that Antigravity is in use, so its row stays quiet.
+                if provider == .gemini, await store.snapshot(for: .gemini).usage == nil { continue }
                 guard generation == runGeneration, applyResult else { return }
                 await store.markUsageFailure(for: provider, status: status, at: clock.now)
             }

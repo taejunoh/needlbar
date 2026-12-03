@@ -351,7 +351,7 @@ private enum AcceptanceFixtureValidation {
     private static func parseQuota(_ object: [String: AcceptanceJSONValue], eventIndex: Int) throws -> [ProviderID: QuotaSnapshot] {
         var result: [ProviderID: QuotaSnapshot] = [:]
         for (rawID, value) in object {
-            guard let provider = ProviderID(rawValue: rawID), provider != .cursor else { throw unknownID(eventIndex) }
+            guard let provider = ProviderID(rawValue: rawID), provider == .claude || provider == .codex else { throw unknownID(eventIndex) }
             guard let allowed = quotaIDs[provider], case let .array(rows) = value else { throw invalid(eventIndex) }
             var windows: [QuotaWindow] = []
             var ids = Set<String>()

@@ -82,7 +82,7 @@ struct ProviderSnapshotStoreTests {
     let claude = try #require(capture.first { $0.provider == .claude })
     let codex = try #require(capture.first { $0.provider == .codex })
     let cursor = try #require(capture.first { $0.provider == .cursor })
-    #expect(capture.map(\.provider) == [.claude, .codex, .cursor])
+    #expect(capture.map(\.provider) == [.claude, .codex, .cursor, .gemini])
     #expect(claude.revision == 1)
     #expect(codex.revision == 1)
     #expect(cursor.revision == 0)

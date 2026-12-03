@@ -109,7 +109,7 @@ public struct SettingsStudioInertNotificationClient: QuotaNotificationClient {
 
 private struct SettingsStudioFixtureResolver: ProviderLoginCommandResolving {
     func command(for provider: ProviderID) throws -> ProviderLoginCommand {
-        guard provider != .cursor else {
+        guard provider == .claude || provider == .codex else {
             throw ProviderLoginCommandResolutionError.unsupportedProvider
         }
         return ProviderLoginCommand(

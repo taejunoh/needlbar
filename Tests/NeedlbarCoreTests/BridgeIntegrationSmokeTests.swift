@@ -37,7 +37,9 @@ import Testing
     }
 
     let snapshots = await store.snapshots()
-    #expect(snapshots.allSatisfy { $0.usage != nil })
+    // The fixture home has no Antigravity folder, which is not an error.
+    #expect(snapshots.filter { $0.usage != nil }.map(\.provider) == [.claude, .codex, .cursor])
+    #expect(usage.errors[.gemini] == nil)
     #expect(HeadlineQuotaSelector.mostConstrained(snapshots)?.id == "codex.primary")
 
     let codex = try #require(snapshots.first(where: { $0.provider == .codex }))

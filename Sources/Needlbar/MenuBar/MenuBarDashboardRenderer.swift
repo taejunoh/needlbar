@@ -210,13 +210,13 @@ public enum MenuBarDashboardRenderer {
             )
         case .ai:
             let providers = configuration.aiOrder.filter {
-                configuration.ai[$0]?.menuBarVisible ?? true
+                (configuration.ai[$0] ?? .defaults(for: $0)).menuBarVisible
             }
             guard let provider = providers.first else {
                 return .init(id, label: "AI", primary: .init("—", samples: percentSamples))
             }
 
-            let preference = configuration.ai[provider] ?? AIProviderDisplayPreference()
+            let preference = configuration.ai[provider] ?? .defaults(for: provider)
             let samples: [String]
             switch preference.metric {
             case .remaining:
@@ -382,9 +382,9 @@ public enum MenuBarDashboardRenderer {
         style: QuotaStyle,
         time: QuotaTime
     ) -> String {
-        let providers = configuration.aiOrder.filter { configuration.ai[$0]?.menuBarVisible ?? true }
+        let providers = configuration.aiOrder.filter { (configuration.ai[$0] ?? .defaults(for: $0)).menuBarVisible }
         let values = providers.prefix(compact ? 1 : providers.count).compactMap { provider -> String? in
-            let preference = configuration.ai[provider] ?? AIProviderDisplayPreference()
+            let preference = configuration.ai[provider] ?? .defaults(for: provider)
             let providerSnapshot = snapshot.providers.first { $0.provider == provider }
             let value = providerValue(preference.metric, snapshot: providerSnapshot, style: style, time: time)
             let label = compact ? compactProviderLabel(provider) : providerLabel(provider)
@@ -452,6 +452,7 @@ public enum MenuBarDashboardRenderer {
         case .claude: return "Claude"
         case .codex: return "Codex"
         case .cursor: return "Grok"
+        case .gemini: return "Gemini"
         }
     }
 
@@ -460,6 +461,7 @@ public enum MenuBarDashboardRenderer {
         case .claude: return "CL"
         case .codex: return "CX"
         case .cursor: return "GR"
+        case .gemini: return "GM"
         }
     }
 

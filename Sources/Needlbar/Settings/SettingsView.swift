@@ -265,6 +265,12 @@ public struct SettingsView: View {
                     Spacer()
                     Button("Open Grok Spending", action: openCursorSpending)
                 }
+            case .gemini:
+                HStack(alignment: .top, spacing: 8) {
+                    ProviderBrandIcon(provider: .gemini, accessibility: .decorative)
+                    Text("Usage from Antigravity, including other models it runs. Remaining quota is not available.")
+                    Spacer()
+                }
             }
         }
     }
@@ -553,6 +559,7 @@ private extension MenuModuleID {
         case .claude: "Claude"
         case .codex: "Codex"
         case .cursor: "Grok"
+        case .gemini: "Gemini"
         }
     }
 }

@@ -1,5 +1,25 @@
 # Needlbar Development Status
 
+## 2026-12-03 Gemini row on screen (prepared, not released)
+
+- **Change.** Gemini is a fourth provider in the dashboard, menu bar (compact label "GM"), Settings
+  and the widget's Today total, with a generic symbol. It starts on the dashboard, off in the menu
+  bar, showing usage, for existing users too. Page: `docs/providers/gemini.md`.
+- **Saved data.** An order saved with the old three providers is kept and gains Gemini at the end.
+  The widget file stays at schema 1 with an optional `additionalUsageRows`; tests read it with a
+  frozen copy of the old decoder, and an old file with the new one. The version 1 export keeps its
+  bytes.
+- **No quota.** No request, sign-in, notification or spending button. **Remaining** shows "—".
+- **Added to the design.** The bridge reports no error for a missing Gemini, so a figure that stops
+  coming would have stayed fresh. The refresh now marks it stale. Without any figure the row shows
+  "—" and no error, even when the whole usage refresh fails.
+- **Checked.** Offscreen renders in light and dark of the dashboard with and without Gemini data,
+  the Settings pages and the medium widget. They showed the provider order list cutting off the
+  fourth row; the list is now taller.
+- **Not checked.** An installed build, real Antigravity data on screen, VoiceOver, and a running old
+  widget process beside the new app. An older app does not know the four-provider order and goes
+  back to the default order.
+
 ## 2026-12-03 Gemini usage data from Antigravity (prepared, not released, not on screen)
 
 - **Change.** The usage bridge reports a fourth provider, `gemini`, from Antigravity's local

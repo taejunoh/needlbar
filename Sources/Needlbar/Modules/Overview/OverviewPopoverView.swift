@@ -194,6 +194,7 @@ extension ProviderID {
         case .claude: "Claude"
         case .codex: "Codex"
         case .cursor: "Grok"
+        case .gemini: "Gemini"
         }
     }
 }

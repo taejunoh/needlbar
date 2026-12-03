@@ -185,7 +185,7 @@ public struct ProviderPopoverPresentation: Equatable, Sendable {
             return nil
         case .codex:
             return .browserLogin(title: "Sign in with ChatGPT")
-        case .cursor:
+        case .cursor, .gemini:
             return nil
         }
     }

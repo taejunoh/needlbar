@@ -51,7 +51,7 @@ struct SettingsCardSpacingLayoutTests {
                 )
             }
         }
-        #expect(states.count == 28)
+        #expect(states.count == 31)
     }
 
     @Test func narrowDetailBodiesWrapLongAndMissingContentAtSupportedWidth() throws {
@@ -69,6 +69,7 @@ struct SettingsCardSpacingLayoutTests {
             (.provider(.claude), .dashboard, "claude-connection-statusline-billing"),
             (.provider(.codex), .dashboard, "codex-connection-billing"),
             (.provider(.cursor), .dashboard, "cursor-connection"),
+            (.provider(.gemini), .dashboard, "gemini-connection"),
             (.notifications, .menuBar, "notifications"),
             (.data, .menuBar, "export-idle"),
         ]

@@ -126,7 +126,7 @@ enum SnapshotExportValidation {
             guard ["codex.primary", "codex.secondary"].contains(id) else {
                 throw SnapshotExportError.invalidQuotaWindow
             }
-        case .cursor:
+        case .cursor, .gemini:
             throw SnapshotExportError.invalidQuotaWindow
         }
     }
@@ -171,17 +171,21 @@ enum SnapshotExportValidation {
 }
 
 private struct SnapshotExportDocument {
+    /// Version 1 holds exactly these, in this order. A provider added later is left out.
+    private static let v1Providers: [ProviderID] = [.claude, .codex, .cursor]
+
     let schemaVersion = 1
     let exportedAt: Date
     let providers: [SnapshotExportProvider]
 
     init(capture: ExportCapture) throws {
         try SnapshotExportValidation.validateTimestamp(capture.exportedAt)
-        let expectedProviders = ProviderID.allCases
-        guard capture.providers.count == expectedProviders.count else {
+        let expectedProviders = Self.v1Providers
+        let states = capture.providers.filter { expectedProviders.contains($0.provider) }
+        guard states.count == expectedProviders.count else {
             throw SnapshotExportError.invalidCapture
         }
-        for (state, expectedProvider) in zip(capture.providers, expectedProviders) {
+        for (state, expectedProvider) in zip(states, expectedProviders) {
             guard state.provider == expectedProvider else {
                 throw SnapshotExportError.invalidProvider
             }
@@ -189,7 +193,7 @@ private struct SnapshotExportDocument {
         }
 
         self.exportedAt = capture.exportedAt
-        self.providers = try capture.providers.map(SnapshotExportProvider.init)
+        self.providers = try states.map(SnapshotExportProvider.init)
     }
 
     var canonicalJSONValue: SnapshotCanonicalJSON.Value {

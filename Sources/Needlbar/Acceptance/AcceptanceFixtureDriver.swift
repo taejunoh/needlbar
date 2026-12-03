@@ -91,7 +91,7 @@ actor AcceptanceFixtureDriver {
 
             if let quota = event.quota[provider] {
                 await store.applyQuota(quota, for: provider, at: event.eventDate)
-            } else if provider != .cursor, await store.snapshot(for: provider).quota != nil {
+            } else if provider == .claude || provider == .codex, await store.snapshot(for: provider).quota != nil {
                 await store.markQuotaFailure(
                     for: provider,
                     status: .error(message: "Fixture quota unavailable.", lastSuccessfulAt: nil),

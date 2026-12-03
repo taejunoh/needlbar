@@ -209,6 +209,7 @@ public enum WidgetPresentation {
         case .claude: "Claude"
         case .codex: "Codex"
         case .cursor: "Grok"
+        case .gemini: "Gemini"
         }
     }
 
@@ -349,7 +350,7 @@ public enum WidgetPresentation {
         var tokens: UInt64 = 0
         var cost = Decimal.zero
         var contributors = 0
-        for row in projection.usageRows where todayIsCurrent(row, now: now) {
+        for row in projection.usageRows + (projection.additionalUsageRows ?? []) where todayIsCurrent(row, now: now) {
             guard let rowTokens = row.todayTokens, let rowCost = row.todayCostUSD else { continue }
             let (next, overflow) = tokens.addingReportingOverflow(rowTokens)
             guard !overflow else { return nil }
