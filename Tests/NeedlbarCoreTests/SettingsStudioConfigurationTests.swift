@@ -204,8 +204,13 @@ struct SettingsStudioConfigurationTests {
         #expect(value.dashboardVisibleModules == [.cpu, .memory, .ai])
         #expect(!value.localIPEnabled && !value.publicIPEnabled)
         // Gemini's own defaults are in GeminiProviderTests.
-        #expect([ProviderID.claude, .codex, .cursor].compactMap { value.ai[$0] }
-            .filter { $0.menuBarVisible && $0.dashboardVisible && $0.metric == .remaining }.count == 3)
+        let providers: [ProviderID] = [.claude, .codex, .cursor]
+        for provider in providers {
+            let preference = value.ai[provider]
+            #expect(preference?.menuBarVisible == true)
+            #expect(preference?.dashboardVisible == true)
+            #expect(preference?.metric == .remaining)
+        }
         #expect(defaults.persistentDomain(forName: name)?.isEmpty != false)
     }
 

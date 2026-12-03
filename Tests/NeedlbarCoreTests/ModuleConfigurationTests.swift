@@ -59,10 +59,14 @@ import Testing
     #expect(configuration.systemMonitor.visibleModules == Set([.cpu, .memory, .ai]))
     #expect(configuration.systemMonitor.localIPEnabled == false)
     #expect(configuration.systemMonitor.publicIPEnabled == false)
-    #expect(configuration.systemMonitor.ai == Dictionary(
-        uniqueKeysWithValues: [ProviderID.claude, .codex, .cursor].map { ($0, AIProviderDisplayPreference(metric: .remaining)) }
-            + [(.gemini, AIProviderDisplayPreference(isVisible: false, metric: .usage, dashboardVisible: true))]
-    ))
+    let remaining = AIProviderDisplayPreference(metric: .remaining)
+    let expected: [ProviderID: AIProviderDisplayPreference] = [
+        .claude: remaining,
+        .codex: remaining,
+        .cursor: remaining,
+        .gemini: AIProviderDisplayPreference(isVisible: false, metric: .usage, dashboardVisible: true),
+    ]
+    #expect(configuration.systemMonitor.ai == expected)
 }
 
 @Test func apiBillingPreferencesAreStrictAndIndependent() {
