@@ -44,6 +44,9 @@ public final class ModuleConfiguration {
     public static let didChangeNotification = Notification.Name("needlbar.module-configuration.did-change")
     public static let systemMonitorDidChangeNotification = Notification.Name("needlbar.system-monitor-configuration.did-change")
 
+    private static let aiOrderKey = "needlbar.systemMonitor.ai.order"
+    private static let aiOrderV2Key = "needlbar.systemMonitor.ai.order.v2"
+
     private let defaults: UserDefaults
 
     public init(defaults: UserDefaults = .standard) {
@@ -74,7 +77,7 @@ public final class ModuleConfiguration {
         let order = validOrder(from: defaults.stringArray(forKey: "needlbar.systemMonitor.order"))
         let localIPEnabled = defaults.object(forKey: "needlbar.systemMonitor.localIP") as? Bool ?? false
         let publicIPEnabled = defaults.object(forKey: "needlbar.systemMonitor.publicIP") as? Bool ?? false
-        let aiOrder = validAIOrder(from: defaults.stringArray(forKey: "needlbar.systemMonitor.ai.order"))
+        let aiOrder = storedAIOrder()
         let ai = Dictionary(uniqueKeysWithValues: ProviderID.allCases.map { provider in
             let metricKey = "needlbar.systemMonitor.ai.\(provider.rawValue).metric"
             let apiBillingLinkVisible = switch provider {
@@ -112,7 +115,11 @@ public final class ModuleConfiguration {
                      forKey: "needlbar.systemMonitor.dashboard.visible")
         defaults.set(configuration.localIPEnabled, forKey: "needlbar.systemMonitor.localIP")
         defaults.set(configuration.publicIPEnabled, forKey: "needlbar.systemMonitor.publicIP")
-        defaults.set(validAIOrder(configuration.aiOrder).map(\.rawValue), forKey: "needlbar.systemMonitor.ai.order")
+        let aiOrder = validAIOrder(configuration.aiOrder)
+        // An older app accepts exactly three providers under the legacy key, so it gets the
+        // order without Gemini; this version reads the full order from the second key.
+        defaults.set(aiOrder.filter { $0 != .gemini }.map(\.rawValue), forKey: Self.aiOrderKey)
+        defaults.set(aiOrder.map(\.rawValue), forKey: Self.aiOrderV2Key)
         for provider in ProviderID.allCases {
             let preference = configuration.ai[provider] ?? .defaults(for: provider)
             defaults.set(preference.menuBarVisible,
@@ -180,6 +187,19 @@ public final class ModuleConfiguration {
     private func validVisibleModules(from rawValues: [String]?) -> Set<MonitorModuleID> {
         guard let rawValues else { return Set([.cpu, .memory, .ai]) }
         return Set(rawValues.compactMap(MonitorModuleID.init(rawValue:)))
+    }
+
+    /// The order an older app may have changed wins; the full order only adds Gemini's place.
+    private func storedAIOrder() -> [ProviderID] {
+        let legacy = validAIOrder(from: defaults.stringArray(forKey: Self.aiOrderKey))
+        guard let rawValues = defaults.stringArray(forKey: Self.aiOrderV2Key) else { return legacy }
+        let parsed = rawValues.compactMap(ProviderID.init(rawValue:))
+        guard parsed.count == rawValues.count,
+              parsed.count == ProviderID.allCases.count,
+              Set(parsed).count == ProviderID.allCases.count else { return legacy }
+        let parsedWithoutGemini = parsed.filter { $0 != .gemini }
+        let legacyWithoutGemini = legacy.filter { $0 != .gemini }
+        return parsedWithoutGemini == legacyWithoutGemini ? parsed : legacy
     }
 
     private func validAIOrder(from rawValues: [String]?) -> [ProviderID] {

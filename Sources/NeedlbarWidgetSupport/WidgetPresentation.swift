@@ -345,12 +345,14 @@ public enum WidgetPresentation {
     }
 
     /// Sums the providers whose today total is current. `nil` hides the footer.
+    /// The three version 1 rows decide whether the footer shows at all. An additional row
+    /// that cannot be added is left out and never hides the footer.
     public static func todayFooter(_ projection: WidgetProjection?, now: Date) -> WidgetTodayFooter? {
         guard let projection else { return nil }
         var tokens: UInt64 = 0
         var cost = Decimal.zero
         var contributors = 0
-        for row in projection.usageRows + (projection.additionalUsageRows ?? []) where todayIsCurrent(row, now: now) {
+        for row in projection.usageRows where todayIsCurrent(row, now: now) {
             guard let rowTokens = row.todayTokens, let rowCost = row.todayCostUSD else { continue }
             let (next, overflow) = tokens.addingReportingOverflow(rowTokens)
             guard !overflow else { return nil }
@@ -358,6 +360,19 @@ public enum WidgetPresentation {
             var right = rowCost
             var sum = Decimal()
             guard NSDecimalAdd(&sum, &left, &right, .plain) == .noError else { return nil }
+            tokens = next
+            cost = sum
+            contributors += 1
+        }
+        let additional: [WidgetUsageRow] = projection.additionalUsageRows ?? []
+        for row in additional where todayIsCurrent(row, now: now) {
+            guard let rowTokens = row.todayTokens, let rowCost = row.todayCostUSD else { continue }
+            let (next, overflow) = tokens.addingReportingOverflow(rowTokens)
+            if overflow { continue }
+            var left = cost
+            var right = rowCost
+            var sum = Decimal()
+            if NSDecimalAdd(&sum, &left, &right, .plain) != .noError { continue }
             tokens = next
             cost = sum
             contributors += 1

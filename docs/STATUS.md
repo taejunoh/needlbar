@@ -1,5 +1,17 @@
 # Needlbar Development Status
 
+## 2026-12-03 Gemini follow-ups (prepared, not released)
+
+- **Order kept in an older app.** The legacy `needlbar.systemMonitor.ai.order` key now holds the
+  order without Gemini, which an older app accepts. The full four-provider order is saved under
+  `needlbar.systemMonitor.ai.order.v2`. The new version uses it only when it matches the legacy
+  order apart from Gemini, so an order changed in an older app wins and Gemini goes last. Nothing
+  is written on read.
+- **Widget Today line.** A Gemini figure that cannot be added (token or cost overflow) is left out
+  of the Today line; it no longer hides the line. The three version 1 rows decide as before.
+- **Settings decoding.** A saved configuration without Gemini gains it at the end of the order and
+  gets Gemini's own defaults.
+
 ## 2026-12-03 Gemini row on screen (prepared, not released)
 
 - **Change.** Gemini is a fourth provider in the dashboard, menu bar (compact label "GM"), Settings
@@ -17,8 +29,7 @@
   the Settings pages and the medium widget. They showed the provider order list cutting off the
   fourth row; the list is now taller.
 - **Not checked.** An installed build, real Antigravity data on screen, VoiceOver, and a running old
-  widget process beside the new app. An older app does not know the four-provider order and goes
-  back to the default order.
+  widget process beside the new app. An older app keeps a custom order; see the follow-ups above.
 
 ## 2026-12-03 Gemini usage data from Antigravity (prepared, not released, not on screen)
 
