@@ -48,6 +48,14 @@ The following are the documented v0.1 boundaries. Paths are examples relative to
 | Claude | `~/.claude/projects` and `~/.claude/transcripts`, delegated to the pinned `tokscale-core` engine | None read by Needlbar since v0.3.15. Quota comes from `/usage` run by the user's installed `claude`, which uses its own login. v0.3.14 and earlier read Claude Code's Keychain item or credentials file. |
 | Codex | `~/.codex/sessions` and archived sessions when available, delegated to `tokscale-core` | `$CODEX_HOME/auth.json` when `CODEX_HOME` is set; otherwise `~/.codex/auth.json` |
 | Cursor | An existing compatible local cache at `~/.config/tokscale/cursor-cache/usage.csv`, read by `tokscale-core` | None. Cursor quota is unavailable inside Needlbar and is represented by the fixed Spending dashboard action. |
+| Antigravity (Gemini, prepared 2026-12-03, not yet released) | The `.db` conversation files under `~/.gemini/antigravity-acp/conversations`, `~/.gemini/antigravity/conversations` and `~/.gemini/antigravity-cli/conversations`, read by `tokscale-core` | None |
+
+Antigravity keeps token counts in the same database values as other conversation data, so those
+values, which can contain conversation text, are loaded into memory. Only token counts, model names,
+response ids, times and the workspace path are decoded. Conversation text is not decoded, stored,
+logged, exported or sent, and the `step_payload` column is never selected. The databases are opened
+read-only, and normally without creating files in Antigravity's folder: if Antigravity closes a
+conversation at the moment it is being opened, SQLite can leave its empty helper files beside it.
 
 Needlbar does not create or refresh the Cursor cache and does not read Cursor.app credentials,
 browser profiles, or browser cookies. The bridge migration may remove only the obsolete

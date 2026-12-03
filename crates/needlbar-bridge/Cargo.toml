@@ -25,6 +25,7 @@ async-trait = { workspace = true, optional = true }
 
 [dev-dependencies]
 async-trait.workspace = true
+rusqlite = { version = "0.32", features = ["bundled"] }
 tempfile.workspace = true
 
 [[test]]

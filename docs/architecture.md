@@ -50,6 +50,8 @@ does not capture provider stdout or stderr and reports only safe login states to
 
 Cursor usage has no Needlbar-owned hydration layer. The pinned `tokscale-core` engine reads an already-existing compatible cache at `~/.config/tokscale/cursor-cache/usage.csv`; Needlbar does not create or refresh that cache. A bridge-private startup migration may remove only the obsolete Needlbar-owned Cursor session file without reading it, and never touches the usage cache.
 
+Gemini usage is what was run in Antigravity, whatever the model. The bridge asks the engine for its `antigravity-cli` client and reports it as provider `gemini`; the engine's own `gemini` client (Gemini CLI) is not requested. The app does not show this provider yet. Design: `docs/superpowers/specs/2026-12-03-gemini-provider-design.md`.
+
 `needlbar-quota` owns provider quota retrieval, reset windows, authentication discovery, bounded provider HTTP/RPC fallbacks, and provider-specific quota parsing. It does not parse token-history files.
 
 `needlbar-bridge` owns the C-callable ABI, JSON serialization, schema versioning, panic containment, and Rust allocation lifetime. It contains no presentation logic.

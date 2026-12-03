@@ -284,6 +284,7 @@ fn usage_envelope() -> Envelope<usage::UsagePayload> {
 fn usage_envelope_from_providers(
     providers: Vec<usage::UsageProviderSnapshot>,
 ) -> Envelope<usage::UsagePayload> {
+    // No entry for Gemini: having no Antigravity records is not an error.
     let errors: Vec<BridgeError> = ["claude", "codex", "cursor"]
         .into_iter()
         .filter(|provider| {
