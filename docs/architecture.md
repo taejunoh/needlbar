@@ -50,7 +50,7 @@ does not capture provider stdout or stderr and reports only safe login states to
 
 Cursor usage has no Needlbar-owned hydration layer. The pinned `tokscale-core` engine reads an already-existing compatible cache at `~/.config/tokscale/cursor-cache/usage.csv`; Needlbar does not create or refresh that cache. A bridge-private startup migration may remove only the obsolete Needlbar-owned Cursor session file without reading it, and never touches the usage cache.
 
-Gemini usage is what was run in Antigravity, whatever the model. The bridge asks the engine for its `antigravity-cli` client and reports it as provider `gemini`; the engine's own `gemini` client (Gemini CLI) is not requested. The app does not show this provider yet. Design: `docs/superpowers/specs/2026-12-03-gemini-provider-design.md`.
+Gemini usage is what was run in Antigravity, whatever the model. The bridge asks the engine for its `antigravity-cli` client and reports it as provider `gemini`; the engine's own `gemini` client (Gemini CLI) is not requested. The app shows it as a usage-only provider: `needlbar-quota`, diagnostics and Analytics keep three providers, and Swift makes no quota request for it. The bridge sends no error when Gemini has no records, so `RefreshCoordinator` marks an earlier figure stale when it stops coming. Design: `docs/superpowers/specs/2026-12-03-gemini-provider-design.md`.
 
 `needlbar-quota` owns provider quota retrieval, reset windows, authentication discovery, bounded provider HTTP/RPC fallbacks, and provider-specific quota parsing. It does not parse token-history files.
 
@@ -58,7 +58,7 @@ Gemini usage is what was run in Antigravity, whatever the model. The bridge asks
 
 `NeedlbarCore` decodes bridge envelopes, merges usage and quota streams, records last-known-good values and failure status, schedules refreshes, and provides presentation-neutral formatting and module configuration. It never re-parses provider files or raw authentication formats.
 
-For the v0.2.0 local JSON export, `ProviderSnapshotStore` captures one immutable export value for all three providers in one actor turn. `NeedlbarCore` validates that value, deterministically encodes the versioned JSON document, and writes it through the private same-directory atomic writer. AppKit owns only the save panel and export UI state; it does not capture, encode, or write provider data.
+For the v0.2.0 local JSON export, `ProviderSnapshotStore` captures one immutable export value for all providers in one actor turn. Version 1 of the document holds exactly Claude, Codex and Cursor; Gemini is left out. `NeedlbarCore` validates that value, deterministically encodes the versioned JSON document, and writes it through the private same-directory atomic writer. AppKit owns only the save panel and export UI state; it does not capture, encode, or write provider data.
 
 `Needlbar` owns AppKit lifecycle, status items, popovers, Settings, and native window presentation.
 
@@ -151,7 +151,7 @@ The main app writes the sanitized widget projection to the private App Group; th
 
 The notification evaluator runs only in the live main app; WidgetKit timelines and notifications do not invoke Rust, the C ABI, Keychain, authentication, or provider/network paths.
 
-The widget projection is bounded, versioned, and written atomically with private file permissions. The notification ledger is likewise local and durable; neither is a provider or credential source.
+The widget projection is bounded, versioned, and written atomically with private file permissions. Its `usageRows` and `today` stay at Claude, Codex and Cursor, which older widgets require; Gemini is in the optional `additionalUsageRows`, and the widget adds it to the Today total it shows. The notification ledger is likewise local and durable; neither is a provider or credential source.
 
 ## Independent refresh streams
 

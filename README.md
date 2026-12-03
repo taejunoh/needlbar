@@ -82,6 +82,11 @@ sections linked below.
   Settings and widget say **Grok**, and the button is **Open Grok Spending**. The data does not change:
   usage still comes from the existing local Cursor cache, quota is still unavailable, and the button
   still opens `https://cursor.com/dashboard/spending`. The sections below use the released name, Cursor.
+- **A Gemini row.** The dashboard shows today's tokens from Antigravity, other vendors' models
+  included, read from its local conversation databases. Gemini starts on the dashboard and off in the
+  menu bar, and a saved provider order is kept. The widget's Today total includes it. Remaining quota
+  is not available, and Gemini is not in Analytics or the JSON export. See
+  [the Gemini provider page](docs/providers/gemini.md).
 - **No Anthropic logo.** Claude is shown with a generic symbol instead of Anthropic's logo. See
   [Claude Code and Anthropic's terms](#claude-code-and-anthropics-terms).
 
