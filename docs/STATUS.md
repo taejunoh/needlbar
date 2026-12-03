@@ -1,5 +1,19 @@
 # Needlbar Development Status
 
+## 2026-12-03 Gemini usage data from Antigravity (prepared, not released, not on screen)
+
+- **Change.** The usage bridge reports a fourth provider, `gemini`, from Antigravity's local
+  conversation databases. The app ignores it until the second change adds the row, so nothing on
+  screen differs. Design: `docs/superpowers/specs/2026-12-03-gemini-provider-design.md`.
+- **Engine.** The fork branch `needlbar-antigravity-databases` adds the two folders Antigravity uses
+  now, dates each response by the step that names it (the responses carry no time of their own),
+  and opens the databases without adding files to Antigravity's folder.
+- **Checked on the user's Mac.** Totals for all time and for each of the last seven days equal an
+  independent count of the same databases, and the folders were unchanged by the read.
+- **Privacy.** The values that hold the token counts can also hold conversation text. The user
+  accepted loading them; only the counts, model, ids, times and workspace path are decoded.
+- **Not included.** Remaining quota, Analytics, Gemini CLI, and Antigravity's `.pb` conversations.
+
 ## 2026-12-03 Cursor is shown as Grok (prepared, not released)
 
 - **Why.** Cursor was renamed Grok Build on 2026-11-30 (announced on its official forum). The user

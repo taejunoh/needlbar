@@ -6,7 +6,22 @@ use tokscale_core::{DailyContribution, ReportOptions};
 
 use crate::envelope::BridgeError;
 
-const PROVIDERS: [&str; 3] = ["claude", "codex", "cursor"];
+/// Each provider and the tokscale client its usage comes from. Gemini is what
+/// was run in Antigravity; tokscale's own `gemini` client is Gemini CLI, which
+/// is not read.
+const PROVIDER_CLIENTS: [(&str, &str); 4] = [
+    ("claude", "claude"),
+    ("codex", "codex"),
+    ("cursor", "cursor"),
+    ("gemini", "antigravity-cli"),
+];
+
+fn provider_for_client(client: &str) -> Option<&'static str> {
+    PROVIDER_CLIENTS
+        .iter()
+        .find(|(_, source)| *source == client)
+        .map(|(provider, _)| *provider)
+}
 
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -69,7 +84,12 @@ fn collect_usage_for_home(
     let options = ReportOptions {
         home_dir: home.map(|path| path.to_string_lossy().into_owned()),
         use_env_roots,
-        clients: Some(PROVIDERS.iter().map(ToString::to_string).collect()),
+        clients: Some(
+            PROVIDER_CLIENTS
+                .iter()
+                .map(|(_, client)| (*client).to_owned())
+                .collect(),
+        ),
         ..Default::default()
     };
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -94,18 +114,16 @@ fn aggregate_report(
     let last_30_days_start = today
         .checked_sub_days(Days::new(29))
         .ok_or_else(|| bridge_error(None, "invalidUsageDate", "cannot calculate 30-day window"))?;
-    let mut periods: BTreeMap<&str, ProviderPeriods> = PROVIDERS
+    let mut periods: BTreeMap<&str, ProviderPeriods> = PROVIDER_CLIENTS
         .into_iter()
-        .map(|provider| (provider, ProviderPeriods::default()))
+        .map(|(provider, _)| (provider, ProviderPeriods::default()))
         .collect();
 
     for contribution in contributions {
-        for client in contribution
-            .clients
-            .iter()
-            .filter(|client| PROVIDERS.contains(&client.client.as_str()))
-        {
-            let provider = client.client.as_str();
+        for client in &contribution.clients {
+            let Some(provider) = provider_for_client(&client.client) else {
+                continue;
+            };
             let date =
                 NaiveDate::parse_from_str(&contribution.date, "%Y-%m-%d").map_err(|error| {
                     bridge_error(
@@ -117,7 +135,7 @@ fn aggregate_report(
             let usage = normalize_client_contribution(client, provider)?;
             let provider_periods = periods
                 .get_mut(provider)
-                .expect("known provider initialized from PROVIDERS");
+                .expect("known provider initialized from PROVIDER_CLIENTS");
             provider_periods.seen = true;
             provider_periods.all_time.add(&usage, provider)?;
             if date == today {
@@ -134,12 +152,12 @@ fn aggregate_report(
         }
     }
 
-    Ok(PROVIDERS
+    Ok(PROVIDER_CLIENTS
         .iter()
-        .filter_map(|provider| {
+        .filter_map(|(provider, _)| {
             let periods = periods
                 .remove(provider)
-                .expect("known provider initialized from PROVIDERS");
+                .expect("known provider initialized from PROVIDER_CLIENTS");
             periods.seen.then(|| UsageProviderSnapshot {
                 provider: (*provider).to_owned(),
                 all_time_split: periods.all_time,
