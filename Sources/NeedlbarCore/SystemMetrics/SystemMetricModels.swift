@@ -272,13 +272,23 @@ public struct SystemMonitorConfiguration: Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let shared = try container.decodeIfPresent(Set<MonitorModuleID>.self, forKey: .visibleModules)
             ?? Set([.cpu, .memory, .ai])
+        let decodedAIOrder = try container.decodeIfPresent([ProviderID].self, forKey: .aiOrder) ?? ProviderID.allCases
+        let decodedAI = try container.decodeIfPresent([ProviderID: AIProviderDisplayPreference].self, forKey: .ai) ?? [:]
+        // A configuration saved before a provider existed gains it at the end, with its defaults.
+        var aiOrder = decodedAIOrder
+        if !aiOrder.contains(.gemini) {
+            aiOrder.append(.gemini)
+        }
+        var ai = decodedAI
+        for provider in ProviderID.allCases where ai[provider] == nil {
+            ai[provider] = AIProviderDisplayPreference.defaults(for: provider)
+        }
         self.init(
             order: try container.decodeIfPresent([MonitorModuleID].self, forKey: .order) ?? MonitorModuleID.defaultOrder,
             visibleModules: try container.decodeIfPresent(Set<MonitorModuleID>.self, forKey: .menuBarVisibleModules) ?? shared,
             publicIPEnabled: try container.decodeIfPresent(Bool.self, forKey: .publicIPEnabled) ?? false,
-            aiOrder: try container.decodeIfPresent([ProviderID].self, forKey: .aiOrder) ?? ProviderID.allCases,
-            ai: try container.decodeIfPresent([ProviderID: AIProviderDisplayPreference].self, forKey: .ai)
-                ?? Dictionary(uniqueKeysWithValues: ProviderID.allCases.map { ($0, AIProviderDisplayPreference.defaults(for: $0)) }),
+            aiOrder: aiOrder,
+            ai: ai,
             localIPEnabled: try container.decodeIfPresent(Bool.self, forKey: .localIPEnabled) ?? false,
             dashboardVisibleModules: try container.decodeIfPresent(Set<MonitorModuleID>.self, forKey: .dashboardVisibleModules) ?? shared
         )

@@ -9,6 +9,8 @@ import Testing
 @Suite(.timeLimit(.minutes(1)))
 struct GeminiProviderTests {
     private static let now = Date(timeIntervalSince1970: 1_800_000_000)
+    private static let orderKey = "needlbar.systemMonitor.ai.order"
+    private static let orderV2Key = "needlbar.systemMonitor.ai.order.v2"
 
     // MARK: - Saved settings
 
@@ -22,11 +24,70 @@ struct GeminiProviderTests {
             defaults.set(saved, forKey: "needlbar.systemMonitor.ai.order")
             let configuration = ModuleConfiguration(defaults: defaults)
             #expect(configuration.systemMonitor.aiOrder.map(\.rawValue) == expected)
+            #expect(defaults.stringArray(forKey: Self.orderV2Key) == nil, "nothing is written on read")
             // Changing anything else writes the whole configuration back.
             var value = configuration.systemMonitor
             value.localIPEnabled = true
             configuration.setSystemMonitor(value)
-            #expect(defaults.stringArray(forKey: "needlbar.systemMonitor.ai.order") == expected)
+            #expect(defaults.stringArray(forKey: Self.orderKey) == expected.filter { $0 != "gemini" })
+            #expect(defaults.stringArray(forKey: Self.orderV2Key) == expected)
+            #expect(ModuleConfiguration(defaults: defaults).systemMonitor.aiOrder.map(\.rawValue) == expected)
+        }
+    }
+
+    @Test func theOrderIsSavedWhereAnOlderAppStillReadsIt() throws {
+        try Self.withDefaults { defaults in
+            let chosen: [ProviderID] = [.gemini, .cursor, .codex, .claude]
+            let configuration = ModuleConfiguration(defaults: defaults)
+            configuration.setSystemMonitor(SystemMonitorConfiguration(aiOrder: chosen))
+            #expect(defaults.stringArray(forKey: Self.orderKey) == ["cursor", "codex", "claude"])
+            #expect(defaults.stringArray(forKey: Self.orderV2Key) == ["gemini", "cursor", "codex", "claude"])
+            #expect(ModuleConfiguration(defaults: defaults).systemMonitor.aiOrder == chosen)
+
+            let saved = try #require(defaults.stringArray(forKey: Self.orderKey))
+            #expect(FrozenAIOrderReader.read(saved) == ["cursor", "codex", "claude"])
+        }
+    }
+
+    @Test func anOrderChangedInAnOlderAppWinsAndGeminiGoesLast() throws {
+        try Self.withDefaults { defaults in
+            let configuration = ModuleConfiguration(defaults: defaults)
+            configuration.setSystemMonitor(SystemMonitorConfiguration(aiOrder: [.gemini, .cursor, .codex, .claude]))
+            defaults.set(["codex", "claude", "cursor"], forKey: Self.orderKey)
+            let read = ModuleConfiguration(defaults: defaults).systemMonitor.aiOrder
+            #expect(read == [.codex, .claude, .cursor, .gemini])
+            #expect(defaults.stringArray(forKey: Self.orderV2Key) == ["gemini", "cursor", "codex", "claude"],
+                    "nothing is written on read")
+        }
+    }
+
+    @Test func aFourEntryLegacyValueWithoutTheNewKeyIsReadUnchanged() throws {
+        try Self.withDefaults { defaults in
+            defaults.set(["claude", "gemini", "cursor", "codex"], forKey: Self.orderKey)
+            #expect(ModuleConfiguration(defaults: defaults).systemMonitor.aiOrder == [.claude, .gemini, .cursor, .codex])
+            #expect(defaults.stringArray(forKey: Self.orderV2Key) == nil)
+        }
+    }
+
+    @Test(arguments: [
+        ["gemini", "gemini", "codex", "claude"], ["gemini", "cursor", "codex", "unknown"],
+        ["gemini", "cursor", "codex"], ["gemini", "cursor", "codex", "claude", "claude"], [],
+    ])
+    func aMalformedNewKeyIsIgnoredAndTheLegacyOrderIsUsed(v2: [String]) throws {
+        try Self.withDefaults { defaults in
+            defaults.set(["cursor", "codex", "claude"], forKey: Self.orderKey)
+            defaults.set(v2, forKey: Self.orderV2Key)
+            #expect(ModuleConfiguration(defaults: defaults).systemMonitor.aiOrder == [.cursor, .codex, .claude, .gemini])
+        }
+    }
+
+    @Test func aNewKeyOfTheWrongTypeIsIgnoredAndTheLegacyOrderIsUsed() throws {
+        try Self.withDefaults { defaults in
+            defaults.set(["cursor", "codex", "claude"], forKey: Self.orderKey)
+            for wrong: Any in ["gemini", 7, ["gemini": 1], [1, 2, 3, 4]] {
+                defaults.set(wrong, forKey: Self.orderV2Key)
+                #expect(ModuleConfiguration(defaults: defaults).systemMonitor.aiOrder == [.cursor, .codex, .claude, .gemini])
+            }
         }
     }
 
@@ -87,6 +148,30 @@ struct GeminiProviderTests {
             #expect(value.ai[.gemini]?.metric == .usage)
             #expect(value.ai[.codex] == AIProviderDisplayPreference())
         }
+    }
+
+    @Test func aConfigurationWithoutGeminiDecodesWithItAtTheEnd() throws {
+        let value = try JSONDecoder().decode(
+            SystemMonitorConfiguration.self, from: Data(#"{"aiOrder":["cursor","codex","claude"]}"#.utf8))
+        #expect(value.aiOrder == [.cursor, .codex, .claude, .gemini])
+        #expect(value.ai[.gemini] == AIProviderDisplayPreference.defaults(for: .gemini))
+        #expect(value.ai[.gemini]?.menuBarVisible == false)
+        #expect(value.ai[.gemini]?.dashboardVisible == true)
+        #expect(value.ai[.gemini]?.metric == .usage)
+    }
+
+    @Test func aDecodedAIDictionaryWithoutGeminiIsFilledAndTheRestIsKept() throws {
+        var source = SystemMonitorConfiguration()
+        let chosen = AIProviderDisplayPreference(isVisible: true, metric: .cost, dashboardVisible: false)
+        source.ai[.claude] = chosen
+        source.ai[.gemini] = nil
+        let data = try JSONEncoder().encode(source)
+        let value = try JSONDecoder().decode(SystemMonitorConfiguration.self, from: data)
+        #expect(value.ai[.gemini] == AIProviderDisplayPreference.defaults(for: .gemini))
+        #expect(value.ai[.claude] == chosen)
+        #expect(value.ai[.codex] == source.ai[.codex])
+        #expect(value.ai[.cursor] == source.ai[.cursor])
+        #expect(value.ai.count == ProviderID.allCases.count)
     }
 
     // MARK: - Widget file
@@ -247,6 +332,18 @@ private extension GeminiProviderTests {
             provider(.cursor, usage(30, cost: 1)),
             provider(.gemini, gemini.map { usage($0, cost: cost) }, at: date, proven: provenDay),
         ])
+    }
+}
+
+/// A copy of the order rule the last release applies to the legacy key: exactly three raw
+/// values, all distinct and all among claude, codex and cursor; anything else is the default.
+private enum FrozenAIOrderReader {
+    static func read(_ rawValues: [String]?) -> [String] {
+        let fallback: [String] = ["claude", "codex", "cursor"]
+        guard let rawValues, rawValues.count == 3 else { return fallback }
+        let allowed: Set<String> = ["claude", "codex", "cursor"]
+        guard Set(rawValues).count == 3, Set(rawValues).isSubset(of: allowed) else { return fallback }
+        return rawValues
     }
 }
 

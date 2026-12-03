@@ -332,6 +332,27 @@ struct WidgetOverviewPresentationTests {
     }
 
     @Test
+    func aNormalAdditionalRowIsAddedToTheFooter() throws {
+        let projection = try footerProjection(additional: todayUsage(.gemini, tokens: 700, cost: "2.00"))
+        #expect(WidgetPresentation.todayFooter(projection, now: referenceDate)
+            == WidgetTodayFooter(tokens: "Today 730 tokens", cost: "$5.00"))
+    }
+
+    @Test
+    func anAdditionalRowWhoseTokensOverflowIsSkippedAndTheFooterStays() throws {
+        let projection = try footerProjection(additional: todayUsage(.gemini, tokens: UInt64.max, cost: "1.00"))
+        #expect(WidgetPresentation.todayFooter(projection, now: referenceDate)
+            == WidgetTodayFooter(tokens: "Today 30 tokens", cost: "$3.00"))
+    }
+
+    @Test
+    func anAdditionalRowWhoseCostCannotBeAddedIsSkippedAndTheFooterStays() throws {
+        let projection = try footerProjection(additional: todayUsage(.gemini, tokens: 700, cost: "1e120"))
+        #expect(WidgetPresentation.todayFooter(projection, now: referenceDate)
+            == WidgetTodayFooter(tokens: "Today 30 tokens", cost: "$3.00"))
+    }
+
+    @Test
     func theFooterIsHiddenWithoutACurrentContributor() throws {
         #expect(WidgetPresentation.todayFooter(nil, now: referenceDate) == nil)
         #expect(WidgetPresentation.todayFooter(try overview(), now: referenceDate) == nil)
@@ -539,6 +560,26 @@ private func noUsage(_ provider: WidgetProvider) -> WidgetUsageRow {
 private func todayUsage(_ provider: WidgetProvider, tokens: UInt64, cost: String, on date: Date = referenceDate) -> WidgetUsageRow {
     let (dayKey, offset) = currentDayAndOffset(date)
     return WidgetUsageRow(provider: provider, stream: .fresh, localDayKey: dayKey, utcOffsetSeconds: offset, lastSuccessfulAt: referenceDate, todayTokens: tokens, todayCostUSD: Decimal(string: cost))
+}
+
+/// Claude, Codex and Cursor at 10 tokens and one dollar each, plus one additional row.
+private func footerProjection(additional: WidgetUsageRow) throws -> WidgetProjection {
+    let usage: [WidgetUsageRow] = [
+        todayUsage(.claude, tokens: 10, cost: "1.00"),
+        todayUsage(.codex, tokens: 10, cost: "1.00"),
+        todayUsage(.cursor, tokens: 10, cost: "1.00"),
+    ]
+    let today = WidgetTodaySummary(completeness: .complete, totalTokens: 30, estimatedCostUSD: Decimal(string: "3.00"))
+    let rows: [WidgetUsageRow] = [additional]
+    return try WidgetProjection(
+        quotaRows: [
+            try WidgetQuotaRow(provider: .claude, stream: .unavailable, lastSuccessfulAt: nil, headline: nil),
+            try WidgetQuotaRow(provider: .codex, stream: .unavailable, lastSuccessfulAt: nil, headline: nil),
+        ],
+        usageRows: usage,
+        today: today,
+        additionalUsageRows: rows
+    )
 }
 
 private func overview(
