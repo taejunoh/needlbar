@@ -176,7 +176,7 @@ public struct ProviderPopoverPresentation: Equatable, Sendable {
             return .openClaudeUsage(title: "View Claude usage")
         }
         if provider == .cursor, quotaWindows.isEmpty, quotaFreshness != .fresh {
-            return .openCursorSpending(title: "Open Cursor Spending")
+            return .openCursorSpending(title: "Open Grok Spending")
         }
 
         guard requiresProviderSignIn else { return nil }

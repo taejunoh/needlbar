@@ -343,7 +343,7 @@ import Testing
             BridgeError(
                 provider: "cursor",
                 code: "unsupportedProvider",
-                message: "Cursor quota is unavailable in Needlbar. Use Cursor Spending for quota details.",
+                message: "Grok quota is unavailable in Needlbar. Use Grok Spending for quota details.",
                 action: nil
             )
         ])

@@ -58,7 +58,7 @@ public struct RustQuotaRepository: QuotaRepository, Sendable {
         case .userInitiated(provider: .codex):
             return try refreshDedicated(bridge.codexQuotaEnvelope(), for: .codex)
         case .userInitiated(provider: .cursor):
-            throw safeFailure(provider: .cursor, code: "unsupportedProvider", message: "Cursor quota is unavailable in Needlbar. Use Cursor Spending for quota details.")
+            throw safeFailure(provider: .cursor, code: "unsupportedProvider", message: "Grok quota is unavailable in Needlbar. Use Grok Spending for quota details.")
         }
     }
 

@@ -90,7 +90,11 @@ struct ProviderBrandIconTests {
 
         let cursor = ProviderBrandIcon.catalogueEntry(for: .cursor)
         #expect(cursor.resourceID == "provider-brand-cursor-2d")
-        #expect(cursor.visibleProviderName == "Cursor")
+        #expect(cursor.visibleProviderName == "Grok")
+        #expect(ProviderID.cursor.displayName == "Grok")
+        #expect(MenuBarModule.cursor.title == "Grok")
+        // Saved settings, the widget projection and the bridge still use this value.
+        #expect(ProviderID.cursor.rawValue == "cursor")
         #expect(cursor.rendering == .systemMonochrome)
         #expect(cursor.fallbackSymbol == "cursorarrow")
 

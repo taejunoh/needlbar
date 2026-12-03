@@ -66,7 +66,7 @@ import NeedlbarClaudeStatusLineSupport
         quota: nil,
         usageStatus: .fresh,
         quotaStatus: .unavailable
-    )).authenticationAction == .openCursorSpending(title: "Open Cursor Spending"))
+    )).authenticationAction == .openCursorSpending(title: "Open Grok Spending"))
 }
 
 @Test func everySafeClaudeQuotaReasonRendersItsExactAllowlistedText() {

@@ -208,7 +208,7 @@ public enum WidgetPresentation {
         switch provider {
         case .claude: "Claude"
         case .codex: "Codex"
-        case .cursor: "Cursor"
+        case .cursor: "Grok"
         }
     }
 

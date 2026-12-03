@@ -261,9 +261,9 @@ public struct SettingsView: View {
             case .cursor:
                 HStack(alignment: .top, spacing: 8) {
                     ProviderBrandIcon(provider: .cursor, accessibility: .decorative)
-                    Text("Usage comes from an existing local cache. Quota is available in Cursor Spending.")
+                    Text("Grok Build, formerly Cursor. Usage comes from an existing local Cursor cache. Quota is available in Grok Spending.")
                     Spacer()
-                    Button("Open Cursor Spending", action: openCursorSpending)
+                    Button("Open Grok Spending", action: openCursorSpending)
                 }
             }
         }
@@ -552,7 +552,7 @@ private extension MenuModuleID {
         case .overview: "Overview"
         case .claude: "Claude"
         case .codex: "Codex"
-        case .cursor: "Cursor"
+        case .cursor: "Grok"
         }
     }
 }

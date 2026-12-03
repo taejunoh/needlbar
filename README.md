@@ -1,6 +1,6 @@
 # Needlbar
 
-Needlbar is a native macOS menu-bar monitor for Claude Code, Codex, and Cursor. It shows locally aggregated token usage, estimated cost, quota windows, and reset times.
+Needlbar is a native macOS menu-bar monitor for Claude Code, Codex, and Cursor (now Grok Build). It shows locally aggregated token usage, estimated cost, quota windows, and reset times.
 
 It puts system status (CPU, memory, disk, network, battery) and AI quota in one menu bar. Needlbar reads no Claude credentials, tokens, or browser cookies. Claude quota comes from the usage report of the Claude Code you installed, which Needlbar runs only when you choose Check now, unless you turn on automatic checks.
 
@@ -78,6 +78,10 @@ sections linked below.
   a **View Claude usage** link and the optional Claude API link are inside **Quota details**.
   **Check now** is on the row itself while automatic checks are off, after a failed check, or when
   there is no reading. See [Usage and quota monitoring](#usage-and-quota-monitoring).
+- **Cursor is shown as Grok.** Cursor was renamed Grok Build on 2026-11-30, so the dashboard, menu bar,
+  Settings and widget say **Grok**, and the button is **Open Grok Spending**. The data does not change:
+  usage still comes from the existing local Cursor cache, quota is still unavailable, and the button
+  still opens `https://cursor.com/dashboard/spending`. The sections below use the released name, Cursor.
 - **No Anthropic logo.** Claude is shown with a generic symbol instead of Anthropic's logo. See
   [Claude Code and Anthropic's terms](#claude-code-and-anthropics-terms).
 
