@@ -4,6 +4,7 @@ public enum WidgetProvider: String, Codable, CaseIterable, Sendable {
     case claude
     case codex
     case cursor
+    case gemini
 }
 
 public enum WidgetStreamState: String, Codable, Sendable {
@@ -105,7 +106,7 @@ public struct WidgetQuotaRow: Codable, Sendable, Equatable {
         fable: WidgetFableReading? = nil,
         staleReason: WidgetQuotaStaleReason? = nil
     ) throws {
-        guard provider != .cursor,
+        guard provider == .claude || provider == .codex,
               headline.map({ $0.id.provider == provider }) ?? true,
               fable.map({ $0.isValid(for: provider, lastSuccessfulAt: lastSuccessfulAt) }) ?? true,
               staleReason.map({
@@ -290,22 +291,41 @@ private enum WidgetProjectionDateCodec {
 public struct WidgetProjection: Codable, Sendable, Equatable {
     public static let schemaVersion = 1
     public static let maximumEncodedBytes = 64 * 1024
+    private static let usageRowProviders: [WidgetProvider] = [.claude, .codex, .cursor]
 
     public let schemaVersion: Int
     public let quotaRows: [WidgetQuotaRow]
     public let usageRows: [WidgetUsageRow]
     public let today: WidgetTodaySummary
+    /// Usage of providers added after version 1. They are kept out of `usageRows` and `today`
+    /// because an older widget accepts exactly three rows and checks their sum.
+    /// `nil` encodes as no key, as before the field existed.
+    public let additionalUsageRows: [WidgetUsageRow]?
 
     public init(
         quotaRows: [WidgetQuotaRow],
         usageRows: [WidgetUsageRow],
-        today: WidgetTodaySummary
+        today: WidgetTodaySummary,
+        additionalUsageRows: [WidgetUsageRow]? = nil
     ) throws {
         self.schemaVersion = Self.schemaVersion
         self.quotaRows = quotaRows
         self.usageRows = usageRows
         self.today = today
+        self.additionalUsageRows = Self.usableAdditionalRows(additionalUsageRows, referenceDate: nil)
         try Self.validate(self, referenceDate: nil)
+    }
+
+    /// The rows that can be shown, at most one for each provider. An additional row is
+    /// secondary, so anything wrong with one drops it and never the rest of the file.
+    private static func usableAdditionalRows(_ rows: [WidgetUsageRow]?, referenceDate: Date?) -> [WidgetUsageRow]? {
+        var seen = Set(usageRowProviders)
+        let usable = (rows ?? []).filter { row in
+            row.todayTokens != nil
+                && (try? validateUsageRow(row, referenceDate: referenceDate)) != nil
+                && seen.insert(row.provider).inserted
+        }
+        return usable.isEmpty ? nil : usable
     }
 
     public static func encode(_ value: WidgetProjection) throws -> Data {
@@ -349,7 +369,12 @@ public struct WidgetProjection: Codable, Sendable, Equatable {
         do {
             let value = try decoder.decode(WidgetProjection.self, from: bytes)
             try validate(value, referenceDate: referenceDate)
-            return value
+            return try WidgetProjection(
+                quotaRows: value.quotaRows,
+                usageRows: value.usageRows,
+                today: value.today,
+                additionalUsageRows: usableAdditionalRows(value.additionalUsageRows, referenceDate: referenceDate)
+            )
         } catch let error as WidgetProjectionError {
             throw error
         } catch {
@@ -362,6 +387,17 @@ public struct WidgetProjection: Codable, Sendable, Equatable {
         case quotaRows
         case usageRows
         case today
+        case additionalUsageRows
+    }
+
+    /// One element of `additionalUsageRows`, or nothing when it does not decode, for example
+    /// because its provider is newer than this widget.
+    private struct LenientUsageRow: Decodable {
+        let row: WidgetUsageRow?
+
+        init(from decoder: Decoder) throws {
+            row = try? WidgetUsageRow(from: decoder)
+        }
     }
 
     private struct RawQuotaHeadline: Decodable {
@@ -451,18 +487,25 @@ public struct WidgetProjection: Codable, Sendable, Equatable {
             )
         }
 
-        try self.init(quotaRows: quotaRows, usageRows: usageRows, today: today)
+        let additionalUsageRows = (try? container.decodeIfPresent([LenientUsageRow].self, forKey: .additionalUsageRows)) ?? nil
+
+        try self.init(
+            quotaRows: quotaRows,
+            usageRows: usageRows,
+            today: today,
+            additionalUsageRows: additionalUsageRows?.compactMap(\.row)
+        )
     }
 
     private static func validate(_ value: WidgetProjection, referenceDate: Date?) throws {
         guard value.schemaVersion == schemaVersion,
               value.quotaRows.map(\.provider) == [.claude, .codex],
-              value.usageRows.map(\.provider) == WidgetProvider.allCases else {
+              value.usageRows.map(\.provider) == usageRowProviders else {
             throw WidgetProjectionError.invalidProviderOrder
         }
 
         for row in value.quotaRows {
-            guard row.provider != .cursor,
+            guard row.provider == .claude || row.provider == .codex,
                   row.headline.map({
                       $0.id.provider == row.provider
                           && $0.remainingPercent.isFinite
@@ -485,22 +528,8 @@ public struct WidgetProjection: Codable, Sendable, Equatable {
         var cost = Decimal.zero
         var contributors = 0
         for row in value.usageRows {
-            try validateTimestamp(row.lastSuccessfulAt, referenceDate)
-            guard (row.todayTokens == nil) == (row.todayCostUSD == nil),
-                  row.utcOffsetSeconds.map({ (-50_400...50_400).contains($0) }) ?? true else {
-                throw WidgetProjectionError.invalidUsageRow
-            }
-            if let day = row.localDayKey {
-                try validateDay(day)
-            }
+            try validateUsageRow(row, referenceDate: referenceDate)
             if let rowTokens = row.todayTokens, let rowCost = row.todayCostUSD {
-                guard row.localDayKey != nil,
-                      row.utcOffsetSeconds != nil,
-                      row.lastSuccessfulAt != nil,
-                      !rowCost.isNaN,
-                      rowCost >= .zero else {
-                    throw WidgetProjectionError.invalidUsageRow
-                }
                 let (next, overflow) = tokens.addingReportingOverflow(rowTokens)
                 guard !overflow else {
                     throw WidgetProjectionError.invalidTodaySummary
@@ -522,6 +551,26 @@ public struct WidgetProjection: Codable, Sendable, Equatable {
                 && value.today.totalTokens == tokens
                 && value.today.estimatedCostUSD == cost) else {
             throw WidgetProjectionError.invalidTodaySummary
+        }
+    }
+
+    private static func validateUsageRow(_ row: WidgetUsageRow, referenceDate: Date?) throws {
+        try validateTimestamp(row.lastSuccessfulAt, referenceDate)
+        guard (row.todayTokens == nil) == (row.todayCostUSD == nil),
+              row.utcOffsetSeconds.map({ (-50_400...50_400).contains($0) }) ?? true else {
+            throw WidgetProjectionError.invalidUsageRow
+        }
+        if let day = row.localDayKey {
+            try validateDay(day)
+        }
+        if let cost = row.todayCostUSD {
+            guard row.localDayKey != nil,
+                  row.utcOffsetSeconds != nil,
+                  row.lastSuccessfulAt != nil,
+                  !cost.isNaN,
+                  cost >= .zero else {
+                throw WidgetProjectionError.invalidUsageRow
+            }
         }
     }
 

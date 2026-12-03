@@ -6,7 +6,7 @@ import Foundation
 /// count. The legacy `needlbar.menuBar.claude.enabled` flag matters only as
 /// `ModuleConfiguration`'s last fallback when no newer visibility key exists.
 public func claudeIsShown(_ configuration: SystemMonitorConfiguration) -> Bool {
-    let claude = configuration.ai[.claude] ?? AIProviderDisplayPreference()
+    let claude = configuration.ai[.claude] ?? .defaults(for: .claude)
     let onMenuBar = configuration.menuBarVisibleModules.contains(.ai) && claude.menuBarVisible
     let onDashboard = configuration.dashboardVisibleModules.contains(.ai) && claude.dashboardVisible
     return onMenuBar || onDashboard

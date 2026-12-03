@@ -48,7 +48,7 @@ struct WidgetProjectionTests {
     func enforcesFixedProviderOrderAndUsageIdentity() throws {
         let projection = try makeProjection()
         #expect(projection.quotaRows.map(\.provider) == [.claude, .codex])
-        #expect(projection.usageRows.map(\.provider) == WidgetProvider.allCases)
+        #expect(projection.usageRows.map(\.provider) == [.claude, .codex, .cursor])
 
         let reordered = Data("""
         {"schemaVersion":1,"quotaRows":[{"provider":"codex","stream":"unavailable","lastSuccessfulAt":null,"headline":null},{"provider":"claude","stream":"unavailable","lastSuccessfulAt":null,"headline":null}],"usageRows":[{"provider":"claude","stream":"unavailable","localDayKey":null,"utcOffsetSeconds":null,"lastSuccessfulAt":null,"todayTokens":null,"todayCostUSD":null},{"provider":"codex","stream":"unavailable","localDayKey":null,"utcOffsetSeconds":null,"lastSuccessfulAt":null,"todayTokens":null,"todayCostUSD":null},{"provider":"cursor","stream":"unavailable","localDayKey":null,"utcOffsetSeconds":null,"lastSuccessfulAt":null,"todayTokens":null,"todayCostUSD":null}],"today":{"completeness":"unavailable","totalTokens":null,"estimatedCostUSD":null}}

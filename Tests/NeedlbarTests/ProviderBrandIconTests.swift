@@ -102,6 +102,15 @@ struct ProviderBrandIconTests {
         #expect(claude.imageScale == 1)
         #expect(codex.imageScale == 2)
         #expect(cursor.imageScale == 1)
+
+        let gemini = ProviderBrandIcon.catalogueEntry(for: .gemini)
+        #expect(gemini.resourceID == nil, "Gemini has no bundled image")
+        #expect(gemini.visibleProviderName == "Gemini")
+        #expect(ProviderID.gemini.displayName == "Gemini")
+        #expect(ProviderID.gemini.rawValue == "gemini")
+        let symbol = NSImage(systemSymbolName: gemini.fallbackSymbol, accessibilityDescription: nil)
+        #expect(symbol != nil, "an unknown symbol name would draw nothing")
+        #expect(!gemini.fallbackSymbol.contains("spark"), "the mark Google uses is a sparkle")
     }
 
     @Test("Codex image is enlarged, its fallback symbol is not")
@@ -134,7 +143,7 @@ struct ProviderBrandIconTests {
             .cursor: CGSize(width: 1401, height: 1597),
         ]
 
-        for provider in ProviderID.allCases where provider != .claude {
+        for provider in [ProviderID.codex, .cursor] {
             let plan = ProviderBrandIcon.plan(for: provider, loader: .init { entry in
                 let expected = ProviderBrandIcon.catalogueEntry(for: provider)
                 #expect(entry == expected)
@@ -210,7 +219,7 @@ struct ProviderBrandIconTests {
 
     @Test("the bundled provider brand resources resolve")
     func bundledProviderBrandResourcesResolve() {
-        for provider in ProviderID.allCases where provider != .claude {
+        for provider in [ProviderID.codex, .cursor] {
             let plan = ProviderBrandIcon.plan(for: provider)
             #expect(plan.image != nil)
             #expect(plan.failure == nil)

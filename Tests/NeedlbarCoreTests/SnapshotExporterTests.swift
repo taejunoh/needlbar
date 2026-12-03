@@ -14,6 +14,29 @@ import Testing
     #expect(first == second)
 }
 
+@Test func geminiIsLeftOutOfV1ExportWithoutChangingCanonicalBytes() throws {
+    let baseline = try validExportCaptureWithPrivacyCanaries()
+    // The second figure could not be exported; Gemini must not be able to fail the file.
+    for cost in ["9.87", "-1"] {
+        let gemini = ProviderExportState(
+            provider: .gemini,
+            usage: replacingClaudeUsage(in: baseline, cost: decimal(cost)).providers[0].usage,
+            quota: nil,
+            usageStatus: .fresh,
+            quotaStatus: .unavailable,
+            usageLastSuccessfulAt: baseline.exportedAt,
+            quotaLastSuccessfulAt: nil,
+            everUpdated: true,
+            updatedAt: baseline.exportedAt
+        )
+        let capture = ExportCapture(exportedAt: baseline.exportedAt, providers: baseline.providers + [gemini])
+
+        let bytes = try SnapshotExporter().encode(capture)
+
+        #expect(bytes == Data(completeHandWrittenV1GoldenJSONWithFinalNewline.utf8))
+    }
+}
+
 @Test func canonicalJSONOrdersNumericLookingKeysByUTF8LexicalOrder() throws {
     let bytes = SnapshotCanonicalJSON.encode(
         .object([

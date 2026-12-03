@@ -32,7 +32,7 @@ struct WidgetPlanUsageUnavailableMapperTests {
         await markPlanUsageUnavailable(store)
         await store.markQuotaFailure(for: .codex, status: .requiresAuthentication, at: now)
         let capture = await store.captureForWidget(exportedAt: now)
-        #expect(capture.providers.map(\.claudeQuotaFailureReason) == [.planUsageUnavailable, nil, nil])
+        #expect(capture.providers.map(\.claudeQuotaFailureReason) == [.planUsageUnavailable, nil, nil, nil])
     }
 
     @Test func aPlanUsageFailureAfterASuccessMarksTheStaleClaudeRow() async throws {

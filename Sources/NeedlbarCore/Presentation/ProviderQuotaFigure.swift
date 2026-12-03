@@ -96,7 +96,7 @@ public enum ProviderQuotaFigureSelector {
             return claudeCandidates(snapshot: snapshot, now: now)
         case .codex:
             return codexCandidates(snapshot: snapshot, now: now)
-        case .cursor:
+        case .cursor, .gemini:
             return []
         }
     }

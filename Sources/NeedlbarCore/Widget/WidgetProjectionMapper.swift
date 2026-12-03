@@ -7,10 +7,15 @@ public struct WidgetProjectionMapper: Sendable {
     public init(now: Date) { self.now = now }
 
     public func map(_ capture: WidgetStoreCapture) throws -> WidgetProjection {
-        guard capture.providers.map(\.provider) == ProviderID.allCases else { throw WidgetProjectionError.invalidProviderOrder }
-        let claude = capture.providers[0]
-        let codex = capture.providers[1]
-        let cursor = capture.providers[2]
+        func provider(_ id: ProviderID) throws -> WidgetProviderCapture {
+            guard let value = capture.providers.first(where: { $0.provider == id }) else {
+                throw WidgetProjectionError.invalidProviderOrder
+            }
+            return value
+        }
+        let claude = try provider(.claude)
+        let codex = try provider(.codex)
+        let cursor = try provider(.cursor)
         let quotaRows = try [mapQuota(claude, provider: .claude), mapQuota(codex, provider: .codex)]
         let usageRows = [mapUsage(claude, provider: .claude), mapUsage(codex, provider: .codex), mapUsage(cursor, provider: .cursor)]
         let values = usageRows.compactMap { row -> (UInt64, Decimal)? in
@@ -32,7 +37,9 @@ public struct WidgetProjectionMapper: Sendable {
             cost = result
         }
         let completeness: WidgetTodaySummary.Completeness = values.isEmpty ? .unavailable : (values.count == 3 ? .complete : .partial)
-        return try WidgetProjection(quotaRows: quotaRows, usageRows: usageRows, today: .init(completeness: completeness, totalTokens: values.isEmpty ? nil : tokens, estimatedCostUSD: values.isEmpty ? nil : cost))
+        // The projection drops the row when it has no usable figure, so Gemini can never stop an update.
+        let additional = capture.providers.first { $0.provider == .gemini }.map { [mapUsage($0, provider: .gemini)] }
+        return try WidgetProjection(quotaRows: quotaRows, usageRows: usageRows, today: .init(completeness: completeness, totalTokens: values.isEmpty ? nil : tokens, estimatedCostUSD: values.isEmpty ? nil : cost), additionalUsageRows: additional)
     }
 
     private func mapQuota(_ capture: WidgetProviderCapture, provider: WidgetProvider) throws -> WidgetQuotaRow {

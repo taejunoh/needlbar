@@ -446,7 +446,7 @@ struct SettingsStudioTests {
         initial.publicIPEnabled = true
         initial.localIPEnabled = true
         initial.order = [.ai, .network, .battery, .disk, .memory, .cpu]
-        initial.aiOrder = [.cursor, .codex, .claude]
+        initial.aiOrder = [.cursor, .codex, .claude, .gemini]
         store.setSystemMonitor(initial)
         let model = SystemMonitorSettingsModel(configuration: store)
         model.setVisible(.cpu, false, surface: .menuBar)
@@ -461,7 +461,7 @@ struct SettingsStudioTests {
         #expect(value.ai[.claude]?.metric == .cost)
         #expect(value.publicIPEnabled && value.localIPEnabled)
         #expect(value.order == [.ai, .network, .battery, .disk, .memory, .cpu])
-        #expect(value.aiOrder == [.cursor, .codex, .claude])
+        #expect(value.aiOrder == [.cursor, .codex, .claude, .gemini])
         #expect(model.isVisible(.cpu, surface: .dashboard))
         #expect(!model.isVisible(.cpu, surface: .menuBar))
         #expect(model.isVisible(.claude, surface: .menuBar))
@@ -476,6 +476,7 @@ struct SettingsStudioTests {
         configuration.ai[.claude]?.dashboardVisible = true
         configuration.ai[.codex]?.dashboardVisible = false
         configuration.ai[.cursor]?.dashboardVisible = false
+        configuration.ai[.gemini]?.dashboardVisible = false
         let menu = MenuBarDashboardRenderer.render(snapshot: Self.emptySnapshot,
             configuration: configuration, availableWidth: 240)
         let dashboard = SystemDashboardPresentation(snapshot: Self.emptySnapshot, configuration: configuration)

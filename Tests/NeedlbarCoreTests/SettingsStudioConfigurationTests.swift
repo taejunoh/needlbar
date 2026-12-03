@@ -105,7 +105,9 @@ struct SettingsStudioConfigurationTests {
         #expect(value.order == (input == "valid"
             ? [.ai, .battery, .network, .disk, .memory, .cpu]
             : [.cpu, .memory, .disk, .network, .battery, .ai]))
-        #expect(value.aiOrder == (input == "valid" ? [.cursor, .codex, .claude] : [.claude, .codex, .cursor]))
+        #expect(value.aiOrder == (input == "valid"
+            ? [.cursor, .codex, .claude, .gemini]
+            : [.claude, .codex, .cursor, .gemini]))
     }
 
     @Test func gettersNeverPostConfigurationNotifications() {
@@ -201,7 +203,9 @@ struct SettingsStudioConfigurationTests {
         #expect(value.menuBarVisibleModules == [.cpu, .memory, .ai])
         #expect(value.dashboardVisibleModules == [.cpu, .memory, .ai])
         #expect(!value.localIPEnabled && !value.publicIPEnabled)
-        #expect(value.ai.values.allSatisfy { $0.menuBarVisible && $0.dashboardVisible && $0.metric == .remaining })
+        // Gemini's own defaults are in GeminiProviderTests.
+        #expect([ProviderID.claude, .codex, .cursor].compactMap { value.ai[$0] }
+            .filter { $0.menuBarVisible && $0.dashboardVisible && $0.metric == .remaining }.count == 3)
         #expect(defaults.persistentDomain(forName: name)?.isEmpty != false)
     }
 

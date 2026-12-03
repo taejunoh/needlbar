@@ -60,7 +60,8 @@ import Testing
     #expect(configuration.systemMonitor.localIPEnabled == false)
     #expect(configuration.systemMonitor.publicIPEnabled == false)
     #expect(configuration.systemMonitor.ai == Dictionary(
-        uniqueKeysWithValues: ProviderID.allCases.map { ($0, AIProviderDisplayPreference(metric: .remaining)) }
+        uniqueKeysWithValues: [ProviderID.claude, .codex, .cursor].map { ($0, AIProviderDisplayPreference(metric: .remaining)) }
+            + [(.gemini, AIProviderDisplayPreference(isVisible: false, metric: .usage, dashboardVisible: true))]
     ))
 }
 

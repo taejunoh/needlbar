@@ -6,6 +6,7 @@ public enum MenuModuleID: String, CaseIterable, Sendable {
     case claude
     case codex
     case cursor
+    case gemini
 
     public var provider: ProviderID? {
         switch self {
@@ -17,6 +18,8 @@ public enum MenuModuleID: String, CaseIterable, Sendable {
             .codex
         case .cursor:
             .cursor
+        case .gemini:
+            .gemini
         }
     }
 }
@@ -77,13 +80,13 @@ public final class ModuleConfiguration {
             let apiBillingLinkVisible = switch provider {
             case .claude, .codex:
                 strictBool("needlbar.systemMonitor.ai.\(provider.rawValue).apiBillingLink.visible") ?? false
-            case .cursor:
+            case .cursor, .gemini:
                 false
             }
             let preference = AIProviderDisplayPreference(
                 isVisible: providerVisible(provider, surface: .menuBar),
                 metric: defaults.string(forKey: metricKey)
-                    .flatMap(AIProviderDisplayMetric.init(rawValue:)) ?? .remaining,
+                    .flatMap(AIProviderDisplayMetric.init(rawValue:)) ?? AIProviderDisplayPreference.defaults(for: provider).metric,
                 dashboardVisible: providerVisible(provider, surface: .dashboard),
                 apiBillingLinkVisible: apiBillingLinkVisible
             )
@@ -111,7 +114,7 @@ public final class ModuleConfiguration {
         defaults.set(configuration.publicIPEnabled, forKey: "needlbar.systemMonitor.publicIP")
         defaults.set(validAIOrder(configuration.aiOrder).map(\.rawValue), forKey: "needlbar.systemMonitor.ai.order")
         for provider in ProviderID.allCases {
-            let preference = configuration.ai[provider] ?? AIProviderDisplayPreference()
+            let preference = configuration.ai[provider] ?? .defaults(for: provider)
             defaults.set(preference.menuBarVisible,
                          forKey: "needlbar.systemMonitor.ai.\(provider.rawValue).menuBar.visible")
             defaults.set(preference.dashboardVisible,
@@ -180,17 +183,15 @@ public final class ModuleConfiguration {
     }
 
     private func validAIOrder(from rawValues: [String]?) -> [ProviderID] {
-        guard let rawValues, rawValues.count == ProviderID.allCases.count else {
-            return ProviderID.allCases
-        }
+        guard let rawValues else { return ProviderID.allCases }
         let parsed = rawValues.compactMap(ProviderID.init(rawValue:))
-        return Set(parsed).count == ProviderID.allCases.count && parsed.count == ProviderID.allCases.count
-            ? parsed
-            : ProviderID.allCases
+        return parsed.count == rawValues.count ? validAIOrder(parsed) : ProviderID.allCases
     }
 
     private func validAIOrder(_ order: [ProviderID]) -> [ProviderID] {
-        Set(order).count == ProviderID.allCases.count && order.count == ProviderID.allCases.count
+        // An order saved before Gemini existed is complete without it.
+        let order = order.contains(.gemini) ? order : order + [.gemini]
+        return Set(order).count == ProviderID.allCases.count && order.count == ProviderID.allCases.count
             ? order
             : ProviderID.allCases
     }
@@ -209,10 +210,11 @@ public final class ModuleConfiguration {
 
     private func providerVisible(_ provider: ProviderID, surface: MonitorDisplaySurface) -> Bool {
         let base = "needlbar.systemMonitor.ai.\(provider.rawValue)"
+        let fallback = AIProviderDisplayPreference.defaults(for: provider)
         return strictBool("\(base).\(surface.rawValue).visible")
             ?? strictBool("\(base).visible")
             ?? strictBool("needlbar.menuBar.\(provider.rawValue).enabled")
-            ?? true
+            ?? (surface == .menuBar ? fallback.menuBarVisible : fallback.dashboardVisible)
     }
 
     private func key(for module: MenuModuleID, property: String) -> String {

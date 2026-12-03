@@ -615,6 +615,8 @@ public final class MenuBarController: NSObject {
             action = .browserLogin(title: "Sign in with ChatGPT")
         case .cursor:
             action = .openCursorSpending(title: "Open Grok Spending")
+        case .gemini:
+            return
         }
         performPresentedAuthenticationAction(action, for: provider)
     }

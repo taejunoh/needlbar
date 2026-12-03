@@ -159,6 +159,13 @@ struct ProviderBrandIcon: View {
             rendering: .systemMonochrome,
             fallbackSymbol: "cursorarrow"
         ),
+        // A generic symbol: Needlbar does not ship Google's mark.
+        .gemini: CatalogueEntry(
+            resourceID: nil,
+            visibleProviderName: "Gemini",
+            rendering: .systemMonochrome,
+            fallbackSymbol: "square.stack.3d.up.fill"
+        ),
     ]
 
     static let iconFrame = CGSize(width: 18, height: 18)
@@ -189,6 +196,7 @@ struct ProviderBrandIcon: View {
         case .claude: return catalogue[.claude]!
         case .codex: return catalogue[.codex]!
         case .cursor: return catalogue[.cursor]!
+        case .gemini: return catalogue[.gemini]!
         }
     }
 
