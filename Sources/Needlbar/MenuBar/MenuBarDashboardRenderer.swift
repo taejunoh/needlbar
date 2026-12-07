@@ -55,6 +55,11 @@ public struct MenuBarDashboardRenderResult: Equatable, Sendable {
     /// Every configured module, uncropped, with a last-known quota figure named in
     /// words. It is the status item's tooltip and its accessibility label.
     public let tooltip: String
+    /// What the status item shows when the pointer rests on it: only the AI providers whose
+    /// quota figure is last known or awaiting a fresh reading, worded as in `tooltip`. It
+    /// leaves out live figures (CPU, network and the like), so it changes only when a quota
+    /// state changes. Nil when no shown provider is in either state.
+    public let hoverHelp: String?
     /// True when the available width can only accommodate the menu-bar icon.
     public let usesIconFallback: Bool
     public let segments: [MenuBarDashboardSegment]
@@ -66,6 +71,7 @@ public struct MenuBarDashboardRenderResult: Equatable, Sendable {
         moduleIDs: [MonitorModuleID],
         configuredModuleIDs: [MonitorModuleID]? = nil,
         tooltip: String? = nil,
+        hoverHelp: String? = nil,
         usesIconFallback: Bool = false,
         segments: [MenuBarDashboardSegment] = [],
         textCandidates: [String] = []
@@ -75,6 +81,7 @@ public struct MenuBarDashboardRenderResult: Equatable, Sendable {
         self.moduleIDs = moduleIDs
         self.configuredModuleIDs = configuredModuleIDs ?? moduleIDs
         self.tooltip = tooltip ?? title
+        self.hoverHelp = hoverHelp
         self.usesIconFallback = usesIconFallback
         self.segments = segments
         self.textCandidates = textCandidates
@@ -142,6 +149,9 @@ public enum MenuBarDashboardRenderer {
             moduleIDs: fitted.moduleIDs,
             configuredModuleIDs: configuredModuleIDs,
             tooltip: tooltip,
+            hoverHelp: hoverHelp(
+                configuredModuleIDs, snapshot: snapshot, configuration: configuration, time: time
+            ),
             usesIconFallback: fitted.usesIconFallback,
             segments: configuredModuleIDs.map {
                 segment($0, snapshot: snapshot, configuration: configuration, time: time)
@@ -150,6 +160,34 @@ public enum MenuBarDashboardRenderer {
                 configuredModuleIDs, snapshot: snapshot, configuration: configuration, time: time
             )
         )
+    }
+
+    /// The tooltip's phrase for each shown AI provider whose Remaining figure is drawn dimmed
+    /// as last known or is awaiting a fresh reading, joined as the tooltip joins them. Nil
+    /// when there is none.
+    private static func hoverHelp(
+        _ ids: [MonitorModuleID],
+        snapshot: CombinedUsageSnapshot,
+        configuration: SystemMonitorConfiguration,
+        time: QuotaTime
+    ) -> String? {
+        guard ids.contains(.ai) else { return nil }
+        let providers = configuration.aiOrder.filter { (configuration.ai[$0] ?? .defaults(for: $0)).menuBarVisible }
+        var phrases: [String] = []
+        for provider in providers {
+            let preference = configuration.ai[provider] ?? .defaults(for: provider)
+            guard preference.metric == .remaining,
+                  let providerSnapshot = snapshot.providers.first(where: { $0.provider == provider }) else {
+                continue
+            }
+            let figure = quotaFigure(providerSnapshot, time: time)
+            let isLastKnown: Bool = figure.reading?.freshness == .lastKnown
+            let isAwaiting: Bool = figure.reading == nil && figure.awaitsFreshReading
+            guard isLastKnown || isAwaiting else { continue }
+            let value = providerValue(.remaining, snapshot: providerSnapshot, style: .described, time: time)
+            phrases.append("\(providerLabel(provider)) \(value)")
+        }
+        return phrases.isEmpty ? nil : phrases.joined(separator: " · ")
     }
 
     private static let percentSamples = ["100%", "—"]

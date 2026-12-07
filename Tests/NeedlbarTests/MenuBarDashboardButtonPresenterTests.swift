@@ -26,7 +26,7 @@ struct MenuBarDashboardButtonPresenterTests {
         #expect(button.imagePosition == .imageOnly)
         #expect(button.imageScaling == .scaleNone)
         #expect(button.title.isEmpty)
-        #expect(button.toolTip == "CPU 24%")
+        #expect(button.toolTip == nil)
         #expect(button.accessibilityLabel() == "CPU 24%")
         #expect(button.target === target)
         #expect(button.action == action)
@@ -48,7 +48,7 @@ struct MenuBarDashboardButtonPresenterTests {
         presenter.present(result())
         #expect(button.image == nil)
         #expect(button.title == "CPU 24%")
-        #expect(button.toolTip == "CPU 24%")
+        #expect(button.toolTip == nil)
         #expect(button.accessibilityLabel() == "CPU 24%")
 
         budget = 1
@@ -203,20 +203,91 @@ struct MenuBarDashboardButtonPresenterTests {
         #expect(assigned <= CGFloat(budget))
     }
 
+    @Test func aRefreshWithTheSameHoverHelpAssignsNoToolTipEvenWhenTheSegmentsChange() {
+        let button = RecordingToolTipButton(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+        button.isBordered = false
+        let presenter = MenuBarDashboardButtonPresenter(button: button, width: { 240 }, setLength: { _ in })
+
+        presenter.present(result(cpu: "24%", hoverHelp: "Claude 64%, last known, checked 08:00"))
+        let afterFirst = button.assignedToolTips.count
+        #expect(button.toolTip == "Claude 64%, last known, checked 08:00")
+        #expect(afterFirst > 0)
+
+        presenter.present(result(cpu: "25%", network: "↑1K", hoverHelp: "Claude 64%, last known, checked 08:00"))
+        #expect(button.assignedToolTips.count == afterFirst)
+    }
+
+    @Test func aChangedHoverHelpClearsTheToolTipBeforeAssigningTheNewOne() {
+        let button = RecordingToolTipButton(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+        button.isBordered = false
+        let presenter = MenuBarDashboardButtonPresenter(button: button, width: { 240 }, setLength: { _ in })
+
+        presenter.present(result(hoverHelp: "Claude 64%, last known, checked 08:00"))
+        let before = button.assignedToolTips.count
+        presenter.present(result(hoverHelp: "Claude 63%, last known, checked 08:05"))
+
+        let added: [String?] = Array(button.assignedToolTips.dropFirst(before))
+        #expect(added == [nil, "Claude 63%, last known, checked 08:05"])
+    }
+
+    @Test func aNilHoverHelpAfterANonNilOneLeavesTheToolTipNil() {
+        let button = RecordingToolTipButton(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+        button.isBordered = false
+        let presenter = MenuBarDashboardButtonPresenter(button: button, width: { 240 }, setLength: { _ in })
+
+        presenter.present(result(hoverHelp: "Claude 64%, last known, checked 08:00"))
+        presenter.present(result(hoverHelp: nil))
+
+        #expect(button.toolTip == nil)
+        #expect(button.assignedToolTips.last == .some(nil))
+        let count = button.assignedToolTips.count
+        presenter.present(result(cpu: "26%", hoverHelp: nil))
+        #expect(button.assignedToolTips.count == count)
+    }
+
     private func button(height: CGFloat) -> NSButton {
         let button = NSButton(frame: NSRect(x: 0, y: 0, width: 240, height: height))
         button.isBordered = false
         return button
     }
 
-    private func result() -> MenuBarDashboardRenderResult {
-        .init(
+    private func result(
+        cpu: String = "24%",
+        network: String? = nil,
+        hoverHelp: String? = nil
+    ) -> MenuBarDashboardRenderResult {
+        var segments: [MenuBarDashboardSegment] = [
+            .init(.cpu, label: "CPU", primary: .init(cpu, samples: ["100%", "—"])),
+        ]
+        if let network {
+            segments.append(.init(
+                .network, label: "NET",
+                primary: .init(network, samples: ["↑999B", "—"]),
+                secondary: .init("↓2K", samples: ["↓999B", "—"])
+            ))
+        }
+        return .init(
             layout: .compact,
-            title: "CPU 24%",
+            title: "CPU \(cpu)",
             moduleIDs: [.cpu],
-            tooltip: "CPU 24%",
-            segments: [.init(.cpu, label: "CPU", primary: .init("24%", samples: ["100%", "—"]))],
-            textCandidates: ["CPU 24%"]
+            tooltip: "CPU \(cpu)",
+            hoverHelp: hoverHelp,
+            segments: segments,
+            textCandidates: ["CPU \(cpu)"]
         )
+    }
+}
+
+/// Records every value assigned to `toolTip`, including repeats of an unchanged one.
+@MainActor
+private final class RecordingToolTipButton: NSButton {
+    private(set) var assignedToolTips: [String?] = []
+
+    override var toolTip: String? {
+        get { super.toolTip }
+        set {
+            assignedToolTips.append(newValue)
+            super.toolTip = newValue
+        }
     }
 }

@@ -266,6 +266,50 @@ import Testing
     #expect(dimmed.map(\.primary.isDimmed) == [false, false, true])
 }
 
+@Test func hoverHelpIgnoresLiveSystemFiguresAndKeepsTheQuotaPhrase() throws {
+    var configuration = fixtureMonitorConfiguration()
+    configuration.visibleModules = [.cpu, .memory, .network, .battery, .ai]
+    configuration.ai[.claude] = AIProviderDisplayPreference(isVisible: true, metric: .remaining)
+    let first = fixtureCombinedSnapshot()
+    let second = try changingSystemFigures(of: first)
+    // Old enough that the shown quota reading is last known.
+    let now = fixtureNow.addingTimeInterval(21 * 60)
+
+    let before = MenuBarDashboardRenderer.render(
+        snapshot: first, configuration: configuration, availableWidth: 240, now: now)
+    let after = MenuBarDashboardRenderer.render(
+        snapshot: second, configuration: configuration, availableWidth: 240, now: now)
+
+    #expect(before.tooltip != after.tooltip)
+    #expect(before.hoverHelp != nil)
+    #expect(after.hoverHelp == before.hoverHelp)
+    #expect(before.hoverHelp?.contains("CPU") == false)
+    #expect(before.hoverHelp?.contains("last known") == true)
+
+    let current = MenuBarDashboardRenderer.render(
+        snapshot: first, configuration: configuration, availableWidth: 240, now: fixtureNow)
+    #expect(current.hoverHelp == nil)
+}
+
+private func changingSystemFigures(of snapshot: CombinedUsageSnapshot) throws -> CombinedUsageSnapshot {
+    let system = try #require(snapshot.system)
+    let changed = SystemMetricsSnapshot(
+        capturedAt: system.capturedAt,
+        cpu: .init(totalUsage: MetricPercentage(97), perCoreUsage: [MetricPercentage(97)!]),
+        memory: .init(usedBytes: UInt64(9 * 1_024 * 1_024 * 1_024), freeBytes: UInt64(1 * 1_024 * 1_024 * 1_024), swapUsedBytes: 0, pressure: "normal"),
+        disks: system.disks,
+        network: .init(uploadBytesPerSecond: 7_000_000, downloadBytesPerSecond: 9_000_000, localIPAddresses: ["192.0.2.10"], publicIPAddress: nil),
+        battery: .init(level: MetricPercentage(41), isCharging: false, health: MetricPercentage(96)),
+        availability: system.availability
+    )
+    return CombinedUsageSnapshot(
+        system: changed,
+        providers: snapshot.providers,
+        capturedAt: snapshot.capturedAt,
+        systemAvailability: snapshot.systemAvailability
+    )
+}
+
 private func fixtureMonitorConfiguration() -> SystemMonitorConfiguration {
     SystemMonitorConfiguration()
 }

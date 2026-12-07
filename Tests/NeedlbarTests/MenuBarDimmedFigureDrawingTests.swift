@@ -46,6 +46,7 @@ struct MenuBarDimmedFigureDrawingTests {
             title: title,
             moduleIDs: [.ai],
             tooltip: "AI Claude 64%, last known, checked 08:00",
+            hoverHelp: isDimmed ? "Claude 64%, last known, checked 08:00" : nil,
             segments: [segment(isDimmed: isDimmed)],
             textCandidates: [title]
         )
@@ -106,7 +107,7 @@ struct MenuBarDimmedFigureDrawingTests {
         #expect(button.image !== original)
         #expect(button.image?.isTemplate == true)
         #expect(button.title.isEmpty)
-        #expect(button.toolTip == "AI Claude 64%, last known, checked 08:00")
+        #expect(button.toolTip == "Claude 64%, last known, checked 08:00")
         #expect(button.accessibilityLabel() == "AI Claude 64%, last known, checked 08:00")
     }
 
