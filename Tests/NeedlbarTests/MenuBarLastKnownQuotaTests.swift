@@ -171,4 +171,39 @@ struct MenuBarLastKnownQuotaTests {
             #expect(!result.tooltip.contains("last known"))
         }
     }
+
+    @Test func hoverHelpIsNilWhenEveryShownQuotaIsCurrent() throws {
+        #expect(render([try claude()]).hoverHelp == nil)
+        #expect(render([try claude(), try codex()], showing: [.claude, .codex]).hoverHelp == nil)
+        #expect(render([try claude(status: .unavailable, checked: nil, hasQuota: false)]).hoverHelp == nil)
+    }
+
+    @Test func hoverHelpNamesAFigureThatIsLastKnown() throws {
+        let result = render([try claude()], after: 21 * 60)
+        #expect(result.hoverHelp == "Claude 64%, last known, checked 08:00")
+    }
+
+    @Test func hoverHelpNamesAFigureAwaitingAFreshReading() throws {
+        let result = render([try claude(status: .stale(lastSuccessfulAt: checkedAt))], after: 4 * 86_400)
+        #expect(result.hoverHelp == "Claude —, awaiting fresh reading")
+    }
+
+    @Test func hoverHelpLeavesOutCurrentProvidersAndJoinsTheOthersLikeTheTooltip() throws {
+        let both = render(
+            [try claude(), try codex(status: .stale(lastSuccessfulAt: checkedAt))],
+            showing: [.claude, .codex], after: 21 * 60)
+        #expect(both.hoverHelp == "Claude 64%, last known, checked 08:00 · Codex 70%, last known, checked 08:00")
+
+        let onlyCodexOld = render(
+            [try claude(), try codex(status: .error(message: "Refresh failed.", lastSuccessfulAt: checkedAt))],
+            showing: [.codex, .claude])
+        #expect(onlyCodexOld.hoverHelp == "Codex 70%, last known, checked 08:00")
+    }
+
+    @Test func hoverHelpIsNilForOtherMetrics() throws {
+        let stale = try claude(status: .stale(lastSuccessfulAt: checkedAt))
+        for metric in [AIProviderDisplayMetric.usage, .cost, .connectionStatus] {
+            #expect(render([stale], metric: metric).hoverHelp == nil)
+        }
+    }
 }

@@ -1,5 +1,19 @@
 # Needlbar Development Status
 
+## 2026-12-07 Menu bar tooltip no longer follows the pointer (prepared, not released)
+
+- **Cause.** On macOS 27 AppKit can miss the pointer leaving the remotely hosted status item and
+  keep its tooltip as showing; every later assignment to `button.toolTip`, even of an unchanged
+  string, shows it again at the pointer. Needlbar assigned it twice on every refresh.
+- **Change.** `MenuBarDashboardRenderResult` has a separate `hoverHelp`: the phrases for AI
+  providers whose figure is dimmed as last known or awaiting a fresh reading, nil otherwise.
+  The presenter and the status item handle assign `toolTip` only when it changes, nil first.
+  `tooltip` keeps the full text and stays the accessibility label.
+- **Tests.** A recording button checks that no assignment happens while `hoverHelp` is unchanged,
+  that a change records nil then the new value, and that nil stays nil. Renderer tests cover equal
+  `hoverHelp` across CPU, RAM, network and battery changes, nil for fresh quotas, and the
+  last-known and awaiting wording.
+
 ## 2026-12-03 Gemini follow-ups (prepared, not released)
 
 - **Order kept in an older app.** The legacy `needlbar.systemMonitor.ai.order` key now holds the

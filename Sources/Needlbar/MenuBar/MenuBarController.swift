@@ -32,7 +32,7 @@ public extension StatusItemHandle {
     var availableWidth: Double { 400 }
     func presentDashboard(_ result: MenuBarDashboardRenderResult) {
         title = result.title
-        tooltip = result.tooltip
+        tooltip = result.hoverHelp ?? ""
         accessibilityLabel = result.usesIconFallback ? "Needlbar" : result.tooltip
         usesIconFallback = result.usesIconFallback
     }
@@ -681,7 +681,15 @@ private final class AppKitStatusItemHandle: NSObject, StatusItemHandle {
 
     var tooltip: String {
         get { statusItem.button?.toolTip ?? "" }
-        set { statusItem.button?.toolTip = newValue }
+        set {
+            // An empty string means no hover help. Assign only on a real change, nil first:
+            // see `MenuBarDashboardButtonPresenter.applyHoverHelp`.
+            guard let button = statusItem.button else { return }
+            let text: String? = newValue.isEmpty ? nil : newValue
+            if button.toolTip == text { return }
+            button.toolTip = nil
+            button.toolTip = text
+        }
     }
 
     var accessibilityLabel: String {
@@ -696,7 +704,7 @@ private final class AppKitStatusItemHandle: NSObject, StatusItemHandle {
     func presentDashboard(_ result: MenuBarDashboardRenderResult) {
         guard let button = statusItem.button else {
             title = result.title
-            tooltip = result.tooltip
+            tooltip = result.hoverHelp ?? ""
             accessibilityLabel = result.usesIconFallback ? "Needlbar" : result.tooltip
             usesIconFallback = result.usesIconFallback
             return

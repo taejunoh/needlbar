@@ -70,6 +70,11 @@ sections linked below.
   bar, with "last known" and the checked time in its tooltip; a figure whose limit has reset is
   dropped, and the dashboard and Settings say **Awaiting fresh reading**. See
   [Usage and quota monitoring](#usage-and-quota-monitoring).
+- **The menu bar tooltip no longer follows the pointer.** On macOS 27 the tooltip of the menu bar
+  item could stay on screen beside the pointer and move with it. The tooltip now appears only when
+  a provider's quota figure is last known or awaiting a fresh reading, and it names just those
+  providers; it is not rewritten while the CPU or network figures change. The VoiceOver label still
+  names every module.
 - **Clicking the menu bar item closes the dashboard.** Where the menu bar is drawn by another
   process, as on recent macOS, a click on the Needlbar item while the dashboard was open closed it
   and opened it again; it now stays closed and starts no Claude check.

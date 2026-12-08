@@ -77,7 +77,7 @@ final class MenuBarDashboardButtonPresenter {
 
         applying = true
         defer { applying = false }
-        button.toolTip = result.tooltip
+        applyHoverHelp(result.hoverHelp)
         button.setAccessibilityElement(true)
 
         if let layout = MenuBarDashboardTwoLineLayout.fit(
@@ -86,7 +86,7 @@ final class MenuBarDashboardButtonPresenter {
             height: geometry.bounds.height,
             scale: geometry.scale
         ), let image = MenuBarDashboardImageRenderer.render(layout: layout, scale: geometry.scale) {
-            installImage(image, tooltip: result.tooltip)
+            installImage(image, label: result.tooltip)
             let length = layout.size.width + Self.chrome
             setLength(length)
             button.layoutSubtreeIfNeeded()
@@ -101,19 +101,32 @@ final class MenuBarDashboardButtonPresenter {
             return
         }
 
-        installIcon(tooltip: result.tooltip)
+        installIcon()
         cachedKey = Key(result: result, geometry: normalized(readGeometry()))
     }
 
-    private func installImage(_ image: NSImage, tooltip: String) {
+    /// Sets the button's hover help only when it changes.
+    ///
+    /// On macOS 27 AppKit can miss the pointer leaving a remotely hosted status item and keep
+    /// its tooltip as showing. Every later assignment to `toolTip`, even of an unchanged
+    /// string, then shows it again at the current pointer position, so it follows the pointer
+    /// around. Assigning nil first, then the new value, clears that state; not assigning at
+    /// all leaves it as it is. Needlbar refreshes every few seconds, so it assigns only on a
+    /// real change.
+    private func applyHoverHelp(_ text: String?) {
+        if button.toolTip == text { return }
+        button.toolTip = nil
+        button.toolTip = text
+    }
+
+    private func installImage(_ image: NSImage, label: String) {
         button.attributedTitle = NSAttributedString()
         button.title = ""
         button.image = image
         button.imagePosition = .imageOnly
         button.imageScaling = .scaleNone
-        button.toolTip = tooltip
         button.setAccessibilityElement(true)
-        button.setAccessibilityLabel(tooltip)
+        button.setAccessibilityLabel(label)
     }
 
     private func installText(_ result: MenuBarDashboardRenderResult, geometry: Geometry) -> Bool {
@@ -141,7 +154,6 @@ final class MenuBarDashboardButtonPresenter {
             guard let cell = button.cell else { continue }
             let titleRect = cell.titleRect(forBounds: button.bounds)
             guard titleRect.width >= textWidth else { continue }
-            button.toolTip = result.tooltip
             button.setAccessibilityElement(true)
             button.setAccessibilityLabel(result.tooltip)
             return true
@@ -149,13 +161,12 @@ final class MenuBarDashboardButtonPresenter {
         return false
     }
 
-    private func installIcon(tooltip: String) {
+    private func installIcon() {
         button.attributedTitle = NSAttributedString()
         button.title = ""
         button.image = NSImage(systemSymbolName: "chart.bar.fill", accessibilityDescription: "Needlbar")
         button.imagePosition = .imageOnly
         button.imageScaling = .scaleProportionallyDown
-        button.toolTip = tooltip
         button.setAccessibilityElement(true)
         button.setAccessibilityLabel("Needlbar")
         setLength(22)
