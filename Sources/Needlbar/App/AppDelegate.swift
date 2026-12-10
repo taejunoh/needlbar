@@ -166,6 +166,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private let claudeAutomaticChecks: ClaudeAutomaticChecksPreferences
     private var claudeAutomaticRunsRelay: ClaudeAutomaticRunsRelay?
     private var claudeUsageOnboarding: ClaudeUsageOnboardingController?
+    private var installLocationNotice: InstallLocationNoticeController?
     private let widgetPublisher: WidgetProjectionPublisher?
     private let quotaLastReadings: QuotaLastReadingPersistence?
     private let systemMetricsService: SystemMetricsService?
@@ -265,6 +266,16 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 presenter: ClaudeUsageOnboardingWindowController(),
                 probeDisabled: { ClaudeUsageProbeSwitch.isDisabled() },
                 claudeShown: { claudeIsShown(moduleConfiguration.systemMonitor) }
+            )
+            self.installLocationNotice = InstallLocationNoticeController(
+                defaults: .standard,
+                bundleURL: Bundle.main.bundleURL,
+                homeDirectory: FileManager.default.homeDirectoryForCurrentUser,
+                fileExists: { FileManager.default.fileExists(atPath: $0) },
+                presenter: InstallLocationNoticeWindowController(),
+                smokeRun: { ClaudeUsageProbeSwitch.isDisabled() },
+                reveal: { NSWorkspace.shared.activateFileViewerSelecting([$0]) },
+                terminate: { NSApp.terminate(nil) }
             )
             self.refreshCoordinator = refreshCoordinator
             self.quotaRecoveryLifecycle = QuotaRecoveryLifecycleController(
@@ -444,8 +455,17 @@ extension AppDelegate: ProductionLifecycleServing {
         await menuBarController.startObserving()
     }
 
+    /// Returns at once: `ProductionLifecycleController.start()` awaits this before
+    /// metrics and refresh. The install-location notice goes first and the Claude
+    /// question follows from its completion, which does not run on Quit.
     func presentProductionOnboarding() async {
-        claudeUsageOnboarding?.presentIfNeeded()
+        let claudeOnboarding = claudeUsageOnboarding
+        let presentClaudeOnboarding: @MainActor () -> Void = { claudeOnboarding?.presentIfNeeded() }
+        if let installLocationNotice {
+            installLocationNotice.presentIfNeeded(completion: presentClaudeOnboarding)
+        } else {
+            presentClaudeOnboarding()
+        }
     }
 
     func startProductionSystem() async {
