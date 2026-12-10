@@ -1,5 +1,26 @@
 # Needlbar Development Status
 
+## 2026-12-10 v0.3.16 release preparation (not released)
+
+- **Plan.** `docs/superpowers/plans/2026-12-09-v0.3.16-release.md`, Task 1. The version is 0.3.16
+  build 19 in both Info.plist files, because build 18 is public. `.github/workflows/release.yml`
+  selects `docs/releases/v0.3.16.md`, and the release metadata contract test is now
+  `test_v0316_release_metadata_contract`; the v0.3.15 one runs on a fixture of the old values.
+- **Notes.** `docs/releases/v0.3.16.md` is written for upgraders from v0.3.15: no timed Claude runs
+  and no automatic retry (automatic checks stay opt-in and event-driven), the last-known reading
+  kept across relaunches, Cursor shown as Grok, a Gemini row from Antigravity, the menu bar tooltip
+  fix, the Applications-folder notice and the generic symbol in place of the Claude logo. The Gemini
+  sentence matches `docs/privacy.md`. Codex still reads `auth.json`. The notes do not claim
+  Anthropic's agreement.
+- **Records.** The "prepared, not yet released" markers for PRs #63 to #86 are removed from the
+  README, `docs/privacy.md`, `docs/providers/*.md` and `docs/HANDOFF.md`, and the README summary
+  section is retitled **New in v0.3.16**. The README download links stay on v0.3.15 until the
+  public-record change. `docs/HANDOFF.md` names `/Applications/Needlbar.app` as the canonical local
+  install (moved 2026-12-09 because Spotlight's Search Privacy list excludes `~/Developer`).
+- **Gates.** G1 (log check on the installed build), G4 (light and dark screenshots) and the user's
+  merge of this change are still pending. No installer, app or `claude` run was part of this change.
+- Nothing was tagged or released by this change.
+
 ## 2026-12-07 Menu bar tooltip no longer follows the pointer (prepared, not released)
 
 - **Cause.** On macOS 27 AppKit can miss the pointer leaving the remotely hosted status item and
