@@ -42,10 +42,9 @@ browser flow, and let Needlbar verify the provider quota. Ensure the intended `C
 is selected. The app-server fallback also requires the `codex` executable to be installed
 and discoverable. A quota verification failure does not erase a previous valid snapshot.
 
-After a restart (prepared 2026-11-30, not released), Needlbar shows the last successful Codex quota
+Since 2026-11-30, after a restart Needlbar shows the last successful Codex quota
 reading from its private last-readings file, with the **Stale** label, until the quota check at
-startup replaces it, normally within seconds. In the change prepared on 2026-11-30 and not released,
-the dashboard row also says **Last known** and **Last checked** with the reading's time whenever it
+startup replaces it, normally within seconds. Since the same change, the dashboard row also says **Last known** and **Last checked** with the reading's time whenever it
 shows a kept value, after a restart or a failed check, and the menu bar draws that figure dimmed
 with "last known, checked" and the time in its tooltip and VoiceOver label. A window whose limit
 has reset since the reading is no longer shown as a percent: the figure is the other window or "—",

@@ -1,14 +1,24 @@
 # Claude continuation handoff
 
-**Checkpoint:** 2026-11-29, after the v0.3.15 release, which shipped the Claude usage report
+**Checkpoint:** 2026-12-10, preparing the v0.3.16 release (build 19, not released; see the
+2026-12-10 `docs/STATUS.md` entry and `docs/superpowers/plans/2026-12-09-v0.3.16-release.md`).
+It ships what merged since v0.3.15 (PRs #63 to #86): no timed Claude runs, the last-known quota
+kept across relaunches, a Gemini row from Antigravity, Cursor shown as Grok, the generic symbol
+in place of the Claude logo, and the menu bar and install-location fixes. The previous
+checkpoint, 2026-11-29, was after the v0.3.15 release, which shipped the Claude usage report
 source, its `/usage` cadence and deadline, opt-in automatic Claude checks, the Fable percent on
 the Overview widget and the plan usage unavailable state (see the 2026-11-29 `docs/STATUS.md`
-entry). Since then, on 2026-11-30, a change that keeps the last quota reading across relaunches
-has been prepared, not released. Earlier checkpoints: 2026-11-16, 2026-11-13, 2026-11-12, 2026-11-05 and 2026-11-02
+entry). Earlier checkpoints: 2026-11-16, 2026-11-13, 2026-11-12, 2026-11-05 and 2026-11-02
 (all for work that shipped in v0.3.15 or was dropped), and 2026-10-20 through 2026-10-30 for
 v0.3.10 to v0.3.14.
 This is a documentation handoff, not a new product approval or a claim of
 fresh installation/runtime verification.
+
+**Install location (2026-12-09):** the canonical local install is `/Applications/Needlbar.app`.
+It moved from `needlbar-runtime/latest/Needlbar.app` because Spotlight's Search Privacy list
+excludes `~/Developer`, so an app under it is not indexed and the widget plug-in is not found
+reliably. Backups still go to `needlbar-runtime/backups/`. After installing, the widget check
+expects exactly one plug-in, at `/Applications/Needlbar.app/Contents/PlugIns/NeedlbarWidgetExtension.appex`.
 
 **Current roadmap (2026-11-25):** [v0.3.15 roadmap](superpowers/plans/2026-11-25-v0.3.15-roadmap.md),
 approved by the user, lists the steps to a public v0.3.15 and a backlog of work deliberately left
@@ -166,8 +176,8 @@ The probe sends SIGKILL to its process group after any exit. That covers the gro
 started; a process that moved to its own session or group is not covered. Claude runs on manual refresh and, only with
 automatic checks on (see below), on app start, on turning checks on or showing Claude again, and
 on a passed reset (the backoff retry and the 15-minute run were removed on 2026-11-30); waking or
-regaining a connection starts none. A dashboard open starts none in the released build; with the
-change prepared on 2026-11-30 it starts one under the 5-minute floor (see "Claude check when the
+regaining a connection starts none. In v0.3.15 a dashboard open started none; since
+2026-11-30 it starts one under the 5-minute floor (see "Claude check when the
 dashboard opens" below). If Codex is failing, each dashboard open
 retries Codex; that retry starts no Claude run and no dialog.
 
@@ -204,12 +214,12 @@ The answer is stored as `needlbar.onboarding.claudeUsage.answeredVersion` when t
 closes the window, not when it appears. It is not shown with
 `NEEDLBAR_DISABLE_CLAUDE_USAGE_PROBE=1`, in the acceptance build, or while Claude is hidden. If the setting is already on it is not shown and the answer is recorded, and it
 closes when the setting is turned on elsewhere. Its layout has not been seen on a real machine. With automatic checks off,
-each launch starts with no Claude value until **Check now** (*superseded 2026-11-30, prepared, not released:* it starts with the last reading shown as last known; see "Last quota reading kept across relaunches" below), and Claude quota alerts fire only from
+each launch starts with no Claude value until **Check now** (*superseded 2026-11-30:* it starts with the last reading shown as last known; see "Last quota reading kept across relaunches" below), and Claude quota alerts fire only from
 manual readings. `docs/releases/v0.3.15.md` describes opt-in automatic runs
 (2026-11-16); the new release plan still reviews it. Not yet checked on a real machine: with the setting off the unified log shows no
 automatic trigger, and after turning on it shows `automaticResumed` and then `periodic`.
 
-**No timed Claude runs (2026-11-30, prepared, not released).** After Anthropic Support's reply
+**No timed Claude runs (2026-11-30).** After Anthropic Support's reply
 (STATUS, 2026-11-30) the user removed the `periodic` and `backoffRetry` triggers from
 `ClaudeUsageProbeSchedule`. With automatic checks on, the remaining automatic triggers are
 `startup`, `automaticResumed` and `windowReset` (and `dashboardOpened`, added the same day; see
@@ -262,7 +272,7 @@ durations (STATUS, 2026-11-12): the median rose to about 8.1 s and two runs were
 see "Plan usage unavailable" above. Still open: the same observation on a
 Developer ID build including the widget's Claude row, whether `/usage` has its own rate limit, and
 an observed login renewal. Also open: when Codex is failing, each dashboard open retries Codex; and
-only the three fixed install paths are found. *Closed 2026-11-30 (prepared, not released):* "the
+only the three fixed install paths are found. *Closed 2026-11-30:* "the
 menu bar and Overview show last-known values unlabelled"; see "Last-known quota labelled" below.
 
 **Release gate (spec §11):** on 2026-11-15 the user decided the terms question in spec §3: ship on
@@ -284,11 +294,11 @@ Commercial Terms, Consumer Terms §3 and logo rules, could not approve the Claud
 to the Contact Sales form (STATUS, 2026-11-30). The user then chose to remove the timed runs and
 the automatic retry (automatic checks stay opt-in and event-driven: start, turn on or show again,
 shown reset), replace the Claude logo with a generic symbol (now `text.bubble.fill`), and ask again. Those changes are in
-PR #67, not released. The Contact Sales form rejects gmail.com and serves only large deals, so on
+PR #67. The Contact Sales form rejects gmail.com and serves only large deals, so on
 2026-11-30 the user instead replied to the Support agent asking that the questions go to the team
 that handles the terms; that answer is pending. If Anthropic objects, the §11 fallback applies.
 
-## Last quota reading kept across relaunches (2026-11-30, prepared, not released)
+## Last quota reading kept across relaunches (2026-11-30)
 
 Design: `docs/superpowers/specs/2026-11-30-persist-last-quota-reading-design.md`. Plan:
 `docs/superpowers/plans/2026-11-30-persist-last-quota-reading.md`. Before this change every launch
@@ -308,8 +318,8 @@ reading within milliseconds.
   success replaces it. Loading never throws: a missing, broken, oversized or other-version file, an
   unknown provider or window, and a time in the future are dropped.
 - **Shown.** Claude: **Last known** in the popover, dashboard and Settings, even for a reading a
-  minute old. Codex: the **Stale** label until its startup check (*superseded 2026-11-30, prepared,
-  not released:* **Last known** with its checked time beside it; see the next section). Widget: "Last checked", then
+  minute old. Codex: the **Stale** label until its startup check (*superseded 2026-11-30:*
+  **Last known** with its checked time beside it; see the next section). Widget: "Last checked", then
   "Awaiting fresh reading" after the reset, and "Sign in to Claude Code" after a signed-out check.
   Export: state `stale`. Alerts ignore it. The Claude schedule treats a restored reset like any
   shown reset, and while automatic checks are off nothing runs. No age limit (user decision,
@@ -318,8 +328,7 @@ reading within milliseconds.
   not saved, so a restored Codex window shows its default title until the next check.
 - **Next change (user decision, 2026-11-30).** The open item above, "the menu bar and Overview show
   last-known values unlabelled", which now also covers a restored value: with automatic checks off
-  the menu bar can show an old Claude percent until **Check now**. *Done 2026-11-30 (prepared, not
-  released):* see the next section.
+  the menu bar can show an old Claude percent until **Check now**. *Done 2026-11-30:* see the next section.
 - **Seen on an installed build (2026-12-01, STATUS):** a quit and relaunch keeping the reading,
   shown dimmed in the menu bar with a last-known tooltip.
 - **Not yet seen on an installed build:** the widget and the dashboard Claude row after a relaunch; the Codex row's **Last known · Stale** before its startup check lands. After installing,
@@ -328,7 +337,7 @@ reading within milliseconds.
 - **Smoke runs.** A `make smoke` run restores from and rewrites the real last-readings file, as it
   already does the alert ledger.
 
-## Last-known quota labelled in the menu bar, dashboard and Settings (2026-11-30, prepared, not released)
+## Last-known quota labelled in the menu bar, dashboard and Settings (2026-11-30)
 
 Design: `docs/superpowers/specs/2026-11-30-label-last-known-quota-design.md`. Plan:
 `docs/superpowers/plans/2026-11-30-label-last-known-quota.md`. Before this change the menu bar
@@ -364,7 +373,7 @@ showed a fresh, an aged, a restored and a since-reset percent as the same figure
   a reset passing while the panel is open; Settings beside the panel row. If 55% is too faint or
   too close to full strength, the value changes only with the user's agreement.
 
-## Claude check when the dashboard opens (2026-11-30, prepared, not released)
+## Claude check when the dashboard opens (2026-11-30)
 
 Design: `docs/superpowers/specs/2026-11-30-claude-check-on-open-design.md`. Plan:
 `docs/superpowers/plans/2026-11-30-claude-check-on-open.md`. The case behind it: Needlbar showed
@@ -409,7 +418,7 @@ run had started in between.
 - **Widget tap versus popover open.** A widget tap starts the Claude check but not the
   Codex/Cursor/status-line refresh that a popover open does (existing behaviour).
 
-## Calmer Claude row on the dashboard (2026-12-01, prepared, not released)
+## Calmer Claude row on the dashboard (2026-12-01)
 
 Design: `docs/superpowers/specs/2026-12-01-calmer-claude-row-design.md`. Plan:
 `docs/superpowers/plans/2026-12-01-calmer-claude-row.md`. The case behind it: on the installed

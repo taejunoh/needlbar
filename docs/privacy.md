@@ -33,9 +33,9 @@ history database or history export.
   The public address is never logged, exported, included in diagnostics, or sent to a
   provider. Turning the setting off removes it from the next in-memory snapshot.
 
-The App Group projection and notification ledger are local, private, and credential-free; projection bytes are bounded and written with private file permissions. Since the Gemini row prepared on 2026-12-03 (not yet released), the projection also holds Gemini's token and cost totals for today.
+The App Group projection and notification ledger are local, private, and credential-free; projection bytes are bounded and written with private file permissions. Since the Gemini row added on 2026-12-03, the projection also holds Gemini's token and cost totals for today.
 
-Since the change prepared on 2026-11-30 (not yet released), the last successful quota reading of each provider is kept across restarts in `~/Library/Application Support/Needlbar/quota-last-readings-v1.json`. The file is local and private (folder mode 0700, file mode 0600), at most 16 KiB, and replaced atomically after each successful quota update. For each provider it holds the time of the reading and, for each quota window, a fixed category label (`claude.session`, `claude.weekly`, `claude.fable.weekly`, `codex.primary`, `codex.secondary`), the used percent and the reset time. It holds no credentials, account or organization identifiers, quota window titles, failure reasons or messages, status-line values, token usage, cost, paths, or any other provider output. At the next start Needlbar shows that reading again with its original time (Claude as **Last known**, Codex with the **Stale** label) until a new reading arrives, with no maximum age. The headline window's percent and reset time (and Claude's Fable window) were already in the App Group projection; the other windows are newly kept at rest in this file. Cursor has no quota reading, so it has no entry.
+Since the change of 2026-11-30, the last successful quota reading of each provider is kept across restarts in `~/Library/Application Support/Needlbar/quota-last-readings-v1.json`. The file is local and private (folder mode 0700, file mode 0600), at most 16 KiB, and replaced atomically after each successful quota update. For each provider it holds the time of the reading and, for each quota window, a fixed category label (`claude.session`, `claude.weekly`, `claude.fable.weekly`, `codex.primary`, `codex.secondary`), the used percent and the reset time. It holds no credentials, account or organization identifiers, quota window titles, failure reasons or messages, status-line values, token usage, cost, paths, or any other provider output. At the next start Needlbar shows that reading again with its original time (Claude as **Last known**, Codex with the **Stale** label) until a new reading arrives, with no maximum age. The headline window's percent and reset time (and Claude's Fable window) were already in the App Group projection; the other windows are newly kept at rest in this file. Cursor has no quota reading, so it has no entry.
 
 Notification copy uses fixed provider/category labels only and excludes credentials, account identifiers, raw titles, payloads, paths, prompts, responses, and source content.
 
@@ -48,7 +48,7 @@ The following are the documented v0.1 boundaries. Paths are examples relative to
 | Claude | `~/.claude/projects` and `~/.claude/transcripts`, delegated to the pinned `tokscale-core` engine | None read by Needlbar since v0.3.15. Quota comes from `/usage` run by the user's installed `claude`, which uses its own login. v0.3.14 and earlier read Claude Code's Keychain item or credentials file. |
 | Codex | `~/.codex/sessions` and archived sessions when available, delegated to `tokscale-core` | `$CODEX_HOME/auth.json` when `CODEX_HOME` is set; otherwise `~/.codex/auth.json` |
 | Cursor | An existing compatible local cache at `~/.config/tokscale/cursor-cache/usage.csv`, read by `tokscale-core` | None. Cursor quota is unavailable inside Needlbar and is represented by the fixed Spending dashboard action. |
-| Antigravity (Gemini, prepared 2026-12-03, not yet released) | The `.db` conversation files under `~/.gemini/antigravity-acp/conversations`, `~/.gemini/antigravity/conversations` and `~/.gemini/antigravity-cli/conversations`, read by `tokscale-core` | None |
+| Antigravity (Gemini, since 2026-12-03) | The `.db` conversation files under `~/.gemini/antigravity-acp/conversations`, `~/.gemini/antigravity/conversations` and `~/.gemini/antigravity-cli/conversations`, read by `tokscale-core` | None |
 
 Antigravity keeps token counts in the same database values as other conversation data, so those
 values, which can contain conversation text, are loaded into memory. Only token counts, model names,
@@ -119,11 +119,11 @@ Usage and quota have separate network behavior:
 - Since v0.3.15, Needlbar makes no Claude network request. It starts
   the user's installed `claude` without a click only if the user turned automatic checks on. That
   setting is off by default, including after an update. While it is on, runs start at app start,
-  when it is turned on or Claude is shown again, after a displayed window resets and, with the
-  change prepared on 2026-11-30 (not yet released), when the dashboard opens, at most once in 5
+  when it is turned on or Claude is shown again, after a displayed window resets and, since
+  2026-11-30, when the dashboard opens, at most once in 5
   minutes. They pause while Claude is hidden from both the menu bar and the dashboard. The
   released v0.3.15 also runs every 15 minutes and retries after a failed run; both were removed
-  on 2026-11-30 (not yet released), so there is no timed run. While it is off, `claude` starts only on manual refresh (**Check now**),
+  on 2026-11-30, so there is no timed run. While it is off, `claude` starts only on manual refresh (**Check now**),
   which is always available. Since 2026-11-12 a change in Claude Code's local usage records no
   longer starts it, because each run makes `claude` scan its own session transcripts from the last
   7 days. Claude Code may renew its own login during such a run. Each run executes
@@ -131,14 +131,14 @@ Usage and quota have separate network behavior:
   folder in the temporary directory that is emptied before each run, a minimal environment and a 60-second limit (30 seconds before 2026-11-12). Any network use, login renewal, Keychain
   prompt or transcript reading during that run belongs to `claude`. Needlbar reads only the `usage_report` field, an
   error label and, since 2026-11-20, whether `local_command_run` names the `usage` command, which
-  tells a run without plan usage from a changed format and is compared, never kept. It discards the rest without logging or storing it; of the report, only each window's used percent and reset time, the reading's time and a fixed window label are kept on disk, in the last-readings file described above (prepared 2026-11-30, not yet released). It reads no Claude Keychain item
+  tells a run without plan usage from a changed format and is compared, never kept. It discards the rest without logging or storing it; of the report, only each window's used percent and reset time, the reading's time and a fixed window label are kept on disk, in the last-readings file described above. It reads no Claude Keychain item
   or credential file. v0.3.14 and earlier called the Anthropic usage endpoint with the token they read from
   Claude Code's Keychain item or credentials file.
   Needlbar does not bundle or modify Claude Code and has no Claude sign-in; how this relates to
   Anthropic's terms is described in the README section "Claude Code and Anthropic's terms".
 - Codex quota tries the provider usage API first and can use the installed Codex CLI app-server RPC fallback when the API credential route is unavailable.
 - Cursor makes no authentication, usage-export, or personal-quota request. Clicking
-  `Open Cursor Spending` (`Open Grok Spending` since the rename prepared on 2026-12-03, not yet released) hands only `https://cursor.com/dashboard/spending` to the macOS
+  `Open Cursor Spending` (`Open Grok Spending` since the rename of 2026-12-03) hands only `https://cursor.com/dashboard/spending` to the macOS
   workspace URL opener.
 - The optional public-IP lookup uses only `https://api64.ipify.org?format=json` when the
   user enables it. The response is bounded to an IPv4/IPv6 address, cached in memory for
