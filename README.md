@@ -51,9 +51,9 @@ brew upgrade --cask needlbar
 
 The Cask has no `zap` stanza; uninstalling it does not remove Needlbar settings or other user data.
 
-## Merged, not yet released
+## New in v0.3.16
 
-These changes are merged and not yet in a public release. Each is described in full in the
+These changes are new since the previous public release. Each is described in full in the
 sections linked below.
 
 - **Claude checks follow your actions, not a timer.** With automatic checks on, Claude Code's
@@ -250,13 +250,13 @@ never through a shell) and reads the documented `usage_report` field, which is
 marked experimental. Since 2026-11-16 automatic runs are opt-in and off by default. A run happens
 on manual refresh (**Check now**, in the dashboard and in Settings) and, only with automatic checks
 turned on and Claude shown, at app start, when automatic checks are turned on or Claude is shown
-again, and when a displayed window's reset passes. Since 2026-11-30 (not yet released) there is
+again, and when a displayed window's reset passes. Since 2026-11-30 there is
 no timed run: v0.3.15 also ran `/usage` after 15 minutes without a run and retried 5 to 30
 minutes after a failed automatic run, and both are removed. Automatic runs stay at least 5 minutes
 apart, and after a failed automatic run they wait out a backoff of 5 to 30 minutes. Since
 2026-11-12 a change in Claude Code's local usage records no longer starts a run: each
 run makes `claude` scan its session transcripts from the last 7 days, and during use
-those changes started a run every 5 minutes. Prepared and not yet released: with
+those changes started a run every 5 minutes. With
 automatic checks on, opening the dashboard, by a click on the menu bar item or a tap on the
 widget, also starts a run when 5 minutes have passed since the last run started, no run is in
 flight and no backoff is active. An open that is refused is dropped, not queued, so nothing
@@ -310,11 +310,11 @@ runs `claude auth` and offers no sign-in button.
 
 Needlbar presents locally aggregated token usage and estimated cost together with provider quota windows and reset times. Overview combines today’s tokens and estimated cost, the most constrained eligible quota, a seven-day usage chart, provider status, and Settings. Provider views show today’s usage/cost, input/output/cache token detail, quota/reset information, freshness, and safe recovery states. Usage and quota are independent refresh streams; a failure in one does not replace a previously valid value with zero.
 
-Prepared and not yet released: the last successful Claude and Codex quota reading is kept in a private local file and shown again after Needlbar restarts, with its original checked time, until a new reading arrives. Claude and Codex show it as **Last known**, and the widget with "Last checked" and then "Awaiting fresh reading" once the shown limit has reset. There is no maximum age. With automatic Claude checks off, the Claude value stays as last known until **Check now**. The released build still starts with no quota value. See [docs/privacy.md](docs/privacy.md) for what the file holds.
+The last successful Claude and Codex quota reading is kept in a private local file and shown again after Needlbar restarts, with its original checked time, until a new reading arrives. Claude and Codex show it as **Last known**, and the widget with "Last checked" and then "Awaiting fresh reading" once the shown limit has reset. There is no maximum age. With automatic Claude checks off, the Claude value stays as last known until **Check now**. Earlier releases started with no quota value. See [docs/privacy.md](docs/privacy.md) for what the file holds.
 
-Prepared and not yet released: the menu bar, the Overview panel and the Claude row in Settings show one quota figure for each provider, the lowest limit that is still valid. While that figure is last known, the menu bar draws it dimmed, and its tooltip and VoiceOver label say so with the checked time, for example "Claude 64%, last known, checked 14:05". The panel row and Settings say **Last known** with the time, and the Codex row now does the same. A percent whose limit has reset since it was read is no longer shown: the figure moves to the next limit that is still valid, or to "—" when there is none, and the panel row and Settings say **Awaiting fresh reading**. A lower last-known limit is shown even beside a current higher one, because what remains can only fall until the reset. The widget is unchanged.
+The menu bar, the Overview panel and the Claude row in Settings show one quota figure for each provider, the lowest limit that is still valid. While that figure is last known, the menu bar draws it dimmed, and its tooltip and VoiceOver label say so with the checked time, for example "Claude 64%, last known, checked 14:05". The panel row and Settings say **Last known** with the time, and the Codex row now does the same. A percent whose limit has reset since it was read is no longer shown: the figure moves to the next limit that is still valid, or to "—" when there is none, and the panel row and Settings say **Awaiting fresh reading**. A lower last-known limit is shown even beside a current higher one, because what remains can only fall until the reset. The widget is unchanged.
 
-Prepared and not yet released: the dashboard's Claude row is shorter while its metric is Remaining. With a current reading it has three lines: the figure, "Quota remaining" with the Fable percent at the right of the same line (for example "Fable 8%"), and the **Quota details** disclosure. **Check now**, a **View Claude usage** link and the optional Claude API **Check balance** link are inside **Quota details**, under the source, the checked time and Fable's reset. **Check now** is on the row instead while automatic checks are off (with "Automatic checks are off." and **Turn on**), after a check that failed, and when the row has no reading. A reading that is only more than 20 minutes old does not bring it back, because opening the dashboard has already started a check. While the reading is not recent, or came from Claude Code's status line, the usage link is the **Usage** button beside the figure, as before, and is not repeated in the details. Fable takes a line of its own only when its state differs from the figure's (it carries a failure reason of its own, or only one of the two is last known) or when the caption is too long to share the line; in that last case its line shows only the percent, because the caption above already states the condition. A failed open of the usage page or the billing page shows its message under the link that failed. The Claude row for any other metric, the Codex and Cursor rows, Settings, the menu bar and the widget are unchanged.
+The dashboard's Claude row is shorter while its metric is Remaining. With a current reading it has three lines: the figure, "Quota remaining" with the Fable percent at the right of the same line (for example "Fable 8%"), and the **Quota details** disclosure. **Check now**, a **View Claude usage** link and the optional Claude API **Check balance** link are inside **Quota details**, under the source, the checked time and Fable's reset. **Check now** is on the row instead while automatic checks are off (with "Automatic checks are off." and **Turn on**), after a check that failed, and when the row has no reading. A reading that is only more than 20 minutes old does not bring it back, because opening the dashboard has already started a check. While the reading is not recent, or came from Claude Code's status line, the usage link is the **Usage** button beside the figure, as before, and is not repeated in the details. Fable takes a line of its own only when its state differs from the figure's (it carries a failure reason of its own, or only one of the two is last known) or when the caption is too long to share the line; in that last case its line shows only the percent, because the caption above already states the condition. A failed open of the usage page or the billing page shows its message under the link that failed. The Claude row for any other metric, the Codex and Cursor rows, Settings, the menu bar and the widget are unchanged.
 
 Settings is a native Module Studio for module and provider visibility, ordering, display metrics, and existing actions. Claude exposes an explicit **View Claude usage** link to its provider-owned usage page; Codex retains its provider-owned browser sign-in action (`codex login`). Needlbar does not implement a second OAuth flow. Cursor has no Needlbar credential or connection workflow.
 
@@ -393,7 +393,7 @@ The main dashboard combines enabled CPU, RAM, disk, network, battery, and AI usa
 AI summaries default to remaining subscription quota (the most constrained
 available window), not token totals.
 
-The dashboard uses the OpenAI Blossom for Codex and the Cursor icon, with centered provider-title alignment. Earlier releases also used Anthropic's Claude logo; since 2026-11-30 (not yet released) Claude is shown with a generic speech-bubble symbol instead.
+The dashboard uses the OpenAI Blossom for Codex and the Cursor icon, with centered provider-title alignment. Earlier releases also used Anthropic's Claude logo; since 2026-11-30 Claude is shown with a generic speech-bubble symbol instead.
 
 Saved metric selections are preserved;
 tokens and estimated cost remain selectable in Settings. An unavailable quota
@@ -574,9 +574,9 @@ not pay for, resell or route anyone's Claude usage.
 Needlbar runs `claude` without a click only if you turn that on. It is off by default, including
 after an update, and Needlbar asks once. While it is off, Needlbar starts `claude` only when you
 click Check now. While it is on, it runs `/usage` when Needlbar starts, when you turn it
-on or show Claude again, and after a shown limit resets. Prepared and not yet released: it
+on or show Claude again, and after a shown limit resets. It
 also runs when you open the dashboard, at most once in 5 minutes, and an open that comes sooner
-is dropped rather than run later. Since 2026-11-30 (not yet released)
+is dropped rather than run later. Since 2026-11-30
 there is no timed run and no automatic retry after a failure; earlier releases also ran about every 15
 minutes and 5 to 30 minutes after a failed automatic run. Automatic runs pause while Claude is hidden from both the menu bar
 and the dashboard. Turning it off stops new automatic runs; one already started is stopped at 60
@@ -600,14 +600,14 @@ assume ordinary, individual usage. Support's reply quoted both and did not give 
 recommended frequency. So, since 2026-11-30, Needlbar no longer runs `claude` on a timer: with
 automatic checks on, a run follows only an event (app start, turning checks on or showing Claude
 again, a shown limit resetting), which is a few runs a day rather than about 96. The run on
-opening the dashboard, prepared and not yet released, is one more event of that kind: it follows
+opening the dashboard is one more event of that kind: it follows
 a person opening the panel, at most once in 5 minutes, and only with automatic checks on. We have asked
 Anthropic, through Support, whether these remaining runs are within the terms. Until Anthropic answers, this
 is our reading, not Anthropic's confirmation. If Anthropic objects, a later release will stop
 running `claude` without a click and keep Check now, the status-line source, last-known values
 and the usage link.
 
-Needlbar no longer shows Anthropic's Claude logo (since 2026-11-30, not yet released). The
+Needlbar no longer shows Anthropic's Claude logo (since 2026-11-30). The
 legal page allows saying in plain text that a product runs Claude Code, and requires written
 permission for other uses of Anthropic's names and logos; Claude is now shown with a generic
 symbol.

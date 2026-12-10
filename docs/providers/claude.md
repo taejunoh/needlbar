@@ -52,19 +52,19 @@ reading wins regardless of source, and no source invents a value.
   Claude is shown on the menu bar or the dashboard, a run also starts at app start, when automatic
   checks are turned on or Claude is shown again (at once if 5 minutes have passed since the last
   start; otherwise none, because that reading is at most 5 minutes old), when a displayed window's
-  reset passes, and, with the change prepared on 2026-11-30 (not released), when the dashboard
+  reset passes, and, since 2026-11-30, when the dashboard
   opens. The widget and notifications do not count as shown. Turning automatic checks off drops
   queued runs and backoff and does not stop a run already started. Automatic runs are at least 5
   minutes apart, counted from the start of the last run of any kind, **Check now** included, and
-  only one runs at a time. There is no timed run: the run after 15 minutes without one, which the
-  released v0.3.15 has, was removed on 2026-11-30 (not released). Since 2026-11-12 a change in
+  only one runs at a time. There is no timed run: the run after 15 minutes without one, which
+  v0.3.15 had, was removed on 2026-11-30. Since 2026-11-12 a change in
   Claude Code's local usage records no longer starts a run, because each run makes `claude` scan
   its session transcripts from the last 7 days and those changes started a run every 5 minutes
   during use. Manual refresh skips the interval and backoff but joins a run in flight. Waking the
   Mac and regaining a connection do not themselves start a run; a reset that passed while the Mac
   slept starts one within about a minute of waking, when the once-a-minute check finds it. If
   Codex is failing, each dashboard open retries Codex; that retry starts no Claude run and no dialog.
-- **On opening the dashboard (prepared 2026-11-30, not released):** an open is the Overview panel
+- **On opening the dashboard (since 2026-11-30):** an open is the Overview panel
   appearing, after a click on the menu bar item or through the `needlbar://overview` link that a
   tap on the widget opens. The click that closes the panel, opening Settings or Analytics, and a
   panel left open do not count. With automatic checks on, an open starts one run if 5 minutes have
@@ -74,12 +74,12 @@ reading wins regardless of source, and no source invents a value.
   the menu bar and the dashboard, an open starts nothing.
 - **After failures:** a failed automatic run starts a wait of 5, 10, 20, then 30 minutes in which
   automatic runs, dashboard opens included, are refused. Nothing runs when the wait ends: the
-  automatic retry of the released v0.3.15 was removed on 2026-11-30 (not released). Any success
+  automatic retry of v0.3.15 was removed on 2026-11-30. Any success
   resets the wait, and **Check now** ignores it. Turning automatic checks off clears it, and while
   they are off no failure starts one.
 - **Freshness:** a reading is current for 20 minutes, then **Last known**. A failed run shows **Last
   known** at once. Status-line readings keep their own 15-minute recency and 24-hour maximum age.
-- **The figure shown (prepared 2026-11-30, not released):** the menu bar, the dashboard row and
+- **The figure shown (since 2026-11-30):** the menu bar, the dashboard row and
   Settings show one figure, the lower of Session and Weekly among the readings that are still
   valid, even when that one is last known and the other is current. A last-known figure is dimmed
   in the menu bar, whose tooltip and VoiceOver label read like "Claude 64%, last known, checked
@@ -88,7 +88,7 @@ reading wins regardless of source, and no source invents a value.
   figure moves to the other window or to "—", and the row and Settings say **Awaiting fresh
   reading**, with the window's name in front when the other window still shows. A reading taken at
   or after its reset time is kept. Fable keeps its own value and is never the figure.
-- **The dashboard row (prepared 2026-12-01, not released):** while Claude's metric is Remaining and
+- **The dashboard row (since 2026-12-01):** while Claude's metric is Remaining and
   the reading is current, the row is three lines: the figure, "Quota remaining" with "Fable" and
   its percent at the right, and **Quota details**. Inside the details, under the source, the
   checked time and Fable's reset, are **Check now**, a **View Claude usage** link and the optional
@@ -99,7 +99,7 @@ reading wins regardless of source, and no source invents a value.
   otherwise, so there are never two (with the details closed and a current reading, none is visible). Fable takes a line of its own, in its earlier form,
   when it carries a reason of its own or when only one of Fable and the figure is last known, and
   also when the caption is too long to share the line. The row for any other metric is unchanged.
-- **After a restart (prepared 2026-11-30, not released):** the last successful reading is kept in a
+- **After a restart (since 2026-11-30):** the last successful reading is kept in a
   private local file and shown at once as **Last known** with its original checked time, however
   recent it is, until the next run succeeds. It has no maximum age. A newer status-line reading
   still wins for Session and Weekly. In the table below, "Last known or none" is therefore "none"
@@ -129,7 +129,7 @@ clamped to 0-100. Everything else in the output is discarded without being logge
 | No readable report | **Could not read Claude Code's usage report** and the last checked time | Last known | Backoff |
 | Plan usage not reported (since 2026-11-20) | **Claude Code didn't report plan usage**, and "Claude Code usually shows plan usage only when it's signed in with a Claude plan. Run claude auth login in Terminal, then choose Check now in Needlbar. API keys and usage-billed accounts have no plan limits to show."; no sign-in button. The widget says "Sign in to Claude Code" with the last checked time | Last known or none | Check now, or with automatic checks on the next automatic run, which waits out the backoff |
 
-Since 2026-11-30 (not released) nothing retries by itself. "Backoff" in the table means that the
+Since 2026-11-30 nothing retries by itself. "Backoff" in the table means that the
 next automatic run (app start, turning checks on or showing Claude again, a shown reset, a
 dashboard open) is refused until the wait ends, while **Check now** runs at once. With automatic
 checks off, the next attempt in every row is the next **Check now**. A null `rate_limits` or null or empty `limits` is also what
@@ -139,8 +139,8 @@ treated as signed out. A signed-out run was observed on 2026-11-20: it exits 0 w
 (see below); a non-zero exit is still a process failure. By a static read of Claude Code (not
 observed), API-key, usage-billed and `claude setup-token` sessions take the same branch and show
 plan usage unavailable too. With automatic checks on, usage, in Claude Code or outside it such as on the web,
-appears after the next run: **Check now**, the next app start, the next shown reset or, with the
-change prepared on 2026-11-30, the next dashboard open more than 5 minutes after the last run
+appears after the next run: **Check now**, the next app start, the next shown reset or, since
+2026-11-30, the next dashboard open more than 5 minutes after the last run
 started. That is a few runs a day plus at most one per dashboard open, so at most 12 an hour. The
 released v0.3.15 ran about every 15 minutes, about 96 runs a day plus runs after resets and
 retries after failures (up to 288 a day before 2026-11-12, while usage-record changes started
@@ -174,7 +174,7 @@ report or no assistant line still reads as a changed format. The bridge code is
 `requiresAuthentication` and the diagnostics origin `usageReportPlanUsageUnavailable`. With no
 earlier reading the quota status is authentication required; after one it is an error with the
 last-known values, as for a changed format. Claude still has no sign-in button, and the menu bar is
-unchanged (since the change prepared on 2026-11-30 a last-known figure is dimmed there; see
+unchanged (since the change of 2026-11-30 a last-known figure is dimmed there; see
 "The figure shown" above). While status-line windows are recent, the reason sits once on the Fable line, which only
 `/usage` fills. There is no backoff retry, and the backoff time is still recorded, so after repeated
 failures the next automatic run, when automatic checks are on, is refused for 20 or 30 minutes. **Check now** runs once and the same
@@ -185,7 +185,7 @@ reading, while the row is not fresh; the schema version stays 1, and an older wi
 The column dims the figure and bar and says "Sign in to Claude Code · <time>", falling back to "Sign
 in to Claude Code" when the full caption does not fit, and VoiceOver always speaks the time. It is set
 even when a status-line reading is newer, because the widget shows only `/usage` values. With no
-`/usage` success since launch the widget shows "Quota unavailable" with no reason (amended 2026-11-30, prepared and not released: after a relaunch the restored reading is shown, and "Quota unavailable" appears only when no reading was ever stored). If Claude Code
+`/usage` success since launch the widget shows "Quota unavailable" with no reason (amended 2026-11-30: after a relaunch the restored reading is shown, and "Quota unavailable" appears only when no reading was ever stored). If Claude Code
 renames `usage_report`, runs would show this state instead of a changed format; the distinct origin
 keeps that visible in the log. The output of an API-key or usage-billed account has not been
 observed.

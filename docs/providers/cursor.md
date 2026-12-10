@@ -1,7 +1,6 @@
 # Cursor provider (shown as Grok)
 
-Cursor was renamed Grok Build on 2026-11-30. Since the change prepared on 2026-12-03 (not yet
-released) Needlbar shows this provider as **Grok** and its button as **Open Grok Spending**. The
+Cursor was renamed Grok Build on 2026-11-30. Since the change of 2026-12-03 Needlbar shows this provider as **Grok** and its button as **Open Grok Spending**. The
 internal id `cursor`, the cache path and the dashboard URL below are unchanged, and this page
 keeps the name Cursor for them.
 

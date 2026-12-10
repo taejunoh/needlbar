@@ -1,6 +1,6 @@
 # Gemini provider
 
-Gemini support is prepared on 2026-12-03 and not yet released. The row shows what was run in
+Gemini support was added on 2026-12-03. The row shows what was run in
 Antigravity on this Mac. It has usage only: no remaining quota, sign-in or spending page.
 
 ## What counts
