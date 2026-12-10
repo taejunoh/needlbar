@@ -402,7 +402,7 @@ is not replaced by a token count, and Cursor retains its Spending dashboard link
 Claude quota details can show Fable weekly remaining and reset when the provider
 supplies a supported Fable limit; Fable shares the plan's weekly pool and is not
 additional independent capacity. The separate Fable detail appears beneath
-Claude when its selected metric is Remaining. Not yet released: it is a percent
+Claude when its selected metric is Remaining. It is a percent
 on the caption line (for example "Fable 8%"), and a line of its own only when
 its state differs from the figure's or when the caption is too long to share
 the line. It does not change the menu-bar
