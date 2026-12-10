@@ -58,6 +58,24 @@ struct InstallLocationTests {
         #expect(asked.sorted() == ["/Applications/Needlbar.app", "/Users/tester/Applications/Needlbar.app"])
     }
 
+    @Test func aSymlinkToThisBundleInApplicationsIsNotAnotherCopy() {
+        let bundle = "/Users/tester/Downloads/Needlbar.app"
+        func classify(linkTarget: String) -> InstallLocation {
+            InstallLocation.classify(
+                bundleURL: URL(fileURLWithPath: bundle),
+                homeDirectory: Self.home,
+                fileExists: { $0 == "/Applications/Needlbar.app" },
+                resolve: { url in
+                    url.path == "/Applications/Needlbar.app" ? URL(fileURLWithPath: linkTarget) : url
+                }
+            )
+        }
+        // /Applications/Needlbar.app is a link to the running bundle: the only copy.
+        #expect(classify(linkTarget: bundle) == .elsewhere(installedCopyExists: false))
+        // A link to some other bundle is a real second copy.
+        #expect(classify(linkTarget: "/Users/tester/Other/Needlbar.app") == .elsewhere(installedCopyExists: true))
+    }
+
     @Test func aTranslocatedPathWinsOverAnApplicationsPrefix() {
         #expect(Self.classify("/Applications/AppTranslocation/x/Needlbar.app") == .translocated)
         #expect(Self.classify("/Users/tester/Downloads/Needlbar") == .notAppBundle)

@@ -18,7 +18,8 @@ enum InstallLocation: Equatable, Sendable {
     static func classify(
         bundleURL: URL,
         homeDirectory: URL,
-        fileExists: (String) -> Bool
+        fileExists: (String) -> Bool,
+        resolve: (URL) -> URL = InstallLocation.resolved
     ) -> InstallLocation {
         let bundle = resolved(bundleURL)
         guard bundle.lastPathComponent.lowercased().hasSuffix(".app") else { return .notAppBundle }
@@ -29,8 +30,13 @@ enum InstallLocation: Equatable, Sendable {
         if bundleComponents.starts(with: systemApplications) || bundleComponents.starts(with: homeApplications) {
             return .installed
         }
+        // A candidate that resolves to this very bundle (a symlink to it) is not another copy.
+        let ownPath = bundle.path.lowercased()
         let candidates: [String] = installedCopyPaths(homeDirectory: homeDirectory)
-        return .elsewhere(installedCopyExists: candidates.contains { fileExists($0) })
+        let otherCopyExists = candidates.contains { candidate in
+            fileExists(candidate) && resolve(URL(fileURLWithPath: candidate)).path.lowercased() != ownPath
+        }
+        return .elsewhere(installedCopyExists: otherCopyExists)
     }
 
     /// This process, as the Settings line and the notice see it. `swift run` and
@@ -203,7 +209,6 @@ final class InstallLocationNoticeController {
             return
         }
         isPresented = true
-        var pending: (@MainActor () -> Void)? = completion
         presenter.present(location: location) { [weak self] answer in
             guard let self, self.isPresented else { return }
             self.isPresented = false
@@ -212,12 +217,9 @@ final class InstallLocationNoticeController {
                 if let key = InstallLocationNotice.locationKey(location: location, bundleURL: self.bundleURL) {
                     self.defaults.set(key, forKey: InstallLocationNotice.dismissedLocationKey)
                 }
-                let done = pending
-                pending = nil
-                done?()
+                completion()
             case .quit:
                 // Nothing is recorded: if termination is denied the notice shows again next launch.
-                pending = nil
                 if case .elsewhere = location { self.reveal(self.bundleURL) }
                 self.terminate()
             }
