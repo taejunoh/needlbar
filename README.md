@@ -27,7 +27,7 @@ To install the public v0.3.15 release:
 1. Download the ZIP and checksum sidecar from the v0.3.15 GitHub Release.
 2. Run the checksum command from the directory containing both files.
 3. Open the verified ZIP and drag `Needlbar.app` into `/Applications`.
-4. Launch Needlbar from `/Applications`; it appears in the macOS menu bar.
+4. Launch Needlbar from `/Applications`; it appears in the macOS menu bar. If Needlbar is opened from somewhere else, it shows a reminder to move it there.
 
 `make package` creates only a local Apple-Silicon evaluation bundle. The local package is ad-hoc signed and is not a substitute for the public artifact.
 

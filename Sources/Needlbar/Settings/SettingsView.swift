@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import Foundation
 import NeedlbarCore
@@ -64,6 +65,10 @@ public struct SettingsView: View {
     private let openClaudeUsage: () -> Bool
     private let claudeStatusLineManager: ClaudeStatusLineConnectionManager
     private let onClaudeStatusLineDisconnected: @MainActor () -> Void
+    /// Where this copy runs from, and how the line reveals it. Not init parameters:
+    /// `InstallLocation` is internal and the inits are public. Tests set them.
+    var installLocation: InstallLocation = .current()
+    var revealInstalledBundle: () -> Void = { NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL]) }
     @StateObject private var systemMonitorModel: SystemMonitorSettingsModel
     @ObservedObject private var actions: SettingsActions
     @ObservedObject private var notificationPreferences: QuotaNotificationPreferences
@@ -188,6 +193,9 @@ public struct SettingsView: View {
                 Text(page.title).font(.system(size: 24, weight: .bold))
                 Text(pageDescription(for: page)).font(.callout).foregroundStyle(.secondary)
             }
+            if page == .layout, let line = InstallLocationSettingsLine(location: installLocation) {
+                installLocationLine(line)
+            }
             if !page.tabs.isEmpty {
                 Picker("Settings surface", selection: tab) {
                     ForEach(page.tabs) { Text($0.rawValue).tag($0) }
@@ -216,6 +224,15 @@ public struct SettingsView: View {
             detailPane(page: page, tab: selectedTab)
             Spacer(minLength: 0)
         }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func installLocationLine(_ line: InstallLocationSettingsLine) -> some View {
+        HStack(spacing: 8) {
+            Text(line.text).font(.callout).foregroundStyle(.secondary)
+            if line.showsReveal {
+                Button(InstallLocationSettingsLine.revealTitle, action: revealInstalledBundle)
+            }
+        }
     }
 
     @ViewBuilder private func detailPane(page: SettingsStudioPage, tab: SettingsStudioTab) -> some View {
