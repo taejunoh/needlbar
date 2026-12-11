@@ -1,7 +1,7 @@
 # Claude continuation handoff
 
-**Checkpoint:** 2026-12-10, preparing the v0.3.16 release (build 19, not released; see the
-2026-12-10 `docs/STATUS.md` entry and `docs/superpowers/plans/2026-12-09-v0.3.16-release.md`).
+**Checkpoint:** 2026-12-10, after the v0.3.16 release (build 19; see the
+2026-12-10 and 2026-12-10 `docs/STATUS.md` entries and `docs/superpowers/plans/2026-12-09-v0.3.16-release.md`).
 It ships what merged since v0.3.15 (PRs #63 to #86): no timed Claude runs, the last-known quota
 kept across relaunches, a Gemini row from Antigravity, Cursor shown as Grok, the generic symbol
 in place of the Claude logo, and the menu bar and install-location fixes. The previous
@@ -37,7 +37,8 @@ for later. The competitor checkpoint behind it is
   `macos-15` runner move in PR #40, and the v0.3.14 public record in PR #41.
   The Claude Keychain access action is in PR #42 and the v0.3.15 release
   candidate in PR #43. The v0.3.15 release preparation merged in PR #62, and v0.3.15
-  was tagged at `39b9728`. Do not assume other old branches have been merged.
+  was tagged at `39b9728`. The v0.3.16 release preparation merged in PR #88, and v0.3.16
+  was tagged at `1e42b32`. Do not assume other old branches have been merged.
 - For an isolated continuation, clone `main` into a new directory and
   initialize submodules as part of the clone:
 
@@ -48,11 +49,11 @@ for later. The competitor checkpoint behind it is
 
   Keep the existing primary checkout (stale `main` at `7ab113d`, with local
   notes) untouched. Do not pull, reset, stash, or clean it as part of handoff.
-- The public release is v0.3.15, build 18, for macOS 14+ on Apple Silicon,
-  published 2026-11-29. Its release and distribution checks are evidence
+- The public release is v0.3.16, build 19, for macOS 14+ on Apple Silicon,
+  published 2026-12-10. Its release and distribution checks are evidence
   recorded in `docs/STATUS.md`; they do not establish what is installed or
-  running later. The Homebrew Cask (`taejunoh/homebrew-tap` commit `42b4786`)
-  points at v0.3.15.
+  running later. The Homebrew Cask (`taejunoh/homebrew-tap` commit `15a00c8`)
+  points at v0.3.16.
 - Treat prior local runtime receipts in STATUS as private machine history.
   They are not part of this handoff and must not be copied into public docs.
 

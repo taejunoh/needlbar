@@ -1,5 +1,70 @@
 # Needlbar Development Status
 
+## 2026-12-10 v0.3.16 public artifact verified
+
+The independent tagged Release run `48664844352` (push of tag `v0.3.16`)
+completed with both validate and publish SUCCESS at frozen release G
+`1e42b32e7e38dbfcabacbbf0ec3e9ef7a824773c`, the PR #88 merge commit. Tagless run `48609870042` previously completed
+validation SUCCESS with publish SKIPPED at the same G. Annotated tag object
+`c6bfb18b22a312d0615e61309e802648b6a9bdc8` peels exactly to G and must never be retargeted.
+
+Public release: https://github.com/taejunoh/needlbar/releases/tag/v0.3.16
+Release ID: `477474836`; published `2026-12-10T23:49:51Z`.
+The release has exactly two assets. Public ZIP asset ID: `862874979`; checksum sidecar asset ID: `862874980`.
+Public ZIP (7305681 bytes) SHA-256:
+`e85c0f51ab9a22c32ddf056d0bc30470de14e9f5372d88a6cbc3db3633fddbc7`.
+Public checksum sidecar (91 bytes) SHA-256:
+`df02557a3f2b0669274d766155042ae7ddcde772a77daf2ae8a03233023b7c3c`.
+
+A fresh download of the public ZIP and its checksum sidecar passed the
+checksum check, and both file hashes match the GitHub asset digests.
+Extracted host and widget report 0.3.16 / 19, with minimum macOS 14.0, and
+are arm64 executables. Strict deep Developer ID signature (`codesign --verify
+--deep --strict`), team `3BMF4LM6TM`, hardened runtime, stapled ticket, and
+Gatekeeper acceptance passed; Gatekeeper assessed the source as Notarized
+Developer ID. The app-bundle smoke ran against the public bundle in an isolated
+temporary root, which was then unregistered from Launch Services and deleted;
+smoke passed. Public verification does not establish native macOS 14,
+overnight/reset, authentication renewal or sustained unattended recovery
+acceptance.
+
+v0.3.16 ships no timed Claude runs and no automatic retry (PR #67), the last
+Claude quota reading kept across relaunches and labelled Last known (PRs #68
+and #71), a Claude check when the dashboard opens (PR #73), a click on the
+status item that closes the dashboard instead of re-opening it (PRs #75 and
+#76), a calmer Claude row (PRs #79 and #80), Cursor shown as Grok (PR #81), a
+Gemini usage row read from Antigravity's local conversation databases
+(read-only; values that can hold conversation text are never decoded, stored
+or sent; PRs #82, #83 and #84), a menu bar tooltip that no longer follows the
+pointer (PR #85), and a one-time notice when Needlbar runs outside the
+Applications folder (PR #86). The Claude logo is replaced by a generic symbol.
+Automatic Claude checks stay opt-in. Needlbar reads no Claude credentials;
+Codex still reads `auth.json`. The dated entries below marked prepared, not
+released, were written before the release and are not edited.
+
+Homebrew: `taejunoh/homebrew-tap` commit `15a00c8` ("needlbar 0.3.16")
+updates the Cask to the measured public ZIP SHA-256 above. `brew style`,
+strict online `brew audit --cask` and `brew fetch --cask --force` passed, and
+the fetched cache file's SHA-256 matched. The Cask was not installed.
+
+Local install: the build previously installed at `/Applications/Needlbar.app`
+was backed up under `needlbar-runtime/backups/pre-v0316-public.dyUIMcc2` and replaced
+with the public v0.3.16 bundle. The running host and widget extension map the
+installed executables (inode checked), and their code directory hashes match
+the public bundle's. One widget registration remains, at the canonical path
+`/Applications/Needlbar.app/Contents/PlugIns/NeedlbarWidgetExtension.appex`.
+
+Release run history: attempt 1 of the tagged run `48664844352` was cancelled by the
+45-minute job timeout while notarytool waited 26 minutes (23:00-23:26Z), and attempt 2
+published at 2026-12-10T23:49:51Z. Gate G1 passed: an 8 h log window (2026-12-10 02:58Z to
+11:00Z) held 3 Claude runs (startup, dashboardOpened and windowReset at the 10:00Z weekly
+reset), all successful, with 0 violations. Gate G4 screenshots of the installed build's
+dashboard and Settings Layout were taken on 2026-12-10 in light and dark.
+
+Still open: Anthropic's answer to the 2026-11-25 inquiry (Support replied
+2026-11-30 without a ruling); native macOS 14 acceptance; the Codex move off
+`auth.json` (roadmap backlog).
+
 ## 2026-12-10 v0.3.16 release preparation (not released)
 
 - **Plan.** `docs/superpowers/plans/2026-12-09-v0.3.16-release.md`, Task 1. The version is 0.3.16
