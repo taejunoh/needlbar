@@ -414,6 +414,41 @@ import Testing
 }
 
 @MainActor
+@Test func theDashboardHeightChangesBeforeThePanelResizesAndRollsBackWhenItFails() async throws {
+    for succeeds in [true, false] {
+        let configuration = ModuleConfiguration(defaults: freshMenuBarDefaults())
+        let factory = FakeStatusItemFactory()
+        let presenter = FakeMenuPanelPresenter()
+        let controller = makeMenuBarController(
+            configuration: configuration,
+            snapshotStore: ProviderSnapshotStore(),
+            loginCoordinator: testLoginCoordinator(),
+            statusItemFactory: factory,
+            panelPresenter: presenter
+        )
+        await controller.startObserving()
+        defer { controller.stopObserving() }
+        let item = try #require(factory.created.first)
+        item.performAction()
+        #expect(await eventually { presenter.presentCount == 1 && presenter.isShown })
+        let initialHeight = try #require(controller.displayedDashboardHeight)
+
+        var heightWhileResizing: CGFloat?
+        presenter.resizeResult = succeeds
+        presenter.onResize = { heightWhileResizing = controller.displayedDashboardHeight }
+        var monitor = configuration.systemMonitor
+        monitor.visibleModules.insert(.disk)
+        configuration.setSystemMonitor(monitor)
+        #expect(await eventually { !presenter.resizedSizes.isEmpty })
+
+        let proposed = try #require(presenter.resizedSizes.first?.height)
+        #expect(proposed != initialHeight)
+        #expect(heightWhileResizing == proposed, "content and window must change together: the layout moves first")
+        #expect(controller.displayedDashboardHeight == (succeeds ? proposed : initialHeight))
+    }
+}
+
+@MainActor
 @Test func stoppingObservationIgnoresAnAlreadyQueuedConfigurationUpdate() async {
     let configuration = ModuleConfiguration(defaults: freshMenuBarDefaults())
     let factory = FakeStatusItemFactory()
@@ -1617,6 +1652,8 @@ private final class FakeMenuPanelPresenter: MenuPanelPresenting {
     private(set) var resizedAnchors: [StatusItemPresentationAnchor] = []
     private(set) var isShown = false
     var resizeResult = true
+    /// Called as a resize begins, before it reports its result.
+    var onResize: (@MainActor () -> Void)?
     var onDismiss: (@MainActor () -> Void)?
 
     init(presentResult: Bool = true, eventLog: FakeEventLog? = nil) {
@@ -1651,6 +1688,7 @@ private final class FakeMenuPanelPresenter: MenuPanelPresenting {
         guard isShown else { return false }
         resizedSizes.append(contentSize)
         resizedAnchors.append(anchor)
+        onResize?()
         return resizeResult
     }
 

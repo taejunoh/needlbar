@@ -59,6 +59,7 @@ public struct AnalyticsView: View {
     @State private var diagnosticsExpanded = false
     @State private var estimateDefinitionExpanded = false
     @State private var expandedSections: Set<String> = []
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(viewModel: AnalyticsViewModel) {
         _viewModel = ObservedObject(wrappedValue: viewModel)
@@ -79,7 +80,9 @@ public struct AnalyticsView: View {
             ScrollViewReader { proxy in
                 let revealDiagnostics = {
                     AnalyticsDiagnosticsInteraction.reveal(diagnosticsExpanded: $diagnosticsExpanded) {
-                        withAnimation { proxy.scrollTo("analytics-diagnostics", anchor: .top) }
+                        withAnimation(MotionPolicy.animation(.easeOut(duration: 0.3), reduceMotion: reduceMotion)) {
+                            proxy.scrollTo("analytics-diagnostics", anchor: .top)
+                        }
                     }
                 }
                 VStack(spacing: 0) {

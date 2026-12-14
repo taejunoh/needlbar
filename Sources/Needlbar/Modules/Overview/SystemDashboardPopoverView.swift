@@ -233,6 +233,9 @@ public struct SystemDashboardPopoverView: View {
             }
         }
         .padding(.vertical, 4)
+        // Rows below Quota details move with it, so no change here animates: the
+        // window resizes at once and an animated body would lag behind it.
+        .transaction { $0.animation = nil }
     }
 
     @ViewBuilder

@@ -5,6 +5,7 @@ struct SettingsStudioConfigurationPane: View {
     @ObservedObject var model: SystemMonitorSettingsModel
     let page: SettingsStudioPage
     let surface: MonitorDisplaySurface
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private func moduleToggle(_ id: MonitorModuleID) -> some View {
         SettingsStudioToggle(title: id.title, value: Binding(
@@ -18,10 +19,12 @@ struct SettingsStudioConfigurationPane: View {
     }
     private func moveButtons(_ index: Int, count: Int, name: String,
                              move: @escaping (IndexSet, Int) -> Void) -> some View {
-        HStack {
-            Button { move(IndexSet(integer: index), index - 1) } label: { Image(systemName: "chevron.up") }
+        // The move publishes synchronously, so the animation applies to the reorder.
+        let animate = MotionPolicy.animation(.easeInOut(duration: 0.2), reduceMotion: reduceMotion)
+        return HStack {
+            Button { withAnimation(animate) { move(IndexSet(integer: index), index - 1) } } label: { Image(systemName: "chevron.up") }
                 .disabled(index == 0).accessibilityLabel("Move \(name) up")
-            Button { move(IndexSet(integer: index), index + 2) } label: { Image(systemName: "chevron.down") }
+            Button { withAnimation(animate) { move(IndexSet(integer: index), index + 2) } } label: { Image(systemName: "chevron.down") }
                 .disabled(index == count - 1).accessibilityLabel("Move \(name) down")
         }
     }

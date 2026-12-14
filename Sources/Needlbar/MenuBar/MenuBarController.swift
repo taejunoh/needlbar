@@ -144,6 +144,8 @@ public final class MenuBarController: NSObject {
     var dashboardShowsClaudeCheckInFlight: Bool {
         dashboardModel?.presentation.ai.contains { $0.checkNowAction?.isInFlight == true } ?? false
     }
+    /// The height the displayed dashboard content currently takes.
+    var displayedDashboardHeight: CGFloat? { displayedDashboardLayout?.height }
     /// The provider rows the dashboard model currently carries.
     var dashboardProviderRows: [SystemDashboardPresentation.AIProvider] { dashboardModel?.presentation.ai ?? [] }
     /// Whether the dashboard model currently carries the automatic checks prompt.
@@ -587,11 +589,15 @@ public final class MenuBarController: NSObject {
         )
         guard SystemDashboardPanelSizing.shouldResize(current: layout.height, proposed: proposedHeight) else { return }
 
-        if panelPresenter.resize(
+        // The content takes its new height first, so it and the window change in the
+        // same pass; a refused resize puts the old height back.
+        let previousHeight = layout.height
+        layout.height = proposedHeight
+        if !panelPresenter.resize(
             to: NSSize(width: SystemDashboardPanelSizing.width, height: proposedHeight),
             anchoredAt: anchor
         ) {
-            layout.height = proposedHeight
+            layout.height = previousHeight
         }
     }
 
