@@ -7,40 +7,13 @@ This repository began with the approved v0.1 design and implementation plan. For
 Read these files in order before changing code:
 
 1. `docs/HANDOFF.md` — current continuation state, shipped scope, remaining work, and safe next action.
-2. `docs/STATUS.md` — dated implementation and verification history; local-only receipts are labeled as such.
+2. `docs/STATUS.md` — dated implementation and verification history; local-only receipts are labeled as such. Read only the latest dated entry (find it with `grep -n '^## ' docs/STATUS.md | head -3`), not the whole file.
 3. `docs/superpowers/specs/2026-08-13-needlbar-v0.1-design.md` — approved v0.1 product and architecture contract.
 4. `docs/superpowers/plans/2026-08-13-needlbar-v0.1.md` — task-by-task implementation plan.
 
 When the plan is silent, the approved design spec is authoritative.
 
-## Historical Bootstrap Continuation (Obsolete)
-
-The following Task 1 / Task 2 bootstrap continuation describes an early repository state. It is retained as historical context only; do not resume it. Use `docs/HANDOFF.md` and the latest dated entry in `docs/STATUS.md` for current work.
-
-The bootstrap from Task 1 is present on `main`. The first GitHub Actions run completed with a failure in the Swift portion of `make test` because `Package.swift` declares `// swift-tools-version: 6.0` while the selected `macos-14` runner invokes Swift 5.10.
-
-Before starting Task 2:
-
-1. Resolve the Swift toolchain mismatch with the smallest deliberate change.
-2. Keep the macOS 14 deployment target unless the approved design changes.
-3. Run `make test` and require a clean exit.
-4. Push the fix and confirm CI is green.
-5. Update `docs/STATUS.md` to mark Task 1 verified.
-
-The implementation plan names Swift 6 as the baseline. If you change the package tools version instead of selecting/configuring a Swift 6-capable CI toolchain, record that deviation in `docs/STATUS.md` rather than silently changing the baseline.
-
-After Task 1 is green, continue with **Task 2: Define the Rust JSON Envelope and Memory-Safe C ABI** from the implementation plan.
-
-Task 2's public contract includes:
-
-- `const char *needlbar_usage_snapshot_json(void)`
-- `const char *needlbar_quota_snapshot_json(void)`
-- `const char *needlbar_diagnostics_json(void)`
-- `void needlbar_free_string(const char *ptr)`
-- JSON envelope fields `schemaVersion`, `ok`, `generatedAt`, `data`, and `errors`
-- `BridgeError { provider: Option<String>, code: String, message: String }`
-
-Follow the exact Task 2 checklist in the implementation plan rather than re-deriving the bridge design.
+Releasing: follow `docs/RELEASING.md`.
 
 ## Working Contract
 
@@ -55,10 +28,7 @@ Follow the exact Task 2 checklist in the implementation plan rather than re-deri
 - Do not add presentation logic to `needlbar-bridge`.
 - Do not change the pinned `tokscale-core` revision without the fixture cross-check required by the design.
 - Prefer focused commits and avoid unrelated refactors.
-- After any verification that runs `make package` or `make smoke`, unregister the repo copy
-  (`/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u dist/Needlbar.app`)
-  and delete `dist/`. It shares the bundle and widget IDs with the installed app; a leftover copy
-  opened from Spotlight took over the widget registration on 2026-11-18 and 2026-11-24.
+- After any `make package` or `make smoke`, run `make clean-dist` (or use `make verify-local`, which does both). It unregisters `dist/Needlbar.app` and deletes `dist/`; a leftover copy shares the installed app's IDs and took over the widget registration on 2026-11-18 and 2026-11-24.
 - Update `docs/STATUS.md` whenever a task is completed, a blocker changes, or the next continuation point moves.
 
 ## Verification Entry Point

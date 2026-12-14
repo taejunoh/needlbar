@@ -1,4 +1,8 @@
-.PHONY: rust swift swift-test acceptance-test acceptance-build-test native-acceptance-harness-test provider-brand-assets-test install-ci-ripgrep-test rust-release-profile-test widget-extension-test package-test notarize-test test run package smoke settings-native-review
+.PHONY: rust swift swift-test acceptance-test acceptance-build-test native-acceptance-harness-test provider-brand-assets-test install-ci-ripgrep-test rust-release-profile-test widget-extension-test package-test notarize-test release-tools-test clean-dist-test test run package smoke clean-dist verify-local settings-native-review
+
+# The Launch Services tool that clean-dist uses to forget dist/Needlbar.app. The directory itself is
+# not configurable: package-app.sh and smoke-app.sh always use <repo>/dist, and clean-dist runs rm -rf.
+LSREGISTER ?= /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
 rust:
 	./scripts/build-rust.sh
@@ -88,6 +92,12 @@ package-test:
 notarize-test:
 	./scripts/tests/notarize-app-tests.sh
 
+release-tools-test:
+	./scripts/tests/release-tools-tests.sh
+
+clean-dist-test:
+	./scripts/tests/clean-dist-tests.sh
+
 test:
 	$(MAKE) rust-release-profile-test
 	cargo test --workspace --features bridge-test-runtime
@@ -99,6 +109,8 @@ test:
 	$(MAKE) widget-extension-test
 	$(MAKE) package-test
 	$(MAKE) notarize-test
+	$(MAKE) release-tools-test
+	$(MAKE) clean-dist-test
 
 run: rust
 	swift run Needlbar
@@ -122,3 +134,27 @@ package:
 
 smoke:
 	./scripts/smoke-app.sh
+
+# A package or smoke build shares its bundle and widget IDs with the installed app, so a copy left
+# in dist/ can take over the widget registration. Unregister it, then delete dist/. Safe without dist/.
+clean-dist:
+	@set -e; \
+	dist='$(abspath $(dir $(firstword $(MAKEFILE_LIST))))/dist'; \
+	if [ -d "$$dist/Needlbar.app" ]; then \
+		if [ -x "$(LSREGISTER)" ]; then \
+			"$(LSREGISTER)" -u "$$dist/Needlbar.app" || echo "clean-dist: lsregister -u failed for $$dist/Needlbar.app" >&2; \
+		fi; \
+	fi; \
+	rm -rf "$$dist"
+
+# package then smoke, then clean-dist always. Fails when package or smoke (or the cleanup) fails;
+# the exit status is non-zero, not necessarily the failing step's own code.
+# NEEDLBAR_TEAM_ID and the other package settings pass through the environment unchanged.
+verify-local:
+	@status=0; \
+	trap '$(MAKE) --no-print-directory clean-dist; exit 130' INT; \
+	trap '$(MAKE) --no-print-directory clean-dist; exit 143' TERM; \
+	{ $(MAKE) package && $(MAKE) smoke; } || status=$$?; \
+	trap - INT TERM; \
+	$(MAKE) --no-print-directory clean-dist || { [ $$status -ne 0 ] || status=$$?; }; \
+	exit $$status
