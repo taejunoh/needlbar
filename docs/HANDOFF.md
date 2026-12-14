@@ -53,7 +53,7 @@ for later. The competitor checkpoint behind it is
   published 2026-12-10. Its release and distribution checks are evidence
   recorded in `docs/STATUS.md`; they do not establish what is installed or
   running later. The Homebrew Cask (`taejunoh/homebrew-tap` commit `15a00c8`)
-  points at v0.3.16.
+  points at v0.3.16. To release again, follow `docs/RELEASING.md`.
 - Treat prior local runtime receipts in STATUS as private machine history.
   They are not part of this handoff and must not be copied into public docs.
 
@@ -605,7 +605,7 @@ Useful verified source locations:
 Read these before implementation:
 
 1. `AGENTS.md`
-2. `docs/STATUS.md`
+2. `docs/STATUS.md`, the latest dated entry only (`grep -n '^## ' docs/STATUS.md | head -3`)
 3. `docs/superpowers/specs/2026-10-07-claude-refresh-reliability-design.md`
 4. `docs/superpowers/plans/2026-10-07-claude-refresh-reliability.md`
 5. `docs/superpowers/specs/2026-09-25-claude-statusline-quota-bridge-design.md`
