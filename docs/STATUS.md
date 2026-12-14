@@ -1,5 +1,24 @@
 # Needlbar Development Status
 
+## 2026-12-14 Design review fixes (branch claude/design-review-fixes, not released)
+
+- **F1** Warning and error text use fixed accessible colours with a symbol (`StatusText`); error is only for a failed user action.
+- **F2** The widget marks low and critical quota with a word and symbol, drops provider accents, and speaks the level right after the percent.
+- **F3** Check now shows "Checking…" while a Claude run is in flight, derived from attempt events.
+- **F4** The Claude row shows its quota age ("12m ago", spoken in full) and the failure reason with its recovery line.
+- **F5** The menu panel becomes key when it opens, so Esc and typing work.
+- **F6** Battery distinguishes plugged in from charging.
+- **F7** Standard app menu, plus Settings… (⌘,) and Quit Needlbar (⌘Q) in the dashboard footer.
+- **F8** The static "Live" label is gone from the dashboard header.
+- **F9** The Codex row shows sign-in progress and failure on the dashboard.
+- **M1** The Quota details disclosure no longer lags the panel resize.
+- **M2, M3** The Analytics scroll and the Settings reorder chevrons honour Reduce Motion.
+
+Tests: full `swift test` passed (73 + 657 + 502 + 39 + 5); `make test` exited 0. Manual
+checks on the installed app are pending: the frontmost app keeps its menu bar, Esc then typing
+returns to the previous app, the status item toggles, ⌘W closes the panel, the idle Check now
+spinner CPU, and a VoiceOver pass over the Claude row and Check now.
+
 ## 2026-12-10 v0.3.16 public artifact verified
 
 The independent tagged Release run `48664844352` (push of tag `v0.3.16`)
