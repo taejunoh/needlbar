@@ -66,8 +66,10 @@ extension Color {
     }
 }
 
-/// A status line: a symbol and the text in one `Text`, in the tone's colour. It takes its
-/// font from the environment so each place keeps its size. One symbol per line.
+/// A status line: a symbol and the text, in the tone's colour. It takes its font from the
+/// environment so each place keeps its size. One symbol per line. The symbol is hidden from
+/// accessibility and the row combines into one element, so the accessible text is exactly
+/// the words on every macOS version, without an explicit label that some versions read twice.
 struct StatusText: View {
     let text: String
     let tone: StatusTone
@@ -79,15 +81,19 @@ struct StatusText: View {
         self.showsSymbol = showsSymbol
     }
 
+    @ViewBuilder
     var body: some View {
-        label
+        if showsSymbol {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Image(systemName: tone.symbolName)
+                    .accessibilityHidden(true)
+                Text(verbatim: text)
+            }
             .foregroundStyle(Color.statusText(tone))
-            .accessibilityLabel(text)
-    }
-
-    private var label: Text {
-        showsSymbol
-            ? Text("\(Image(systemName: tone.symbolName)) \(text)")
-            : Text(verbatim: text)
+            .accessibilityElement(children: .combine)
+        } else {
+            Text(verbatim: text)
+                .foregroundStyle(Color.statusText(tone))
+        }
     }
 }
