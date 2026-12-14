@@ -1,4 +1,4 @@
-.PHONY: rust swift swift-test acceptance-test acceptance-build-test native-acceptance-harness-test provider-brand-assets-test install-ci-ripgrep-test rust-release-profile-test widget-extension-test package-test notarize-test test run package smoke settings-native-review
+.PHONY: rust swift swift-test acceptance-test acceptance-build-test native-acceptance-harness-test provider-brand-assets-test install-ci-ripgrep-test rust-release-profile-test widget-extension-test package-test notarize-test release-tools-test test run package smoke settings-native-review
 
 rust:
 	./scripts/build-rust.sh
@@ -88,6 +88,9 @@ package-test:
 notarize-test:
 	./scripts/tests/notarize-app-tests.sh
 
+release-tools-test:
+	./scripts/tests/release-tools-tests.sh
+
 test:
 	$(MAKE) rust-release-profile-test
 	cargo test --workspace --features bridge-test-runtime
@@ -99,6 +102,7 @@ test:
 	$(MAKE) widget-extension-test
 	$(MAKE) package-test
 	$(MAKE) notarize-test
+	$(MAKE) release-tools-test
 
 run: rust
 	swift run Needlbar
