@@ -96,4 +96,23 @@ import Testing
         }
         return result
     }
+
+    // MARK: Which tone a line gets
+
+    @Test func aFailedOpenIsAnErrorAndEveryOtherNeedForAttentionIsAWarning() {
+        // Error is only for a user action that failed.
+        #expect(StatusTone.actionFailed == .error)
+        #expect(DashboardClaudeUsageLinkState.failureMessage.hasPrefix("Couldn't open"))
+        #expect(DashboardAPIBillingLinkState.failureMessage.hasPrefix("Couldn't open"))
+        // Stale, sign-in and failed-check captions are warnings.
+        #expect(StatusTone.needsAttention == .warning)
+    }
+
+    @Test func memoryPressureIsAWarningNeverAnErrorBecauseNoActionFailed() {
+        #expect(StatusTone.memoryPressure("normal") == nil)
+        #expect(StatusTone.memoryPressure("warning") == .warning)
+        #expect(StatusTone.memoryPressure("critical") == .warning)
+        #expect(StatusTone.memoryPressure("unknown") == nil)
+        #expect(StatusTone.memoryPressure(nil) == nil)
+    }
 }

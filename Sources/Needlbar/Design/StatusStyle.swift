@@ -16,6 +16,22 @@ public enum StatusTone: Equatable, Sendable {
     }
 }
 
+extension StatusTone {
+    /// A user action failed: "Couldn't open ...", a sign-in failure.
+    static let actionFailed: StatusTone = .error
+    /// Everything else that needs attention: stale, sign in, a failed check, memory pressure.
+    static let needsAttention: StatusTone = .warning
+
+    /// The tone for the RAM pressure word: nothing for "normal" or an unknown word, and
+    /// a warning for both "warning" and "critical", since no user action failed.
+    static func memoryPressure(_ pressure: String?) -> StatusTone? {
+        switch pressure {
+        case "warning", "critical": .needsAttention
+        default: nil
+        }
+    }
+}
+
 /// Fixed sRGB status text colours. System orange and red fail contrast on the light panel
 /// and system red fails on dark, and the system backgrounds differ by macOS version, so
 /// these do not follow the system colours. The literals live in `WidgetStatusPalette` so the

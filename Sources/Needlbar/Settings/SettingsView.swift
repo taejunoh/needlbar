@@ -358,7 +358,7 @@ public struct SettingsView: View {
                     ClaudeQuotaReasonLines(reason: reason, detail: claudeQuotaPresentation.value.quotaFailureDetailText)
                 }
                 if claudeUsageState.showsFailure {
-                    StatusText("Couldn't open Claude usage. Try again.", tone: .error)
+                    StatusText("Couldn't open Claude usage. Try again.", tone: .actionFailed)
                         .font(.caption)
                 }
             }
@@ -422,7 +422,7 @@ public struct SettingsView: View {
                     }
                 }
                 if let claudeStatusLineError {
-                    StatusText(claudeStatusLineError, tone: .error)
+                    StatusText(claudeStatusLineError, tone: .actionFailed)
                         .font(.caption)
                 }
             }

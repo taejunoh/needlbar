@@ -74,12 +74,8 @@ struct SettingsRAMInformationView: View {
     }
 
     private var pressureColor: Color {
-        switch value.pressure {
-        case "normal": .green
-        case "warning": Color.statusText(.warning)
-        case "critical": Color.statusText(.error)
-        default: .secondary
-        }
+        if value.pressure == "normal" { return .green }
+        return StatusTone.memoryPressure(value.pressure).map { Color.statusText($0) } ?? .secondary
     }
 
     private func bytesText(_ bytes: UInt64?) -> String {

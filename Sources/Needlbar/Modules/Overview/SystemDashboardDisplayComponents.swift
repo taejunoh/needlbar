@@ -85,7 +85,7 @@ struct DashboardSection<Content: View>: View {
                 Text(title).font(.headline.weight(.semibold))
                 Spacer(minLength: 8)
                 if let freshness, let status = DashboardReadabilityPolicy.systemStatus(freshness) {
-                    StatusText(status, tone: .warning)
+                    StatusText(status, tone: .needsAttention)
                         .font(.caption.weight(.medium))
                         .accessibilityLabel("\(title) data \(status)")
                 }

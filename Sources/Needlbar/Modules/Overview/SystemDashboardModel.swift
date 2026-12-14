@@ -387,7 +387,7 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
     ) -> (label: String, tone: StatusTone?) {
         let reading = isLastKnown ? String(localized: "Last known") : String(localized: "Quota remaining")
         guard isClaude, !hasReading else { return (reading, nil) }
-        if let failureReason { return (failureReason, .warning) }
+        if let failureReason { return (failureReason, .needsAttention) }
         if checkInFlight { return (String(localized: "Checking…"), nil) }
         if awaitsFreshReading { return (String(localized: "Awaiting fresh reading"), nil) }
         let neverChecked = snapshot.map {
