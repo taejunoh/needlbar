@@ -1323,6 +1323,14 @@ struct MenuBarControllerTests {
         controller.stopObserving()
     }
 
+    @Test func openingTheOverviewWithoutObservingReadsTheCurrentInFlightFlag() {
+        let actions = SettingsActions()
+        actions.recordClaudeCheckEvent(ClaudeCheckInFlightTests.event(UUID(), .started))
+        let controller = makeMenuBarController(defaults: freshMenuBarDefaults(), actions: actions)
+        controller.openOverview()
+        #expect(controller.dashboardShowsClaudeCheckInFlight, "the first model is built from the actions' flag")
+    }
+
     @Test func withoutAPreferenceTheDashboardShowsNoPrompt() async throws {
         let presenter = FakeMenuPanelPresenter()
         let controller = makeMenuBarController(

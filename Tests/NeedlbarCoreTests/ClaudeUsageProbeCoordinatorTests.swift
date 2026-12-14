@@ -550,9 +550,6 @@ struct ClaudeUsageProbeCoordinatorTests {
         #expect(activity.isInFlight)
         activity.record(attemptEvent(id: b, phase: .completed))
         #expect(!activity.isInFlight)
-        activity.record(attemptEvent(id: b, phase: .started))
-        activity.reset()
-        #expect(!activity.isInFlight)
     }
 
     // MARK: - One at a time, and independent of other providers

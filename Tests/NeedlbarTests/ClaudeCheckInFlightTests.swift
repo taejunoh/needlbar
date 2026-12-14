@@ -50,7 +50,7 @@ struct ClaudeCheckInFlightTests {
         model.update(snapshot: snapshot, configuration: configuration, claudeCheckInFlight: true)
         model.reproject(at: Self.now.addingTimeInterval(2))
         #expect(flag(model) == true)
-        model.update(snapshot: snapshot, configuration: configuration)
+        model.update(snapshot: snapshot, configuration: configuration, claudeCheckInFlight: false)
         model.reproject(at: Self.now.addingTimeInterval(3))
         #expect(flag(model) == false)
     }
@@ -92,6 +92,47 @@ struct ClaudeCheckInFlightTests {
         continuation.yield(Self.event(UUID(), .started))
         #expect(await Self.eventually { actions.claudeCheckInFlight })
         continuation.finish()
+    }
+
+    @Test func anOffMainBurstOfEventsArrivesInOrderWithoutLosingAFlip() async {
+        let (stream, continuation) = AsyncStream<QuotaAttemptEvent>.makeStream()
+        let actions = SettingsActions(claudeCheckEvents: stream)
+        var values: [Bool] = []
+        let sink = actions.$claudeCheckInFlight.sink { values.append($0) }
+        defer { sink.cancel() }
+        let pairs = 200
+        var events: [QuotaAttemptEvent] = []
+        for _ in 0 ..< pairs {
+            let id = UUID()
+            events.append(Self.event(id, .started))
+            events.append(Self.event(id, .completed))
+        }
+        events.append(Self.event(UUID(), .started))
+        let burst = events
+        let producer = Task.detached {
+            for event in burst { continuation.yield(event) }
+            continuation.finish()
+        }
+        await producer.value
+        #expect(await Self.eventually { values.count == 2 * pairs + 2 })
+        // The initial false, then a true and a false per pair, then the last true.
+        let expected = (0 ..< 2 * pairs + 2).map { $0 % 2 == 1 }
+        #expect(values == expected)
+        #expect(values.last == true)
+        #expect(actions.claudeCheckInFlight)
+    }
+
+    @Test func theActionsAreFreedAtOnceAndLateEventsAreHarmless() async {
+        let (stream, continuation) = AsyncStream<QuotaAttemptEvent>.makeStream()
+        var actions: SettingsActions? = SettingsActions(claudeCheckEvents: stream)
+        weak let weakActions = actions
+        #expect(weakActions != nil)
+        actions = nil
+        #expect(weakActions == nil, "the consumer task must not keep the actions alive")
+        continuation.yield(Self.event(UUID(), .started))
+        continuation.finish()
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(weakActions == nil)
     }
 
     @Test func aClickDoesNotSetTheFlagItself() {

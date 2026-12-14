@@ -19,6 +19,4 @@ public struct ClaudeQuotaCheckActivity: Equatable, Sendable {
             if activeAttemptID == event.id { activeAttemptID = nil }
         }
     }
-
-    public mutating func reset() { activeAttemptID = nil }
 }

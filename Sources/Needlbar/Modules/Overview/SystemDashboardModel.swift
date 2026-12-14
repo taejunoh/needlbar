@@ -563,7 +563,7 @@ public final class SystemDashboardModel: ObservableObject {
         snapshot: CombinedUsageSnapshot,
         configuration: SystemMonitorConfiguration,
         claudeAutomaticChecksOff: Bool = false,
-        claudeCheckInFlight: Bool = false
+        claudeCheckInFlight: Bool
     ) {
         latestSnapshot = snapshot
         latestConfiguration = configuration

@@ -45,9 +45,12 @@ public struct ClaudeCheckNowAction: Equatable, Sendable {
 /// their opacity changes, so the button keeps one width in either state.
 struct ClaudeCheckNowButtonLabel: View {
     let action: ClaudeCheckNowAction
+    /// Where the label sits in the width the two states share. A plain button
+    /// keeps its label flush left; a bordered one centers it.
+    var alignment: Alignment = .leading
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: alignment) {
             Text(action.title)
                 .opacity(action.isInFlight ? 0 : 1)
             HStack(spacing: 4) {

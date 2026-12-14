@@ -366,7 +366,7 @@ public struct SettingsView: View {
             VStack(alignment: .trailing, spacing: 6) {
                 Button("View Claude usage") { claudeUsageState.openUsage(openClaudeUsage) }
                 if let checkNow = claudeCheckNowAction {
-                    Button { actions.checkClaudeNow() } label: { ClaudeCheckNowButtonLabel(action: checkNow) }
+                    Button { actions.checkClaudeNow() } label: { ClaudeCheckNowButtonLabel(action: checkNow, alignment: .center) }
                         .disabled(checkNow.isInFlight)
                         .accessibilityLabel(checkNow.currentTitle)
                 }
