@@ -126,7 +126,7 @@ struct ClaudeCheckInFlightTests {
     @Test func theActionsAreFreedAtOnceAndLateEventsAreHarmless() async {
         let (stream, continuation) = AsyncStream<QuotaAttemptEvent>.makeStream()
         var actions: SettingsActions? = SettingsActions(claudeCheckEvents: stream)
-        weak let weakActions = actions
+        weak var weakActions = actions
         #expect(weakActions != nil)
         actions = nil
         #expect(weakActions == nil, "the consumer task must not keep the actions alive")
