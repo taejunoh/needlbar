@@ -443,10 +443,6 @@ public struct SystemDashboardPopoverView: View {
                         if provider.quotaUnavailable {
                             Text("Quota unavailable")
                         }
-                        if let reason = provider.quotaFailureReasonText {
-                            Text(reason)
-                                .accessibilityLabel(reason)
-                        }
                         if let lastChecked = provider.quotaLastCheckedText {
                             Text("\(provider.quotaObservationLabel) \(lastChecked)")
                         }
@@ -502,8 +498,7 @@ public struct SystemDashboardPopoverView: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(provider.compactQuotaLabel)
-                    .foregroundStyle(.secondary)
+                claudeCaption(provider)
                 if let status = provider.statusText {
                     StatusText(status, tone: .warning)
                 }
@@ -526,7 +521,21 @@ public struct SystemDashboardPopoverView: View {
                 }
             }
             .font(.caption2)
-            if let awaiting = provider.quotaAwaitingText {
+            // With a reading the caption cannot hold the reason, so it has a line of its
+            // own; without one the caption is the reason.
+            if provider.compactQuotaLabelTone == nil, let reason = provider.quotaFailureReasonText {
+                StatusText(reason, tone: .warning)
+                    .font(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let detail = provider.quotaFailureDetailText {
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            // The plain "Awaiting fresh reading" is already the caption.
+            if let awaiting = provider.quotaAwaitingText, awaiting != provider.compactQuotaLabel {
                 Text(awaiting)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
@@ -555,6 +564,23 @@ public struct SystemDashboardPopoverView: View {
                 }
                 .font(.caption)
             }
+        }
+    }
+
+    /// "Quota remaining · 12m ago" with a reading (the absolute time is the tooltip);
+    /// without one, the failure reason in the warning style or the plain caption.
+    @ViewBuilder
+    private func claudeCaption(_ provider: SystemDashboardPresentation.AIProvider) -> some View {
+        if let tone = provider.compactQuotaLabelTone {
+            StatusText(provider.compactQuotaLabel, tone: tone)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if let age = provider.compactQuotaAgeText {
+            Text("\(provider.compactQuotaLabel) · \(age)")
+                .foregroundStyle(.secondary)
+                .help(provider.compactQuotaAgeHelp ?? "")
+        } else {
+            Text(provider.compactQuotaLabel)
+                .foregroundStyle(.secondary)
         }
     }
 

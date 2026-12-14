@@ -661,7 +661,11 @@ import NeedlbarClaudeStatusLineSupport
     #expect(fresh.compactQuotaValue == "32%")
     #expect(fresh.compactQuotaLabel == "Quota remaining")
     #expect(missing.compactQuotaValue == "—")
-    #expect(missing.compactQuotaLabel == "Quota remaining")
+    // No reading and no reason: the row says so instead of naming a quota.
+    #expect(missing.compactQuotaLabel == "No current reading")
+    #expect(missing.compactQuotaLabelTone == nil)
+    #expect(missing.compactQuotaAgeText == nil)
+    #expect(fresh.compactQuotaAgeText != nil)
 }
 
 @Test @MainActor func dashboardClaudeQuotaDisclosureMeasurementKeepsExpansionState() throws {

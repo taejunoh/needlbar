@@ -205,8 +205,8 @@ struct ClaudeRowLayoutTests {
             reason: .couldNotUpdateQuota, now: now)), expanded: false)
         let off = try Self.height(
             Self.model(try Fixtures.claude(age: 3_600, now: now), checksOff: true), expanded: false)
-        #expect(failed > aged, "Check now takes a line")
-        #expect(off > failed, "and the checks-off caption another")
+        #expect(failed > aged, "Check now takes a line, and the reason another")
+        #expect(off > aged, "the checks-off caption takes one beside Check now")
     }
 
     // MARK: - Fable
@@ -227,7 +227,7 @@ struct ClaudeRowLayoutTests {
                 // No line of its own: that form is a plain "Fable" text.
                 #expect(!hosted.staticTexts.contains("Fable"), "\(name) \(hosted.staticTexts)")
                 // It sits on the caption line, above the disclosure.
-                let caption = try #require(Self.index(hosted) { $0.value == row.compactQuotaLabel })
+                let caption = try #require(Self.index(hosted) { $0.value.hasPrefix(row.compactQuotaLabel) })
                 let shared = try #require(Self.index(hosted) { $0.label == "Fable" })
                 let disclosure = try #require(Self.index(hosted) { $0.role == "AXDisclosureTriangle" })
                 #expect(caption < shared, "\(name)")

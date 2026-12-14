@@ -4,7 +4,7 @@ import SwiftUI
 
 /// What a status line means. Error is a user action that failed ("Couldn't open...", a
 /// sign-in failure); everything else that needs attention is a warning.
-enum StatusTone: Equatable, Sendable {
+public enum StatusTone: Equatable, Sendable {
     case warning
     case error
 

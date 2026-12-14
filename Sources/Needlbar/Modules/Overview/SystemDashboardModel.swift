@@ -184,7 +184,18 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         public let quotaSourceText: String?
         public let quotaObservationLabel: String
         public let compactQuotaValue: String
+        /// Claude's caption. With a reading: "Quota remaining" or "Last known"; its age
+        /// is `compactQuotaAgeText`. Without one: the failure reason, "Checking…",
+        /// "Awaiting fresh reading", "Not checked yet" or "No current reading".
         public let compactQuotaLabel: String
+        /// Set only when the caption is a failure reason, which is shown as a warning.
+        public let compactQuotaLabelTone: StatusTone?
+        /// "12m ago" for the shown reading; nil with no reading or an unknown time.
+        public let compactQuotaAgeText: String?
+        /// The reading's absolute time, for the age's tooltip.
+        public let compactQuotaAgeHelp: String?
+        /// The recovery line under the failure reason; nil when there is no reason.
+        public let quotaFailureDetailText: String?
         public let showsCompactClaudeQuota: Bool
         /// Claude only. True: the compact row shows the check controls on the row.
         /// False: "Check now" is inside Quota details.
@@ -284,6 +295,11 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
             let showsQuotaTexts = isClaude || preference.metric == .remaining
             let figureIsLastKnown = showsQuotaTexts && texts.isLastKnown
             let figureIsCurrent = figure.reading?.freshness == .current
+            let compactCaption = Self.compactCaption(
+                isClaude: isClaude, hasReading: figure.reading != nil, isLastKnown: figureIsLastKnown,
+                failureReason: popover.quotaFailureReasonText, checkInFlight: claudeCheckInFlight,
+                awaitsFreshReading: texts.awaitingText != nil, snapshot: providerSnapshot)
+            let compactAge = isClaude ? texts.readingCheckedAt.map { QuotaAgeFormatter.text(since: $0, now: now) } : nil
             return AIProvider(
                 provider: provider,
                 value: Self.providerValue(preference.metric, snapshot: providerSnapshot, texts: texts),
@@ -314,9 +330,11 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
                 compactQuotaValue: showsQuotaTexts
                     ? texts.percent ?? "—"
                     : popover.headlineQuotaRemaining ?? "—",
-                compactQuotaLabel: figureIsLastKnown
-                    ? String(localized: "Last known")
-                    : String(localized: "Quota remaining"),
+                compactQuotaLabel: compactCaption.label,
+                compactQuotaLabelTone: compactCaption.tone,
+                compactQuotaAgeText: compactAge,
+                compactQuotaAgeHelp: compactAge == nil ? nil : texts.lastCheckedText.map { "\(texts.observationLabel) \($0)" },
+                quotaFailureDetailText: popover.quotaFailureReasonText == nil ? nil : popover.quotaFailureDetailText,
                 showsCompactClaudeQuota: provider == .claude && preference.metric == .remaining,
                 // Age alone does not bring the button back: with automatic checks on,
                 // opening the dashboard has already started a run.
@@ -333,6 +351,25 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
             ? configuredOrder
             : MonitorModuleID.defaultOrder
         moduleIDs = validOrder.filter(configuration.dashboardVisibleModules.contains)
+    }
+
+    /// The caption beside the Claude headline. With a reading it keeps its two labels
+    /// (the age goes beside it). Without one it is, first that applies: the failure
+    /// reason, "Checking…" while a check runs, "Awaiting fresh reading", "Not checked
+    /// yet" only when nothing has ever been read or received, else "No current reading".
+    private static func compactCaption(
+        isClaude: Bool, hasReading: Bool, isLastKnown: Bool, failureReason: String?,
+        checkInFlight: Bool, awaitsFreshReading: Bool, snapshot: ProviderSnapshot?
+    ) -> (label: String, tone: StatusTone?) {
+        let reading = isLastKnown ? String(localized: "Last known") : String(localized: "Quota remaining")
+        guard isClaude, !hasReading else { return (reading, nil) }
+        if let failureReason { return (failureReason, .warning) }
+        if checkInFlight { return (String(localized: "Checking…"), nil) }
+        if awaitsFreshReading { return (String(localized: "Awaiting fresh reading"), nil) }
+        let neverChecked = snapshot.map {
+            $0.quotaLastSuccessfulAt == nil && $0.claudeStatusLineQuota == nil && $0.quotaStatus == .unavailable
+        } ?? true
+        return (neverChecked ? String(localized: "Not checked yet") : String(localized: "No current reading"), nil)
     }
 
     private static func providerValue(
