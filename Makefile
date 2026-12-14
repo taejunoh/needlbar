@@ -1,4 +1,8 @@
-.PHONY: rust swift swift-test acceptance-test acceptance-build-test native-acceptance-harness-test provider-brand-assets-test install-ci-ripgrep-test rust-release-profile-test widget-extension-test package-test notarize-test release-tools-test test run package smoke settings-native-review
+.PHONY: rust swift swift-test acceptance-test acceptance-build-test native-acceptance-harness-test provider-brand-assets-test install-ci-ripgrep-test rust-release-profile-test widget-extension-test package-test notarize-test release-tools-test clean-dist-test test run package smoke clean-dist verify-local settings-native-review
+
+# Where `make package` writes, and the Launch Services tool that clean-dist uses to forget it.
+DIST_DIR ?= dist
+LSREGISTER ?= /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
 rust:
 	./scripts/build-rust.sh
@@ -91,6 +95,9 @@ notarize-test:
 release-tools-test:
 	./scripts/tests/release-tools-tests.sh
 
+clean-dist-test:
+	./scripts/tests/clean-dist-tests.sh
+
 test:
 	$(MAKE) rust-release-profile-test
 	cargo test --workspace --features bridge-test-runtime
@@ -103,6 +110,7 @@ test:
 	$(MAKE) package-test
 	$(MAKE) notarize-test
 	$(MAKE) release-tools-test
+	$(MAKE) clean-dist-test
 
 run: rust
 	swift run Needlbar
@@ -126,3 +134,30 @@ package:
 
 smoke:
 	./scripts/smoke-app.sh
+
+# A package or smoke build shares its bundle and widget IDs with the installed app, so a copy left
+# in dist/ can take over the widget registration. Unregister it, then delete dist/. Safe without dist/.
+clean-dist:
+	@set -e; \
+	if [ -z "$(DIST_DIR)" ] || [ "$(DIST_DIR)" = / ]; then \
+		echo "clean-dist: refusing to remove DIST_DIR='$(DIST_DIR)'" >&2; \
+		exit 1; \
+	fi; \
+	if [ -d "$(DIST_DIR)/Needlbar.app" ]; then \
+		app="$$(cd "$(DIST_DIR)" && pwd)/Needlbar.app"; \
+		if [ -x "$(LSREGISTER)" ]; then \
+			"$(LSREGISTER)" -u "$$app" || echo "clean-dist: lsregister -u failed for $$app" >&2; \
+		fi; \
+	fi; \
+	rm -rf "$(DIST_DIR)"
+
+# package then smoke, then clean-dist always, keeping the first failing exit code.
+# NEEDLBAR_TEAM_ID and the other package settings pass through the environment unchanged.
+verify-local:
+	@status=0; \
+	trap '$(MAKE) --no-print-directory clean-dist; exit 130' INT; \
+	trap '$(MAKE) --no-print-directory clean-dist; exit 143' TERM; \
+	{ $(MAKE) package && $(MAKE) smoke; } || status=$$?; \
+	trap - INT TERM; \
+	$(MAKE) --no-print-directory clean-dist || { [ $$status -ne 0 ] || status=$$?; }; \
+	exit $$status
