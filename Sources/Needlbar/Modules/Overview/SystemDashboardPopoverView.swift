@@ -787,10 +787,6 @@ public struct SystemDashboardPopoverView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Text("Live")
-                .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
-                .accessibilityLabel("Dashboard updates as metrics are collected")
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 8)
