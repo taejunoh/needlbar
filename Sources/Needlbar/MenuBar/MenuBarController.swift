@@ -591,13 +591,19 @@ public final class MenuBarController: NSObject {
 
         // The content takes its new height first, so it and the window change in the
         // same pass; a refused resize puts the old height back.
+        // Neither assignment animates: the window snaps, so the panel's frame and
+        // footer must not ease toward the new height afterwards.
         let previousHeight = layout.height
-        layout.height = proposedHeight
+        withTransaction(Transaction(animation: nil)) {
+            layout.height = proposedHeight
+        }
         if !panelPresenter.resize(
             to: NSSize(width: SystemDashboardPanelSizing.width, height: proposedHeight),
             anchoredAt: anchor
         ) {
-            layout.height = previousHeight
+            withTransaction(Transaction(animation: nil)) {
+                layout.height = previousHeight
+            }
         }
     }
 

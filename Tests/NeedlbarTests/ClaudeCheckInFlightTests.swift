@@ -48,10 +48,10 @@ struct ClaudeCheckInFlightTests {
         model.reproject(at: Self.now.addingTimeInterval(1))
         #expect(flag(model) == true, "the one-second tick must not drop it")
         model.update(
-            snapshot: snapshot, configuration: configuration, claudeCheckInFlight: true, loginStates: [:])
+            snapshot: snapshot, configuration: configuration, claudeAutomaticChecksOff: false, claudeCheckInFlight: true, loginStates: [:])
         model.reproject(at: Self.now.addingTimeInterval(2))
         #expect(flag(model) == true)
-        model.update(snapshot: snapshot, configuration: configuration, claudeCheckInFlight: false, loginStates: [:])
+        model.update(snapshot: snapshot, configuration: configuration, claudeAutomaticChecksOff: false, claudeCheckInFlight: false, loginStates: [:])
         model.reproject(at: Self.now.addingTimeInterval(3))
         #expect(flag(model) == false)
     }

@@ -74,11 +74,11 @@ struct DashboardLoginStateTests {
         model.reproject(at: Self.now.addingTimeInterval(1))
         #expect(title(model) == "Continue in browser…", "the one-second tick must not drop it")
         model.update(
-            snapshot: snapshot, configuration: configuration, claudeCheckInFlight: false,
+            snapshot: snapshot, configuration: configuration, claudeAutomaticChecksOff: false, claudeCheckInFlight: false,
             loginStates: [.codex: .refreshingQuota])
         model.reproject(at: Self.now.addingTimeInterval(2))
         #expect(title(model) == "Verifying…")
-        model.update(snapshot: snapshot, configuration: configuration, claudeCheckInFlight: false, loginStates: [:])
+        model.update(snapshot: snapshot, configuration: configuration, claudeAutomaticChecksOff: false, claudeCheckInFlight: false, loginStates: [:])
         #expect(title(model) == nil)
     }
 
@@ -109,6 +109,14 @@ struct DashboardLoginStateTests {
 
     @Test func theRowShowsContinueInBrowserDisabledWhileAwaitingTheBrowser() throws {
         try Self.hostedCodexRow([.codex: .awaitingBrowser]) { hosted in
+            #expect(hosted.buttons.contains("Continue in browser…"), "\(hosted.buttons)")
+            #expect(!hosted.buttons.contains("Sign in with ChatGPT"))
+            #expect(hosted.isButtonEnabled("Continue in browser…") == false)
+        }
+    }
+
+    @Test func theRowShowsContinueInBrowserDisabledWhileLaunching() throws {
+        try Self.hostedCodexRow([.codex: .launching]) { hosted in
             #expect(hosted.buttons.contains("Continue in browser…"), "\(hosted.buttons)")
             #expect(!hosted.buttons.contains("Sign in with ChatGPT"))
             #expect(hosted.isButtonEnabled("Continue in browser…") == false)

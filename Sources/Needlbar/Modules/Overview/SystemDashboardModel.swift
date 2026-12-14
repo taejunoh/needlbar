@@ -589,7 +589,7 @@ public final class SystemDashboardModel: ObservableObject {
     public func update(
         snapshot: CombinedUsageSnapshot,
         configuration: SystemMonitorConfiguration,
-        claudeAutomaticChecksOff: Bool = false,
+        claudeAutomaticChecksOff: Bool,
         claudeCheckInFlight: Bool,
         loginStates: [ProviderID: ProviderLoginState]
     ) {

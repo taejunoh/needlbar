@@ -374,14 +374,14 @@ import NeedlbarClaudeStatusLineSupport
 
     model.update(
         snapshot: dashboardFixtureSnapshot(capturedAt: start, providerUpdatedAt: start.addingTimeInterval(1)),
-        configuration: configuration, claudeCheckInFlight: false, loginStates: [:]
+        configuration: configuration, claudeAutomaticChecksOff: false, claudeCheckInFlight: false, loginStates: [:]
     )
     #expect(model.history.network.count == 1)
 
     for second in 1...60 {
         model.update(
             snapshot: dashboardFixtureSnapshot(capturedAt: start.addingTimeInterval(Double(second))),
-            configuration: configuration, claudeCheckInFlight: false, loginStates: [:]
+            configuration: configuration, claudeAutomaticChecksOff: false, claudeCheckInFlight: false, loginStates: [:]
         )
     }
 
@@ -407,7 +407,7 @@ import NeedlbarClaudeStatusLineSupport
             networkAvailability: .stale(lastSuccessfulAt: start),
             diskAvailability: .stale(lastSuccessfulAt: start)
         ),
-        configuration: configuration, claudeCheckInFlight: false, loginStates: [:]
+        configuration: configuration, claudeAutomaticChecksOff: false, claudeCheckInFlight: false, loginStates: [:]
     )
 
     #expect(model.history.network.count == 2)

@@ -1388,13 +1388,15 @@ struct MenuBarControllerTests {
             globalMouseDownMonitor: FakeGlobalMouseDownMonitor(),
             panelPresenter: FakeMenuPanelPresenter())
         await controller.startObserving()
-        func codexFailure() -> String? {
-            controller.dashboardProviderRows.first { $0.provider == .codex }?.loginFailureText
+        defer { controller.stopObserving() }
+        func codexRow() -> SystemDashboardPresentation.AIProvider? {
+            controller.dashboardProviderRows.first { $0.provider == .codex }
         }
+        func codexFailure() -> String? { codexRow()?.loginFailureText }
+        #expect(codexRow() != nil, "the dashboard model exists once observing starts")
         #expect(codexFailure() == nil)
         actions.connect(.codex)
         #expect(await eventually { codexFailure() == "CLI not found." })
-        controller.stopObserving()
     }
 
     @Test func withoutAPreferenceTheDashboardShowsNoPrompt() async throws {
