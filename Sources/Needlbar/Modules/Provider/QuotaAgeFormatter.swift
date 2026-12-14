@@ -14,4 +14,21 @@ enum QuotaAgeFormatter {
         if hours < 24 { return String(localized: "\(hours)h ago") }
         return String(localized: "\(hours / 24)d ago")
     }
+
+    /// The same age for VoiceOver, with whole words and the right plural: "just now",
+    /// "1 minute ago", "12 minutes ago", "3 hours ago", "2 days ago".
+    static func spokenText(since date: Date, now: Date) -> String {
+        let seconds = now.timeIntervalSince(date)
+        guard seconds.isFinite, seconds >= 60 else { return String(localized: "just now") }
+        let minutes = Int(seconds / 60)
+        if minutes < 60 {
+            return minutes == 1 ? String(localized: "1 minute ago") : String(localized: "\(minutes) minutes ago")
+        }
+        let hours = minutes / 60
+        if hours < 24 {
+            return hours == 1 ? String(localized: "1 hour ago") : String(localized: "\(hours) hours ago")
+        }
+        let days = hours / 24
+        return days == 1 ? String(localized: "1 day ago") : String(localized: "\(days) days ago")
+    }
 }

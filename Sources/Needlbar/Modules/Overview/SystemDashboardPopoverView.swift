@@ -503,7 +503,7 @@ public struct SystemDashboardPopoverView: View {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 claudeCaption(provider)
                 if let status = provider.statusText {
-                    StatusText(status, tone: .warning)
+                    StatusText(status, tone: .warning, showsSymbol: provider.statusShowsSymbolBesideCaption)
                 }
                 if let fable = fableOnCaptionLine {
                     Spacer(minLength: 8)
@@ -580,7 +580,8 @@ public struct SystemDashboardPopoverView: View {
         } else if let age = provider.compactQuotaAgeText {
             Text("\(provider.compactQuotaLabel) · \(age)")
                 .foregroundStyle(.secondary)
-                .help(provider.compactQuotaAgeHelp ?? "")
+                .accessibilityLabel(provider.compactQuotaAgeAccessibilityLabel ?? "\(provider.compactQuotaLabel) · \(age)")
+                .conditionalHelp(provider.compactQuotaAgeHelp)
         } else {
             Text(provider.compactQuotaLabel)
                 .foregroundStyle(.secondary)
@@ -838,4 +839,12 @@ public struct SystemDashboardPopoverView: View {
     }
 
     private static func percent(_ value: Double) -> String { "\(Int(value.rounded()))%" }
+}
+
+private extension View {
+    /// A tooltip only when there is one: `.help("")` still makes an empty tooltip.
+    @ViewBuilder
+    func conditionalHelp(_ text: String?) -> some View {
+        if let text { help(text) } else { self }
+    }
 }

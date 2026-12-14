@@ -202,11 +202,12 @@ struct ClaudeRowLayoutTests {
         let aged = try Self.height(Self.model(try Fixtures.claude(age: 3_600, now: now)), expanded: false)
         let failed = try Self.height(Self.model(try Fixtures.claude(
             age: 3_600, status: .error(message: "failed", lastSuccessfulAt: now.addingTimeInterval(-3_600)),
-            reason: .couldNotUpdateQuota, now: now)), expanded: false)
+            reason: .claudeCodeCheckFailed, now: now)), expanded: false)
         let off = try Self.height(
             Self.model(try Fixtures.claude(age: 3_600, now: now), checksOff: true), expanded: false)
         #expect(failed > aged, "Check now takes a line, and the reason another")
         #expect(off > aged, "the checks-off caption takes one beside Check now")
+        #expect(failed > off, "a failure takes the reason and its recovery line on top of the Check now row")
     }
 
     // MARK: - Fable

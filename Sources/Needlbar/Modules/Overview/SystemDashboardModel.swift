@@ -200,8 +200,14 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         public let compactQuotaAgeText: String?
         /// The reading's absolute time, for the age's tooltip.
         public let compactQuotaAgeHelp: String?
+        /// What VoiceOver says for the caption and its age: "Quota remaining, checked
+        /// 12 minutes ago"; nil when there is no age.
+        public let compactQuotaAgeAccessibilityLabel: String?
         /// The recovery line under the failure reason; nil when there is no reason.
         public let quotaFailureDetailText: String?
+        /// One warning symbol per line: a caption that carries its own leaves the usage
+        /// status beside it without one.
+        public var statusShowsSymbolBesideCaption: Bool { compactQuotaLabelTone == nil }
         public let showsCompactClaudeQuota: Bool
         /// Claude only. True: the compact row shows the check controls on the row.
         /// False: "Check now" is inside Quota details.
@@ -310,6 +316,7 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
             var loginState: ProviderLoginState = .idle
             if case .browserLogin = action { loginState = loginStates[provider] ?? .idle }
             let compactAge = isClaude ? texts.readingCheckedAt.map { QuotaAgeFormatter.text(since: $0, now: now) } : nil
+            let compactAgeSpoken = isClaude ? texts.readingCheckedAt.map { QuotaAgeFormatter.spokenText(since: $0, now: now) } : nil
             return AIProvider(
                 provider: provider,
                 value: Self.providerValue(preference.metric, snapshot: providerSnapshot, texts: texts),
@@ -327,7 +334,9 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
                 apiBillingAction: preference.apiBillingLinkVisible ? ProviderAPIBillingAction(provider: provider) : nil,
                 fable: Self.fableDetail(
                     provider: provider, metric: preference.metric, snapshot: providerSnapshot,
-                    failureReasonText: popover.fableFailureReasonText,
+                    // The compact row already shows the quota reason; Fable then falls
+                    // back to its own freshness words instead of repeating it.
+                    failureReasonText: popover.quotaFailureReasonText != nil ? nil : popover.fableFailureReasonText,
                     figureIsLastKnown: figureIsLastKnown, now: now),
                 quotaIsLastKnown: figureIsLastKnown,
                 // Claude's row names the percent again in its own line; another
@@ -346,6 +355,9 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
                 compactQuotaLabelTone: compactCaption.tone,
                 compactQuotaAgeText: compactAge,
                 compactQuotaAgeHelp: compactAge == nil ? nil : texts.lastCheckedText.map { "\(texts.observationLabel) \($0)" },
+                compactQuotaAgeAccessibilityLabel: compactAgeSpoken.map {
+                    String(localized: "\(compactCaption.label), checked \($0)")
+                },
                 quotaFailureDetailText: popover.quotaFailureReasonText == nil ? nil : popover.quotaFailureDetailText,
                 showsCompactClaudeQuota: provider == .claude && preference.metric == .remaining,
                 // Age alone does not bring the button back: with automatic checks on,

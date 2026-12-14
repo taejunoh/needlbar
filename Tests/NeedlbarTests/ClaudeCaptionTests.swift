@@ -38,6 +38,7 @@ struct ClaudeCaptionTests {
         #expect(row.compactQuotaLabelTone == nil)
         #expect(row.compactQuotaAgeText == "12m ago")
         #expect(row.compactQuotaAgeHelp == "Last checked \(Self.absolute(Self.now.addingTimeInterval(-12 * 60)))")
+        #expect(row.compactQuotaAgeAccessibilityLabel == "Quota remaining, checked 12 minutes ago")
         #expect(row.quotaFailureDetailText == nil)
     }
 
@@ -47,6 +48,7 @@ struct ClaudeCaptionTests {
         #expect(row.compactQuotaLabelTone == nil)
         #expect(row.compactQuotaAgeText == "3h ago")
         #expect(row.compactQuotaAgeHelp != nil)
+        #expect(row.compactQuotaAgeAccessibilityLabel == "Last known, checked 3 hours ago")
     }
 
     @Test func aStatusLineReadingSaysItWasReceivedLocally() throws {
@@ -83,7 +85,18 @@ struct ClaudeCaptionTests {
         #expect(row.compactQuotaLabelTone == .warning)
         #expect(row.compactQuotaAgeText == nil)
         #expect(row.compactQuotaAgeHelp == nil)
+        #expect(row.compactQuotaAgeAccessibilityLabel == nil)
         #expect(row.quotaFailureDetailText == ClaudeQuotaFailureReason.claudeCodeNotInstalled.detailText)
+    }
+
+    @Test func aSymbolOnTheCaptionLeavesTheUsageStatusWithoutOne() throws {
+        let snapshot = try Fixtures.claude(reason: .claudeCodeNotInstalled, hasQuota: false)
+        let failing = try Self.row(snapshot)
+        #expect(failing.compactQuotaLabelTone == .warning)
+        #expect(!failing.statusShowsSymbolBesideCaption, "one symbol per line")
+        let reading = try Self.row(try Fixtures.claude(age: 60))
+        #expect(reading.compactQuotaLabelTone == nil)
+        #expect(reading.statusShowsSymbolBesideCaption)
     }
 
     @Test func theFailureReasonBeatsTheCheckInFlight() throws {
@@ -187,6 +200,28 @@ struct QuotaAgeFormatterTests {
         #expect(text(23 * 3_600 + 3_599) == "23h ago")
     }
 
+    private func spoken(_ seconds: TimeInterval) -> String {
+        QuotaAgeFormatter.spokenText(since: now.addingTimeInterval(-seconds), now: now)
+    }
+
+    @Test func theSpokenFormSaysTheWholeUnitWithTheRightNumber() {
+        #expect(spoken(0) == "just now")
+        #expect(spoken(59) == "just now")
+        #expect(spoken(60) == "1 minute ago")
+        #expect(spoken(12 * 60) == "12 minutes ago")
+        #expect(spoken(59 * 60 + 59) == "59 minutes ago")
+        #expect(spoken(60 * 60) == "1 hour ago")
+        #expect(spoken(3 * 3_600) == "3 hours ago")
+        #expect(spoken(23 * 3_600 + 3_599) == "23 hours ago")
+        #expect(spoken(24 * 3_600) == "1 day ago")
+        #expect(spoken(2 * 86_400) == "2 days ago")
+    }
+
+    @Test func theSpokenFormReadsAFutureOrNotFiniteTimeAsJustNow() {
+        #expect(spoken(-30) == "just now")
+        #expect(QuotaAgeFormatter.spokenText(since: Date(timeIntervalSince1970: .nan), now: now) == "just now")
+    }
+
     @Test func aTimeInTheFutureOrNotFiniteReadsAsJustNow() {
         #expect(text(-30) == "just now")
         #expect(QuotaAgeFormatter.text(since: Date(timeIntervalSince1970: .nan), now: now) == "just now")
@@ -194,6 +229,14 @@ struct QuotaAgeFormatterTests {
 }
 
 // MARK: - As drawn
+
+extension AccessibilityHostedView {
+    /// How many accessibility items say `text` in their label or value: the reason must
+    /// be heard once, not once on the caption and again on Fable's line.
+    func mentions(_ text: String) -> Int {
+        items.filter { $0.label.contains(text) || $0.value.contains(text) }.count
+    }
+}
 
 @Suite(.serialized, .timeLimit(.minutes(1)))
 @MainActor
@@ -203,7 +246,7 @@ struct ClaudeCaptionViewTests {
     @Test func theCaptionCarriesTheAgeAndTheHeaderHasNoLiveLabel() throws {
         let now = Date()
         try ClaudeRowLayoutTests.hosted(try Fixtures.claude(age: 12 * 60, now: now), expanded: false) { hosted, _, _ in
-            #expect(hosted.staticTexts.contains("Quota remaining · 12m ago"), "\(hosted.staticTexts)")
+            #expect(hosted.staticTexts.contains("Quota remaining, checked 12 minutes ago"), "\(hosted.staticTexts)")
             #expect(!hosted.staticTexts.contains("Live"), "\(hosted.staticTexts)")
             #expect(!hosted.items.contains { $0.label.contains("Dashboard updates as metrics") })
         }
@@ -212,7 +255,7 @@ struct ClaudeCaptionViewTests {
     @Test func aLastKnownCaptionNamesItsAge() throws {
         let now = Date()
         try ClaudeRowLayoutTests.hosted(try Fixtures.claude(age: 3 * 3_600, now: now), expanded: false) { hosted, _, _ in
-            #expect(hosted.staticTexts.contains("Last known · 3h ago"), "\(hosted.staticTexts)")
+            #expect(hosted.staticTexts.contains("Last known, checked 3 hours ago"), "\(hosted.staticTexts)")
         }
     }
 
@@ -223,7 +266,7 @@ struct ClaudeCaptionViewTests {
         let detail = try #require(reason.detailText)
         for expanded in [false, true] {
             try ClaudeRowLayoutTests.hosted(snapshot, expanded: expanded) { hosted, _, _ in
-                #expect(hosted.staticTexts.filter { $0 == reason.displayText }.count == 1, "\(hosted.staticTexts)")
+                #expect(hosted.mentions(reason.displayText) == 1, "\(hosted.items)")
                 #expect(hosted.staticTexts.filter { $0 == detail }.count == 1, "\(hosted.staticTexts)")
                 let caption = try #require(ClaudeRowLayoutTests.index(hosted) { $0.value == reason.displayText || $0.label == reason.displayText })
                 let disclosure = try #require(ClaudeRowLayoutTests.index(hosted) { $0.role == "AXDisclosureTriangle" })
@@ -240,12 +283,26 @@ struct ClaudeCaptionViewTests {
             reason: reason, now: now)
         let detail = try #require(reason.detailText)
         try ClaudeRowLayoutTests.hosted(snapshot, expanded: true) { hosted, _, _ in
-            #expect(hosted.staticTexts.contains("Last known · 1h ago"), "\(hosted.staticTexts)")
-            #expect(hosted.staticTexts.filter { $0 == reason.displayText }.count == 1, "\(hosted.staticTexts)")
+            #expect(hosted.staticTexts.contains("Last known, checked 1 hour ago"), "\(hosted.staticTexts)")
+            #expect(hosted.mentions(reason.displayText) == 1, "\(hosted.items)")
             #expect(hosted.staticTexts.filter { $0 == detail }.count == 1, "\(hosted.staticTexts)")
             let reasonAt = try #require(ClaudeRowLayoutTests.index(hosted) { $0.value == reason.displayText || $0.label == reason.displayText })
             let disclosure = try #require(ClaudeRowLayoutTests.index(hosted) { $0.role == "AXDisclosureTriangle" })
             #expect(reasonAt < disclosure)
+        }
+    }
+
+    @Test func noFailureReasonIsHeardTwiceWhateverTheReadingAndStatusLine() throws {
+        typealias Check = ClaudeCheckNowActionTests
+        for statusLine in [nil, Check.recentStatusLine()] {
+            for reason in Check.allReasons {
+                let snapshot = try Check.claude(reason: reason, statusLine: statusLine)
+                for expanded in [false, true] {
+                    try ClaudeRowLayoutTests.hosted(snapshot, expanded: expanded) { hosted, _, _ in
+                        #expect(hosted.mentions(reason.displayText) <= 1, "\(reason) \(hosted.items)")
+                    }
+                }
+            }
         }
     }
 
