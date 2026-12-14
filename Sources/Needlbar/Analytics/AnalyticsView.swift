@@ -144,7 +144,7 @@ public struct AnalyticsView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Label(AnalyticsCompactPresentation.statusTitle(status), systemImage: "exclamationmark.triangle.fill")
                         .font(.system(size: 12))
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color.statusText(.warning))
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityLabel(status.text)
                         .help(status.text)
@@ -306,7 +306,7 @@ struct AnalyticsDashboardContent: View {
             if summary.unattributedTimestampCoverageIsIncomplete {
                 Label("Not a verified 30-day total", systemImage: "exclamationmark.triangle.fill")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.statusText(.warning))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
                     .background(Color.orange.opacity(0.14), in: Capsule())

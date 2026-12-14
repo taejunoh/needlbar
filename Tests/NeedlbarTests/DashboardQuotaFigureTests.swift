@@ -332,7 +332,7 @@ struct DashboardQuotaFigureTests {
             #expect(shown.filter { $0 == "Awaiting fresh reading" }.count == 1, "\(shown)")
             #expect(shown.filter { $0 == "Secondary · Awaiting fresh reading" }.count == 1, "\(shown)")
             #expect(shown.filter { $0 == "Last known" }.count == 1, "\(shown)")
-            #expect(shown.contains("· Stale"), "\(shown)")
+            #expect(shown.contains("Stale"), "\(shown)")
             #expect(shown.contains("Last checked \(text(checked))"), "\(shown)")
             #expect(!shown.contains { $0.hasPrefix("Last known ·") }, "\(shown)")
         }

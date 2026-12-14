@@ -98,17 +98,12 @@ struct OverviewWidgetView: View {
     }
 }
 
-/// Status text colours for the widget's full-colour mode. The widget extension cannot link
-/// the app's palette, so these repeat the app's fixed sRGB warning and error values.
+/// Status text colours for the widget's full-colour mode, read from the palette shared with
+/// the app (`WidgetStatusPalette`), so the two cannot drift.
 private enum WidgetStatusTint {
     static func color(for level: WidgetRemainingLevel, scheme: ColorScheme) -> Color {
-        switch (level, scheme) {
-        case (.critical, .dark): Color(.sRGB, red: 255 / 255, green: 154 / 255, blue: 144 / 255)
-        case (.critical, _): Color(.sRGB, red: 168 / 255, green: 35 / 255, blue: 28 / 255)
-        case (.low, .dark): Color(.sRGB, red: 255 / 255, green: 159 / 255, blue: 10 / 255)
-        case (.low, _): Color(.sRGB, red: 143 / 255, green: 68 / 255, blue: 0)
-        case (.normal, _): Color.primary
-        }
+        guard let rgb = WidgetStatusPalette.rgb(for: level, dark: scheme == .dark) else { return .primary }
+        return Color(.sRGB, red: Double(rgb.red) / 255, green: Double(rgb.green) / 255, blue: Double(rgb.blue) / 255)
     }
 
     static func symbol(for level: WidgetRemainingLevel) -> String {

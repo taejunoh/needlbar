@@ -40,6 +40,42 @@ public enum WidgetRemainingLevel: Equatable, Sendable {
 }
 
 
+/// An sRGB colour in whole 0...255 channels.
+public struct WidgetStatusRGB: Equatable, Sendable {
+    public let red: Int
+    public let green: Int
+    public let blue: Int
+
+    public init(_ red: Int, _ green: Int, _ blue: Int) {
+        self.red = red
+        self.green = green
+        self.blue = blue
+    }
+}
+
+/// The warning and error text colours, fixed sRGB so they do not drift with the OS system
+/// colours. The widget extension compiles this file and cannot link the app module, so this
+/// is the single place the literals live: the app's `StatusPalette` and the widget's tint
+/// both read them from here.
+public enum WidgetStatusPalette {
+    public static func warning(dark: Bool) -> WidgetStatusRGB {
+        dark ? WidgetStatusRGB(0xFF, 0x9F, 0x0A) : WidgetStatusRGB(0x8F, 0x44, 0x00)
+    }
+
+    public static func error(dark: Bool) -> WidgetStatusRGB {
+        dark ? WidgetStatusRGB(0xFF, 0x9A, 0x90) : WidgetStatusRGB(0xA8, 0x23, 0x1C)
+    }
+
+    /// Low is a warning and critical an error; a normal level has no status colour.
+    public static func rgb(for level: WidgetRemainingLevel, dark: Bool) -> WidgetStatusRGB? {
+        switch level {
+        case .low: warning(dark: dark)
+        case .critical: error(dark: dark)
+        case .normal: nil
+        }
+    }
+}
+
 /// What a quota column shows, before any text is made.
 public enum WidgetQuotaStatus: Equatable, Sendable {
     case fresh(WidgetQuotaHeadline)

@@ -1,0 +1,77 @@
+import AppKit
+import NeedlbarWidgetSupport
+import SwiftUI
+
+/// What a status line means. Error is a user action that failed ("Couldn't open...", a
+/// sign-in failure); everything else that needs attention is a warning.
+enum StatusTone: Equatable, Sendable {
+    case warning
+    case error
+
+    var symbolName: String {
+        switch self {
+        case .warning: "exclamationmark.triangle.fill"
+        case .error: "xmark.octagon.fill"
+        }
+    }
+}
+
+/// Fixed sRGB status text colours. System orange and red fail contrast on the light panel
+/// and system red fails on dark, and the system backgrounds differ by macOS version, so
+/// these do not follow the system colours. The literals live in `WidgetStatusPalette` so the
+/// widget, which cannot link this module, uses the same values.
+enum StatusPalette {
+    typealias RGB = WidgetStatusRGB
+
+    static func rgb(_ tone: StatusTone, dark: Bool) -> RGB {
+        switch tone {
+        case .warning: WidgetStatusPalette.warning(dark: dark)
+        case .error: WidgetStatusPalette.error(dark: dark)
+        }
+    }
+
+    static func nsColor(_ tone: StatusTone) -> NSColor {
+        NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            let rgb = rgb(tone, dark: isDark)
+            return NSColor(
+                srgbRed: CGFloat(rgb.red) / 255,
+                green: CGFloat(rgb.green) / 255,
+                blue: CGFloat(rgb.blue) / 255,
+                alpha: 1)
+        }
+    }
+}
+
+extension Color {
+    /// The adaptive text colour for a status line.
+    static func statusText(_ tone: StatusTone) -> Color {
+        Color(nsColor: StatusPalette.nsColor(tone))
+    }
+}
+
+/// A status line: a symbol and the text in one `Text`, in the tone's colour. It takes its
+/// font from the environment so each place keeps its size. One symbol per line.
+struct StatusText: View {
+    let text: String
+    let tone: StatusTone
+    let showsSymbol: Bool
+
+    init(_ text: String, tone: StatusTone, showsSymbol: Bool = true) {
+        self.text = text
+        self.tone = tone
+        self.showsSymbol = showsSymbol
+    }
+
+    var body: some View {
+        label
+            .foregroundStyle(Color.statusText(tone))
+            .accessibilityLabel(text)
+    }
+
+    private var label: Text {
+        showsSymbol
+            ? Text("\(Image(systemName: tone.symbolName)) \(text)")
+            : Text(verbatim: text)
+    }
+}

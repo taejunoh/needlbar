@@ -504,8 +504,7 @@ public struct SystemDashboardPopoverView: View {
                 Text(provider.compactQuotaLabel)
                     .foregroundStyle(.secondary)
                 if let status = provider.statusText {
-                    Text("· \(status)")
-                        .foregroundStyle(.orange)
+                    StatusText(status, tone: .warning)
                 }
                 if let fable = fableOnCaptionLine {
                     Spacer(minLength: 8)
@@ -535,10 +534,8 @@ public struct SystemDashboardPopoverView: View {
             if let action = provider.action,
                case .openClaudeUsage = action,
                claudeUsageState.showsFailure {
-                Text(claudeUsageState.failureMessage)
+                StatusText(claudeUsageState.failureMessage, tone: .error)
                     .font(.caption2)
-                    .foregroundStyle(.orange)
-                    .accessibilityLabel(claudeUsageState.failureMessage)
             }
 
             if let fable = fableOnOwnLine {
@@ -551,7 +548,7 @@ public struct SystemDashboardPopoverView: View {
                         }
                     }
                     .foregroundStyle(
-                        fableSharesCaptionState || fable.statusText == nil ? Color.secondary : Color.orange)
+                        fableSharesCaptionState || fable.statusText == nil ? Color.secondary : Color.statusText(.warning))
                     Spacer(minLength: 8)
                     DashboardMetricText(value: .init("\(fable.remaining) remaining"))
                 }
@@ -586,10 +583,8 @@ public struct SystemDashboardPopoverView: View {
                     }
                 }
                 if provider.claudeUsageLinkInDetails, claudeUsageState.showsFailure {
-                    Text(claudeUsageState.failureMessage)
+                    StatusText(claudeUsageState.failureMessage, tone: .error)
                         .font(.caption2)
-                        .foregroundStyle(.orange)
-                        .accessibilityLabel(claudeUsageState.failureMessage)
                 }
                 if let action = provider.apiBillingAction {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -605,10 +600,8 @@ public struct SystemDashboardPopoverView: View {
                     }
                     .font(.caption)
                     if billingState.showsFailure(for: action.provider) {
-                        Text(billingState.failureMessage)
+                        StatusText(billingState.failureMessage, tone: .error)
                             .font(.caption2)
-                            .foregroundStyle(.orange)
-                            .accessibilityLabel(billingState.failureMessage)
                         Button("Retry") { performAPIBillingAction(action) }
                             .buttonStyle(.borderless)
                             .font(.caption)
@@ -651,8 +644,7 @@ public struct SystemDashboardPopoverView: View {
                 Text(provider.caption)
                     .foregroundStyle(.secondary)
                 if let status = provider.statusText {
-                    Text("· \(status)")
-                        .foregroundStyle(.orange)
+                    StatusText(status, tone: .warning)
                 }
             }
             .font(.caption2)
@@ -690,10 +682,8 @@ public struct SystemDashboardPopoverView: View {
             if let action = provider.action,
                case .openClaudeUsage = action,
                claudeUsageState.showsFailure {
-                Text(claudeUsageState.failureMessage)
+                StatusText(claudeUsageState.failureMessage, tone: .error)
                     .font(.caption2)
-                    .foregroundStyle(.orange)
-                    .accessibilityLabel(claudeUsageState.failureMessage)
             }
             claudeCheckControls(provider)
             if let action = provider.apiBillingAction {
@@ -707,10 +697,8 @@ public struct SystemDashboardPopoverView: View {
                 }
                 .font(.caption)
                 if billingState.showsFailure(for: action.provider) {
-                    Text(billingState.failureMessage)
+                    StatusText(billingState.failureMessage, tone: .error)
                         .font(.caption2)
-                        .foregroundStyle(.orange)
-                        .accessibilityLabel(billingState.failureMessage)
                     Button("Retry") { performAPIBillingAction(action) }
                         .buttonStyle(.borderless)
                         .font(.caption)
@@ -726,9 +714,11 @@ public struct SystemDashboardPopoverView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 if let status = fable.statusText {
-                    Text("\(fable.isLastKnown ? "Last known · " : "")\(fable.resetCaption) · \(status)")
-                        .font(.caption2)
-                        .foregroundStyle(.orange)
+                    StatusText(
+                        "\(fable.isLastKnown ? "Last known · " : "")\(fable.resetCaption) · \(status)",
+                        tone: .warning
+                    )
+                    .font(.caption2)
                 } else {
                     Text("\(fable.isLastKnown ? "Last known · " : "")\(fable.resetCaption)")
                         .font(.caption2)

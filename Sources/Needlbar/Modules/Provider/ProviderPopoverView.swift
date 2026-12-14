@@ -296,10 +296,8 @@ public struct ProviderPopoverView: View {
                     }
                 }
                 if claudeUsageOpenFailed {
-                    Text("Couldn't open Claude usage. Try again.")
+                    StatusText("Couldn't open Claude usage. Try again.", tone: .error)
                         .font(.caption)
-                        .foregroundStyle(.orange)
-                        .accessibilityLabel("Couldn't open Claude usage. Try again.")
                 }
             }
         }

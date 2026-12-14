@@ -76,8 +76,8 @@ struct SettingsRAMInformationView: View {
     private var pressureColor: Color {
         switch value.pressure {
         case "normal": .green
-        case "warning": .orange
-        case "critical": .red
+        case "warning": Color.statusText(.warning)
+        case "critical": Color.statusText(.error)
         default: .secondary
         }
     }

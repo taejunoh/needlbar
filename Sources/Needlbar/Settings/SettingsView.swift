@@ -358,10 +358,8 @@ public struct SettingsView: View {
                     ClaudeQuotaReasonLines(reason: reason, detail: claudeQuotaPresentation.value.quotaFailureDetailText)
                 }
                 if claudeUsageState.showsFailure {
-                    Text("Couldn't open Claude usage. Try again.")
+                    StatusText("Couldn't open Claude usage. Try again.", tone: .error)
                         .font(.caption)
-                        .foregroundStyle(.orange)
-                        .accessibilityLabel("Couldn't open Claude usage. Try again.")
                 }
             }
             Spacer()
@@ -422,8 +420,8 @@ public struct SettingsView: View {
                     }
                 }
                 if let claudeStatusLineError {
-                    Text(claudeStatusLineError)
-                        .font(.caption).foregroundStyle(.orange)
+                    StatusText(claudeStatusLineError, tone: .error)
+                        .font(.caption)
                 }
             }
             .padding(.top, 12)
