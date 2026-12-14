@@ -186,6 +186,29 @@ struct WidgetOverviewPresentationTests {
     }
 
     @Test
+    func aLowOrCriticalColumnNamesItsLevelInWordsAndInTheSpokenLabel() throws {
+        func shown(_ remaining: Double, age: TimeInterval = minute, resetIn: TimeInterval = day) throws -> WidgetQuotaColumn {
+            column(.claude, try overview(claude: quota(.claude, age: age, headline: weekly(remaining, resetIn: resetIn))))
+        }
+        #expect(try shown(19).levelText == "Low")
+        #expect(try shown(19).accessibilityLabel.hasSuffix(", low"))
+        #expect(try shown(9).levelText == "Critical")
+        #expect(try shown(9).accessibilityLabel.hasSuffix(", critical"))
+        #expect(try shown(20).levelText == nil)
+        #expect(try shown(20).accessibilityLabel.hasSuffix(", low") == false)
+        // A reading past its reset says nothing about the level.
+        let dimmed = try shown(5, resetIn: -1)
+        #expect(dimmed.isDimmed)
+        #expect(dimmed.levelText == nil)
+        #expect(dimmed.accessibilityLabel.contains("critical") == false)
+    }
+
+    @Test
+    func aColumnWithoutAFigureHasNoLevelText() throws {
+        #expect(column(.claude, try overview()).levelText == nil)
+    }
+
+    @Test
     func aNonFiniteValueIsUnavailableWithoutReachingTheConversion() throws {
         // A validated projection never carries these, so the row is built directly.
         for bad in [Double.nan, .infinity, -.infinity] {

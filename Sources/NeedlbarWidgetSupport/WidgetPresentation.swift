@@ -29,12 +29,13 @@ public enum WidgetCountdown: Equatable, Sendable {
     }
 }
 
-/// The colour of a shown percent. A column without a value has no level and no colour.
+/// The level of a shown percent. A column without a value has no level. The widget marks
+/// low and critical with a word and a symbol as well as colour.
 public enum WidgetRemainingLevel: Equatable, Sendable {
     case normal
-    /// Below 20 percent: system orange.
+    /// Below 20 percent.
     case low
-    /// Below 10 percent: system red.
+    /// Below 10 percent.
     case critical
 }
 
@@ -53,8 +54,8 @@ public enum WidgetQuotaStatus: Equatable, Sendable {
 public struct WidgetFableText: Equatable, Sendable {
     /// `Fable 71%`, or `Fable —` once Fable's own reset has passed.
     public let text: String
-    /// The level of the shown percent, or `nil` for the dash. Low is orange and critical is
-    /// red; anything else uses the secondary colour.
+    /// The level of the shown percent, or `nil` for the dash. Low and critical are drawn
+    /// semibold in the primary colour; anything else uses the secondary colour.
     public let level: WidgetRemainingLevel?
 }
 
@@ -74,6 +75,18 @@ public struct WidgetQuotaColumn: Equatable, Sendable {
     /// `nil` hides the text: no Fable value, or the column shows no figure.
     public let fable: WidgetFableText?
     public let accessibilityLabel: String
+
+    /// `Low` or `Critical`, so the level never rests on colour alone. `nil` when the level
+    /// is normal, there is no figure, or the reading is dimmed (a reading past its reset
+    /// must not say `Critical`).
+    public var levelText: String? {
+        guard !isDimmed else { return nil }
+        switch level {
+        case .low: return "Low"
+        case .critical: return "Critical"
+        case .normal, nil: return nil
+        }
+    }
 
     init(
         title: String,
@@ -284,17 +297,25 @@ public enum WidgetPresentation {
         // Reached only when the column shows a figure, so Fable never sits beside a dash.
         // The row type already refuses Fable on Codex; the check keeps that true here too.
         let fable = provider == .claude ? fableReadout(row?.fable, now: now) : nil
+        let level = remainingLevel(percent: percent)
+        let spokenLevel: String
+        switch (isDimmed, level) {
+        case (false, .low): spokenLevel = ", low"
+        case (false, .critical): spokenLevel = ", critical"
+        default: spokenLevel = ""
+        }
         return WidgetQuotaColumn(
             title: title,
             figure: "\(percent)%",
             fraction: min(max(headline.remainingPercent, 0), 100) / 100,
-            level: remainingLevel(percent: percent),
+            level: level,
             isDimmed: isDimmed,
             detail: detail,
             compactDetail: compactDetail,
             fable: fable?.text,
             accessibilityLabel: "\(title), \(percent) percent remaining, \(spokenDetail)"
                 + (fable.map { ", \($0.spoken)" } ?? "")
+                + spokenLevel
         )
     }
 

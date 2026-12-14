@@ -78,8 +78,8 @@ struct OverviewWidgetView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 14) {
-                QuotaColumnView(column: column(.claude), accent: .orange)
-                QuotaColumnView(column: column(.codex), accent: .blue)
+                QuotaColumnView(column: column(.claude))
+                QuotaColumnView(column: column(.codex))
             }
             Spacer(minLength: 0)
             if let footer = WidgetPresentation.todayFooter(entry.projection, now: entry.date) {
@@ -98,24 +98,41 @@ struct OverviewWidgetView: View {
     }
 }
 
-private struct QuotaColumnView: View {
-    let column: WidgetQuotaColumn
-    let accent: Color
-
-    private var warning: Color? {
-        switch column.level {
-        case .critical: .red
-        case .low: .orange
-        case .normal, nil: nil
+/// Status text colours for the widget's full-colour mode. The widget extension cannot link
+/// the app's palette, so these repeat the app's fixed sRGB warning and error values.
+private enum WidgetStatusTint {
+    static func color(for level: WidgetRemainingLevel, scheme: ColorScheme) -> Color {
+        switch (level, scheme) {
+        case (.critical, .dark): Color(.sRGB, red: 255 / 255, green: 154 / 255, blue: 144 / 255)
+        case (.critical, _): Color(.sRGB, red: 168 / 255, green: 35 / 255, blue: 28 / 255)
+        case (.low, .dark): Color(.sRGB, red: 255 / 255, green: 159 / 255, blue: 10 / 255)
+        case (.low, _): Color(.sRGB, red: 143 / 255, green: 68 / 255, blue: 0)
+        case (.normal, _): Color.primary
         }
     }
 
-    private func fableColor(_ level: WidgetRemainingLevel?) -> Color {
-        switch level {
-        case .critical: return .red
-        case .low: return .orange
-        case .normal, nil: return .secondary
+    static func symbol(for level: WidgetRemainingLevel) -> String {
+        level == .critical ? "xmark.octagon.fill" : "exclamationmark.triangle.fill"
+    }
+}
+
+private struct QuotaColumnView: View {
+    let column: WidgetQuotaColumn
+
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// The tint for the low or critical mark and the bar. Only full colour tints; the word
+    /// and symbol carry the meaning in every other rendering mode.
+    private var levelTint: Color {
+        guard renderingMode == .fullColor, column.levelText != nil, let level = column.level else {
+            return .primary
         }
+        return WidgetStatusTint.color(for: level, scheme: colorScheme)
+    }
+
+    private func isElevated(_ level: WidgetRemainingLevel?) -> Bool {
+        level == .low || level == .critical
     }
 
     private var figure: some View {
@@ -124,7 +141,7 @@ private struct QuotaColumnView: View {
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            .foregroundStyle(warning ?? Color.primary)
+            .foregroundStyle(.primary)
             .opacity(column.isDimmed ? 0.45 : 1)
     }
 
@@ -132,7 +149,8 @@ private struct QuotaColumnView: View {
         Text(text)
             .font(.caption)
             .monospacedDigit()
-            .foregroundStyle(fableColor(level))
+            .fontWeight(isElevated(level) ? .semibold : .regular)
+            .foregroundStyle(isElevated(level) ? Color.primary : Color.secondary)
             .fixedSize()
     }
 
@@ -180,12 +198,31 @@ private struct QuotaColumnView: View {
         }
     }
 
+    @ViewBuilder
+    private var levelMark: some View {
+        if let word = column.levelText, let level = column.level {
+            HStack(spacing: 2) {
+                Image(systemName: WidgetStatusTint.symbol(for: level))
+                Text(word)
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(levelTint)
+            .lineLimit(1)
+            .fixedSize()
+            .widgetAccentable()
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(column.title)
-                .font(.headline)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(column.title)
+                    .font(.headline)
+                Spacer(minLength: 0)
+                levelMark
+            }
             figureRow
-            QuotaBar(fraction: column.fraction, fill: warning ?? accent)
+            QuotaBar(fraction: column.fraction, fill: levelTint, isAccentable: column.levelText != nil)
                 .opacity(column.isDimmed ? 0.45 : 1)
             caption
         }
@@ -198,6 +235,7 @@ private struct QuotaColumnView: View {
 private struct QuotaBar: View {
     let fraction: Double?
     let fill: Color
+    let isAccentable: Bool
 
     var body: some View {
         GeometryReader { proxy in
@@ -207,6 +245,7 @@ private struct QuotaBar: View {
                     Capsule()
                         .fill(fill)
                         .frame(width: proxy.size.width * min(max(fraction, 0), 1))
+                        .widgetAccentable(isAccentable)
                 }
             }
         }
