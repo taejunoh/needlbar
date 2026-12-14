@@ -1331,6 +1331,37 @@ struct MenuBarControllerTests {
         #expect(controller.dashboardShowsClaudeCheckInFlight, "the first model is built from the actions' flag")
     }
 
+    @Test func theDashboardSignInRowFollowsTheLoginStatesWhileObserving() async {
+        let defaults = freshMenuBarDefaults()
+        let store = ProviderSnapshotStore()
+        await store.markQuotaFailure(for: .codex, status: .requiresAuthentication)
+        // A resolver that finds no CLI fails the sign-in at once, so nothing is launched.
+        let coordinator = ProviderLoginCoordinator(resolver: NoCLIResolver(), refreshQuota: { _ in false })
+        let actions = SettingsActions(
+            loginCoordinator: coordinator,
+            snapshotExportController: SnapshotExportController(
+                captureSource: ProviderSnapshotStore(), savePanelPresenter: NoSavePanelPresenter(),
+                coreExportAction: DefaultCoreExportAction(), captureClock: Date.init))
+        let preferences = QuotaNotificationPreferences(defaults: defaults)
+        let controller = MenuBarController(
+            configuration: ModuleConfiguration(defaults: defaults),
+            snapshotStore: store,
+            actions: actions,
+            notificationPreferences: preferences,
+            notificationService: QuotaNotificationService(store: store, preferences: preferences),
+            statusItemFactory: FakeStatusItemFactory(),
+            globalMouseDownMonitor: FakeGlobalMouseDownMonitor(),
+            panelPresenter: FakeMenuPanelPresenter())
+        await controller.startObserving()
+        func codexFailure() -> String? {
+            controller.dashboardProviderRows.first { $0.provider == .codex }?.loginFailureText
+        }
+        #expect(codexFailure() == nil)
+        actions.connect(.codex)
+        #expect(await eventually { codexFailure() == "CLI not found." })
+        controller.stopObserving()
+    }
+
     @Test func withoutAPreferenceTheDashboardShowsNoPrompt() async throws {
         let presenter = FakeMenuPanelPresenter()
         let controller = makeMenuBarController(
@@ -1369,6 +1400,17 @@ private func freshMenuBarDefaults() -> UserDefaults {
     let defaults = UserDefaults(suiteName: suiteName)!
     defaults.removePersistentDomain(forName: suiteName)
     return defaults
+}
+
+private struct NoCLIResolver: ProviderLoginCommandResolving {
+    func command(for provider: ProviderID) throws -> ProviderLoginCommand {
+        throw ProviderLoginCommandResolutionError.cliNotInstalled
+    }
+}
+
+@MainActor
+private final class NoSavePanelPresenter: SavePanelPresenter {
+    func selectDestination(defaultFilename _: String) -> URL? { nil }
 }
 
 @MainActor

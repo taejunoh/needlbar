@@ -163,6 +163,12 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         public let quotaStatus: PresentationFreshness
         public let statusText: String?
         public let action: ProviderAuthenticationAction?
+        /// While a sign-in runs for a row whose action is a browser login: the
+        /// title of its disabled button. Nil otherwise, which leaves it enabled.
+        public let loginProgressTitle: String?
+        /// A failed sign-in's copy, shown under the caption in the error style.
+        /// Nil when there is none, and after the user cancelled.
+        public let loginFailureText: String?
         /// Claude only. The row exists only while Claude is visible on the dashboard,
         /// and the action does not depend on the quota state.
         public let checkNowAction: ClaudeCheckNowAction?
@@ -218,6 +224,7 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         configuration: SystemMonitorConfiguration,
         claudeAutomaticChecksOff: Bool = false,
         claudeCheckInFlight: Bool = false,
+        loginStates: [ProviderID: ProviderLoginState] = [:],
         now: Date = .now
     ) {
         let system = snapshot.system
@@ -299,6 +306,9 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
                 isClaude: isClaude, hasReading: figure.reading != nil, isLastKnown: figureIsLastKnown,
                 failureReason: popover.quotaFailureReasonText, checkInFlight: claudeCheckInFlight,
                 awaitsFreshReading: texts.awaitingText != nil, snapshot: providerSnapshot)
+            let action = popover.authenticationAction
+            var loginState: ProviderLoginState = .idle
+            if case .browserLogin = action { loginState = loginStates[provider] ?? .idle }
             let compactAge = isClaude ? texts.readingCheckedAt.map { QuotaAgeFormatter.text(since: $0, now: now) } : nil
             return AIProvider(
                 provider: provider,
@@ -309,7 +319,9 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
                 usageStatus: usageStatus,
                 quotaStatus: quotaStatus,
                 statusText: statusText,
-                action: popover.authenticationAction,
+                action: action,
+                loginProgressTitle: ProviderLoginCopy.progressButtonTitle(for: loginState),
+                loginFailureText: ProviderLoginCopy.dashboardFailureLine(for: loginState),
                 checkNowAction: provider == .claude ? .checkNow(isInFlight: claudeCheckInFlight) : nil,
                 automaticChecksPrompt: provider == .claude && claudeAutomaticChecksOff ? .turnOn : nil,
                 apiBillingAction: preference.apiBillingLinkVisible ? ProviderAPIBillingAction(provider: provider) : nil,
@@ -540,20 +552,23 @@ public final class SystemDashboardModel: ObservableObject {
     private var latestConfiguration: SystemMonitorConfiguration
     private var latestClaudeAutomaticChecksOff: Bool
     private var latestClaudeCheckInFlight: Bool
+    private var latestLoginStates: [ProviderID: ProviderLoginState]
 
     public init(
         snapshot: CombinedUsageSnapshot,
         configuration: SystemMonitorConfiguration,
         claudeAutomaticChecksOff: Bool = false,
-        claudeCheckInFlight: Bool = false
+        claudeCheckInFlight: Bool = false,
+        loginStates: [ProviderID: ProviderLoginState] = [:]
     ) {
         latestSnapshot = snapshot
         latestConfiguration = configuration
         latestClaudeAutomaticChecksOff = claudeAutomaticChecksOff
         latestClaudeCheckInFlight = claudeCheckInFlight
+        latestLoginStates = loginStates
         presentation = SystemDashboardPresentation(
             snapshot: snapshot, configuration: configuration, claudeAutomaticChecksOff: claudeAutomaticChecksOff,
-            claudeCheckInFlight: claudeCheckInFlight)
+            claudeCheckInFlight: claudeCheckInFlight, loginStates: loginStates)
         var initialHistory = SystemDashboardHistory()
         initialHistory.append(snapshot.system)
         history = initialHistory
@@ -563,15 +578,17 @@ public final class SystemDashboardModel: ObservableObject {
         snapshot: CombinedUsageSnapshot,
         configuration: SystemMonitorConfiguration,
         claudeAutomaticChecksOff: Bool = false,
-        claudeCheckInFlight: Bool
+        claudeCheckInFlight: Bool,
+        loginStates: [ProviderID: ProviderLoginState]
     ) {
         latestSnapshot = snapshot
         latestConfiguration = configuration
         latestClaudeAutomaticChecksOff = claudeAutomaticChecksOff
         latestClaudeCheckInFlight = claudeCheckInFlight
+        latestLoginStates = loginStates
         presentation = SystemDashboardPresentation(
             snapshot: snapshot, configuration: configuration, claudeAutomaticChecksOff: claudeAutomaticChecksOff,
-            claudeCheckInFlight: claudeCheckInFlight)
+            claudeCheckInFlight: claudeCheckInFlight, loginStates: loginStates)
         history.append(snapshot.system)
     }
 
@@ -579,7 +596,7 @@ public final class SystemDashboardModel: ObservableObject {
         presentation = SystemDashboardPresentation(
             snapshot: latestSnapshot, configuration: latestConfiguration,
             claudeAutomaticChecksOff: latestClaudeAutomaticChecksOff,
-            claudeCheckInFlight: latestClaudeCheckInFlight, now: now)
+            claudeCheckInFlight: latestClaudeCheckInFlight, loginStates: latestLoginStates, now: now)
     }
 }
 

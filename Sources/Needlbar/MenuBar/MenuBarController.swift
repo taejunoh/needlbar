@@ -112,6 +112,7 @@ public final class MenuBarController: NSObject {
     private let actions: SettingsActions
     private var claudeAutomaticChecksObservation: AnyCancellable?
     private var claudeCheckInFlightObservation: AnyCancellable?
+    private var loginStatesObservation: AnyCancellable?
     private var statusItem: (any StatusItemHandle)?
     private var deepLinkStatusItem: (any StatusItemHandle)?
     private var cachedCombinedSnapshot: CombinedUsageSnapshot
@@ -143,6 +144,8 @@ public final class MenuBarController: NSObject {
     var dashboardShowsClaudeCheckInFlight: Bool {
         dashboardModel?.presentation.ai.contains { $0.checkNowAction?.isInFlight == true } ?? false
     }
+    /// The provider rows the dashboard model currently carries.
+    var dashboardProviderRows: [SystemDashboardPresentation.AIProvider] { dashboardModel?.presentation.ai ?? [] }
     /// Whether the dashboard model currently carries the automatic checks prompt.
     var dashboardShowsClaudeAutomaticChecksPrompt: Bool {
         dashboardModel?.presentation.ai.contains { $0.automaticChecksPrompt != nil } ?? false
@@ -306,6 +309,13 @@ public final class MenuBarController: NSObject {
                 self.reconcile(using: self.cachedCombinedSnapshot)
             }
         }
+        // The Codex row's sign-in button follows the sign-in state.
+        loginStatesObservation = actions.$loginStates.dropFirst().sink { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.observationGeneration == generation else { return }
+                self.reconcile(using: self.cachedCombinedSnapshot)
+            }
+        }
         if let providerUpdates {
             providerObservationTask = Task { @MainActor [weak self] in
                 for await snapshots in providerUpdates {
@@ -333,6 +343,7 @@ public final class MenuBarController: NSObject {
         combinedObservationTask = nil
         claudeAutomaticChecksObservation = nil
         claudeCheckInFlightObservation = nil
+        loginStatesObservation = nil
         if let configurationObserver {
             NotificationCenter.default.removeObserver(configurationObserver)
             self.configurationObserver = nil
@@ -372,12 +383,14 @@ public final class MenuBarController: NSObject {
             dashboardModel.update(
                 snapshot: snapshot, configuration: monitorConfiguration,
                 claudeAutomaticChecksOff: claudeAutomaticChecksOff,
-                claudeCheckInFlight: actions.claudeCheckInFlight)
+                claudeCheckInFlight: actions.claudeCheckInFlight,
+                loginStates: actions.loginStates)
         } else {
             dashboardModel = SystemDashboardModel(
                 snapshot: snapshot, configuration: monitorConfiguration,
                 claudeAutomaticChecksOff: claudeAutomaticChecksOff,
-                claudeCheckInFlight: actions.claudeCheckInFlight)
+                claudeCheckInFlight: actions.claudeCheckInFlight,
+                loginStates: actions.loginStates)
         }
         resizeDisplayedDashboardIfNeeded()
         let item: any StatusItemHandle
@@ -445,7 +458,8 @@ public final class MenuBarController: NSObject {
             model = SystemDashboardModel(
                 snapshot: snapshot, configuration: monitorConfiguration,
                 claudeAutomaticChecksOff: claudeAutomaticChecksOff,
-                claudeCheckInFlight: actions.claudeCheckInFlight)
+                claudeCheckInFlight: actions.claudeCheckInFlight,
+                loginStates: actions.loginStates)
             dashboardModel = model
         }
         displayedBillingState = .init()

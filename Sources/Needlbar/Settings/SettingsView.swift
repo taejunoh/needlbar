@@ -535,38 +535,12 @@ public struct SettingsView: View {
     }
 
     private func isLoginInFlight(for provider: ProviderID) -> Bool {
-        switch actions.loginState(for: provider) {
-        case .launching, .awaitingBrowser, .refreshingQuota:
-            true
-        case .idle, .connected, .failed:
-            false
-        }
+        ProviderLoginCopy.isInProgress(actions.loginState(for: provider))
     }
 
     private func loginStatusCopy(for provider: ProviderID) -> String {
-        switch actions.loginState(for: provider) {
-        case .idle:
-            "Sign in opens the provider's browser flow."
-        case .launching:
-            "Starting sign-in…"
-        case .awaitingBrowser:
-            "Continue sign-in in your browser."
-        case .refreshingQuota:
-            "Verifying quota…"
-        case .connected:
-            "Connected."
-        case let .failed(failure):
-            switch failure {
-            case .cliNotInstalled: "CLI not found."
-            case .launchFailed: "Login could not start."
-            case .cancelled: "Login cancelled."
-            case .timedOut: "Login timed out."
-            case .providerRejected, .unsupportedProvider: "Login incomplete."
-            case .verificationFailed: "Could not verify the connection."
-            }
-        }
+        ProviderLoginCopy.statusLine(for: actions.loginState(for: provider))
     }
-
 }
 
 private extension MenuModuleID {

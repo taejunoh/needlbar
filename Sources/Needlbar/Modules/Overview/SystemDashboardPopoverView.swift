@@ -653,8 +653,9 @@ public struct SystemDashboardPopoverView: View {
                 Spacer(minLength: 8)
                 DashboardMetricText(value: .init(provider.value))
                 if let action = provider.action {
-                    let visibleTitle = Self.visibleActionTitle(for: action)
-                    let identityTitle = Self.accessibilityActionTitle(for: action)
+                    let progressTitle = provider.loginProgressTitle
+                    let visibleTitle = progressTitle ?? Self.visibleActionTitle(for: action)
+                    let identityTitle = progressTitle ?? Self.accessibilityActionTitle(for: action)
                     Button(visibleTitle) {
                         if case .openClaudeUsage = action {
                             performClaudeUsageAction()
@@ -664,6 +665,7 @@ public struct SystemDashboardPopoverView: View {
                     }
                         .buttonStyle(.borderless)
                         .font(.caption)
+                        .disabled(progressTitle != nil)
                         .help(identityTitle)
                         .accessibilityLabel(identityTitle)
                 }
@@ -676,6 +678,10 @@ public struct SystemDashboardPopoverView: View {
                 }
             }
             .font(.caption2)
+            if let failure = provider.loginFailureText {
+                StatusText(failure, tone: .error)
+                    .font(.caption2)
+            }
             if let awaiting = provider.quotaAwaitingText {
                 Text(awaiting)
                     .font(.caption2)

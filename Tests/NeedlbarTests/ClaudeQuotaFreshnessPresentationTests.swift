@@ -192,7 +192,7 @@ private final class TwoFrameQuotaClock: ClockLike, @unchecked Sendable {
         configuration.dashboardVisibleModules = [.ai]
         configuration.ai[.codex]?.dashboardVisible = false
         settings.update(snapshot: latest, now: now)
-        dashboard.update(snapshot: latest, configuration: configuration, claudeCheckInFlight: false)
+        dashboard.update(snapshot: latest, configuration: configuration, claudeCheckInFlight: false, loginStates: [:])
         settings.reproject(at: now.addingTimeInterval(1_200))
         dashboard.reproject(at: now.addingTimeInterval(1_200))
         #expect(settings.value.quotaIsLastKnown)
@@ -297,7 +297,7 @@ private final class TwoFrameQuotaClock: ClockLike, @unchecked Sendable {
             let cleared = CombinedUsageSnapshot(system: nil, providers: providers, capturedAt: now, systemAvailability: [:])
             await MainActor.run {
                 settings.update(snapshot: cleared, now: now)
-                dashboard.update(snapshot: cleared, configuration: .init(), claudeCheckInFlight: false)
+                dashboard.update(snapshot: cleared, configuration: .init(), claudeCheckInFlight: false, loginStates: [:])
             }
         }
         var values: [String?] = []
