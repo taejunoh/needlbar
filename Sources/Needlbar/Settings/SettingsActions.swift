@@ -92,7 +92,7 @@ public final class SettingsActions: ObservableObject {
 
     /// Applies one Claude quota attempt event to the in-flight state. The slot is
     /// matched by attempt id, so a stale completion cannot clear a newer attempt.
-    public func recordClaudeCheckEvent(_ event: QuotaAttemptEvent) {
+    func recordClaudeCheckEvent(_ event: QuotaAttemptEvent) {
         claudeCheckActivity.record(event)
         if claudeCheckInFlight != claudeCheckActivity.isInFlight {
             claudeCheckInFlight = claudeCheckActivity.isInFlight

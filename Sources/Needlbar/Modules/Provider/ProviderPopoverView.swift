@@ -42,7 +42,9 @@ public struct ClaudeCheckNowAction: Equatable, Sendable {
 }
 
 /// The label of the Check now button. Both states sit in one ZStack and only
-/// their opacity changes, so the button keeps one width in either state.
+/// their opacity changes, so the button keeps one width in either state. The
+/// spinner exists only while a check runs; idle, a clear square of its size holds
+/// the same width without an animating view.
 struct ClaudeCheckNowButtonLabel: View {
     let action: ClaudeCheckNowAction
     /// Where the label sits in the width the two states share. A plain button
@@ -54,7 +56,11 @@ struct ClaudeCheckNowButtonLabel: View {
             Text(action.title)
                 .opacity(action.isInFlight ? 0 : 1)
             HStack(spacing: 4) {
-                ProgressView().controlSize(.mini)
+                if action.isInFlight {
+                    ProgressView().controlSize(.mini)
+                } else {
+                    Color.clear.frame(width: 10, height: 10)
+                }
                 Text(action.inFlightTitle)
             }
             .opacity(action.isInFlight ? 1 : 0)

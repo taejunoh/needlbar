@@ -14,7 +14,9 @@
 - **M1** The Quota details disclosure no longer lags the panel resize.
 - **M2, M3** The Analytics scroll and the Settings reorder chevrons honour Reduce Motion.
 
-Tests: full `swift test` passed (73 + 657 + 502 + 39 + 5); `make test` exited 0. Manual
+While the dashboard panel is open it is key, so ⌘Q / ⌘, / ⌘W act on Needlbar.
+
+Tests: full `make swift-test` passed (73 + 659 + 502 + 39 + 5); `make test` exited 0. Manual
 checks on the installed app are pending: the frontmost app keeps its menu bar, Esc then typing
 returns to the previous app, the status item toggles, ⌘W closes the panel, the idle Check now
 spinner CPU, and a VoiceOver pass over the Claude row and Check now.

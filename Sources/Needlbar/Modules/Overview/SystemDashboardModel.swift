@@ -191,8 +191,9 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         public let quotaObservationLabel: String
         public let compactQuotaValue: String
         /// Claude's caption. With a reading: "Quota remaining" or "Last known"; its age
-        /// is `compactQuotaAgeText`. Without one: the failure reason, "Checking…",
-        /// "Awaiting fresh reading", "Not checked yet" or "No current reading".
+        /// is `compactQuotaAgeText`. Without one: the failure reason,
+        /// "Awaiting fresh reading", "Not checked yet" or "No current reading". A check in
+        /// flight is not the caption: Check now alone reads "Checking…".
         public let compactQuotaLabel: String
         /// Set only when the caption is a failure reason, which is shown as a warning.
         public let compactQuotaLabelTone: StatusTone?
@@ -310,7 +311,7 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
             let figureIsCurrent = figure.reading?.freshness == .current
             let compactCaption = Self.compactCaption(
                 isClaude: isClaude, hasReading: figure.reading != nil, isLastKnown: figureIsLastKnown,
-                failureReason: popover.quotaFailureReasonText, checkInFlight: claudeCheckInFlight,
+                failureReason: popover.quotaFailureReasonText,
                 awaitsFreshReading: texts.awaitingText != nil, snapshot: providerSnapshot)
             let action = popover.authenticationAction
             var loginState: ProviderLoginState = .idle
@@ -379,16 +380,16 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
 
     /// The caption beside the Claude headline. With a reading it keeps its two labels
     /// (the age goes beside it). Without one it is, first that applies: the failure
-    /// reason, "Checking…" while a check runs, "Awaiting fresh reading", "Not checked
-    /// yet" only when nothing has ever been read or received, else "No current reading".
+    /// reason, "Awaiting fresh reading", "Not checked yet" only when nothing has ever
+    /// been read or received, else "No current reading". It never says "Checking…":
+    /// the Check now button already does while a check runs.
     private static func compactCaption(
         isClaude: Bool, hasReading: Bool, isLastKnown: Bool, failureReason: String?,
-        checkInFlight: Bool, awaitsFreshReading: Bool, snapshot: ProviderSnapshot?
+        awaitsFreshReading: Bool, snapshot: ProviderSnapshot?
     ) -> (label: String, tone: StatusTone?) {
         let reading = isLastKnown ? String(localized: "Last known") : String(localized: "Quota remaining")
         guard isClaude, !hasReading else { return (reading, nil) }
         if let failureReason { return (failureReason, .needsAttention) }
-        if checkInFlight { return (String(localized: "Checking…"), nil) }
         if awaitsFreshReading { return (String(localized: "Awaiting fresh reading"), nil) }
         let neverChecked = snapshot.map {
             $0.quotaLastSuccessfulAt == nil && $0.claudeStatusLineQuota == nil && $0.quotaStatus == .unavailable

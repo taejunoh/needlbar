@@ -106,17 +106,21 @@ struct ClaudeCaptionTests {
         #expect(row.compactQuotaLabelTone == .warning)
     }
 
-    @Test func aCheckInFlightIsTheCaptionWhenNothingFailed() throws {
-        let row = try Self.row(try Fixtures.claude(hasQuota: false), inFlight: true)
-        #expect(row.compactQuotaLabel == "Checking…")
-        #expect(row.compactQuotaLabelTone == nil)
-        #expect(row.compactQuotaAgeText == nil)
+    @Test func aCheckInFlightLeavesTheCaptionToCheckNow() throws {
+        // Check now alone reads "Checking…"; the caption keeps its own words.
+        let idle = try Self.row(try Fixtures.claude(hasQuota: false))
+        let busy = try Self.row(try Fixtures.claude(hasQuota: false), inFlight: true)
+        #expect(busy.compactQuotaLabel == idle.compactQuotaLabel)
+        #expect(busy.compactQuotaLabel != "Checking…")
+        #expect(busy.compactQuotaLabelTone == nil)
+        #expect(busy.compactQuotaAgeText == nil)
+        #expect(busy.checkNowAction?.isInFlight == true)
     }
 
-    @Test func aCheckInFlightBeatsAwaitingAFreshReading() throws {
+    @Test func aCheckInFlightStillAwaitsAFreshReading() throws {
         let reset = Self.now.addingTimeInterval(-1_800)
         let snapshot = try Fixtures.claude(age: 7_200, sessionResetsAt: reset, weeklyResetsAt: reset)
-        #expect(try Self.row(snapshot, inFlight: true).compactQuotaLabel == "Checking…")
+        #expect(try Self.row(snapshot, inFlight: true).compactQuotaLabel == "Awaiting fresh reading")
     }
 
     @Test func aReadingThatHasResetAwaitsAFreshOne() throws {

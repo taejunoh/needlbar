@@ -273,6 +273,26 @@ struct ClaudeRowLayoutTests {
         #expect(try Self.height(Self.model(long), expanded: false) > aged)
     }
 
+    @Test func theStatusBesideAFailureCaptionIsSetApartFromTheReason() throws {
+        let now = Date()
+        let snapshot = try Fixtures.claude(
+            reason: .claudeCodeNotInstalled, fable: false, hasQuota: false,
+            usageStatus: .stale(lastSuccessfulAt: now), now: now)
+        try Self.hosted(snapshot, expanded: false) { hosted, _, row in
+            let reason = try #require(row.compactQuotaLabelTone == nil ? nil : row.compactQuotaLabel)
+            let status = try #require(row.statusText)
+            #expect(!row.statusShowsSymbolBesideCaption, "the caption's symbol leads the line")
+            let texts = hosted.staticTexts
+            let reasonAt = try #require(texts.firstIndex(of: reason), "\(texts)")
+            let statusAt = try #require(texts.firstIndex(of: status), "\(texts)")
+            #expect(reasonAt < statusAt, "\(texts)")
+            // The separator is hidden from VoiceOver, so it is not in the tree;
+            // reason and status stay two separate elements either side of it.
+            #expect(reason != status)
+            #expect(!texts.contains("·"), "the separator is decoration: \(texts)")
+        }
+    }
+
     @Test func sharingTheCaptionLineKeepsTheRowTheSameHeightAsItAges() throws {
         let now = Date()
         let current = try Self.height(Self.model(try Fixtures.claude(now: now)), expanded: false)

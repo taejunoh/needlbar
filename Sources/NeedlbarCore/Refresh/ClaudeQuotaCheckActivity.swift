@@ -6,7 +6,7 @@ import Foundation
 /// attempt id instead of counting events: a stale completion or invalidation for
 /// an earlier attempt must not clear a newer one, and a newer start replaces it.
 public struct ClaudeQuotaCheckActivity: Equatable, Sendable {
-    public private(set) var activeAttemptID: UUID?
+    private(set) var activeAttemptID: UUID?
     public var isInFlight: Bool { activeAttemptID != nil }
 
     public init() {}

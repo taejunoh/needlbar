@@ -503,6 +503,13 @@ public struct SystemDashboardPopoverView: View {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 claudeCaption(provider)
                 if let status = provider.statusText {
+                    if !provider.statusShowsSymbolBesideCaption {
+                        // The caption's own symbol leads this line; the dot keeps the
+                        // status from running into the reason.
+                        Text("·")
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                    }
                     StatusText(status, tone: .needsAttention, showsSymbol: provider.statusShowsSymbolBesideCaption)
                 }
                 if let fable = fableOnCaptionLine {
@@ -556,8 +563,9 @@ public struct SystemDashboardPopoverView: View {
                     HStack(spacing: 4) {
                         Text("Fable")
                         if !fableSharesCaptionState, let status = fable.compactStatusText {
-                            Text("· \(status)")
-                                .accessibilityLabel(status)
+                            Text("·")
+                                .accessibilityHidden(true)
+                            StatusText(status, tone: .needsAttention)
                         }
                     }
                     .foregroundStyle(
