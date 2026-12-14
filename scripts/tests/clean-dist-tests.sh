@@ -48,7 +48,8 @@ mkdir -p "$work/dist/Needlbar.app/Contents" "$work/dist/other"
 echo x > "$work/dist/Needlbar-macos-arm64.zip"
 run_make clean-dist >/dev/null || fail 'clean-dist failed with a fake dist/'
 [[ ! -e "$work/dist" ]] || fail 'clean-dist left dist/ behind'
-grep -Fx -- "-u $work/dist/Needlbar.app" "$lsreg_log" >/dev/null ||
+work_physical="$(cd "$work" && pwd -P)"
+grep -Fx -- "-u $work_physical/dist/Needlbar.app" "$lsreg_log" >/dev/null ||
   fail "lsregister was not asked to unregister the app by absolute path; log: $(cat "$lsreg_log" 2>/dev/null || true)"
 
 # 3. dist/ without an app is removed without calling lsregister again.
@@ -70,13 +71,20 @@ mkdir -p "$work/dist/Needlbar.app"
   fail 'clean-dist failed when lsregister failed'
 [[ ! -e "$work/dist" ]] || fail 'clean-dist left dist/ behind after an lsregister failure'
 
-# 5. Refuses an empty or root DIST_DIR.
-if (cd "$work" && make --no-print-directory DIST_DIR= clean-dist >/dev/null 2>&1); then
-  fail 'clean-dist accepted an empty DIST_DIR'
-fi
-if (cd "$work" && make --no-print-directory DIST_DIR=/ clean-dist >/dev/null 2>&1); then
-  fail 'clean-dist accepted DIST_DIR=/'
-fi
+# 5. An exported DIST_DIR (or DIST_DIR on the make command line) has no effect: the sentinel survives
+# and dist/ next to the Makefile is what gets removed.
+sentinel="$temp_root/sentinel"
+mkdir -p "$sentinel" "$work/dist"
+echo keep > "$sentinel/keep"
+(cd "$work" && DIST_DIR="$sentinel" make --no-print-directory LSREGISTER="$temp_root/lsregister" clean-dist >/dev/null) ||
+  fail 'clean-dist failed with DIST_DIR in the environment'
+[[ -f "$sentinel/keep" ]] || fail 'an exported DIST_DIR made clean-dist remove its directory'
+[[ ! -e "$work/dist" ]] || fail 'clean-dist did not remove dist/ when DIST_DIR was exported'
+mkdir -p "$work/dist"
+(cd "$work" && make --no-print-directory DIST_DIR="$sentinel" LSREGISTER="$temp_root/lsregister" clean-dist >/dev/null) ||
+  fail 'clean-dist failed with DIST_DIR on the command line'
+[[ -f "$sentinel/keep" ]] || fail 'DIST_DIR on the make command line made clean-dist remove its directory'
+[[ ! -e "$work/dist" ]] || fail 'clean-dist did not remove dist/ when DIST_DIR was on the command line'
 
 # verify-local: stub package and smoke scripts; $STUB_PACKAGE_EXIT and $STUB_SMOKE_EXIT set their codes.
 cat > "$work/scripts/package-app.sh" <<'STUB'
@@ -101,7 +109,7 @@ export STUB_ORDER_LOG="$temp_root/order.log"
 [[ ! -e "$work/dist" ]] || fail 'verify-local left dist/ behind'
 grep -F -- '-u ' "$lsreg_log" >/dev/null || fail 'verify-local did not unregister dist/Needlbar.app'
 
-# 7. package fails: smoke is skipped, clean-dist still runs, the exit code is kept.
+# 7. package fails: smoke is skipped, clean-dist still runs, make fails.
 : > "$STUB_ORDER_LOG"
 status=0
 (cd "$work" && STUB_PACKAGE_EXIT=7 make --no-print-directory LSREGISTER="$temp_root/lsregister" verify-local >/dev/null 2>&1) || status=$?

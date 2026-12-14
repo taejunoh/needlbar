@@ -91,8 +91,10 @@ Compare the measured SHA-256 and byte size of both files with `ZIP_DIGEST`, `SID
 `ZIP_BYTES`; save `ZIP_SHA` and `SIDECAR_SHA` to `$EVID`. Diff `docs/releases/v$VERSION.md` at G
 against `gh release view "$TAG" --repo "$REPO" --json body --jq .body`. Extract the ZIP into a
 scratch root, run verify-bundle on it (save its `CDHASH_` lines to `$WORK/public-cdhash.txt`), run
-that root's `scripts/smoke-app.sh` (copy it and `verify-provider-brand-assets.sh` there), then
-`"$LSREG" -u` the extracted app and delete the root.
+that root's `scripts/smoke-app.sh`, then `"$LSREG" -u` the extracted app and delete the root. The
+smoke script resolves paths from its own location, so lay the root out as `<scratch root>/dist/`
+(the ZIP extracted there, giving `dist/Needlbar.app`) and `<scratch root>/scripts/` holding copies of
+`scripts/smoke-app.sh` and `scripts/verify-provider-brand-assets.sh`. Nothing else is needed.
 
 Done when: `release-evidence.rb` printed nine `KEY=` lines (it aborts on a draft, a prerelease or
 other assets), both digests and the size match, the body matches, verify-bundle and
@@ -102,10 +104,12 @@ other assets), both digests and the size match, the body matches, verify-bundle 
 ## 5. Homebrew Cask
 
 In the tap clone (`TAP=$(brew --repository taejunoh/tap)`): `git status --porcelain` is empty,
-`git fetch origin && git merge --ff-only origin/main`. Then:
+`git fetch origin && git merge --ff-only origin/main`. Read the pair being replaced
+(`PREV_SHA=$(sed -n 's/^  sha256 "\(.*\)"$/\1/p' "$TAP/Casks/needlbar.rb")`; `PREV_VERSION` is the
+previous release). The script refuses to edit unless the Cask has that version and sha256. Then:
 
 ```bash
-python3 -I "$TOOLS/cask-edit.py" "$TAP/Casks/needlbar.rb" "$VERSION" "$ZIP_SHA" "$PREV_VERSION"
+python3 -I "$TOOLS/cask-edit.py" "$TAP/Casks/needlbar.rb" "$VERSION" "$ZIP_SHA" "$PREV_VERSION" "$PREV_SHA"
 ruby -c "$TAP/Casks/needlbar.rb"
 HOMEBREW_NO_AUTO_UPDATE=1 brew style --cask taejunoh/tap/needlbar
 HOMEBREW_NO_AUTO_UPDATE=1 brew audit --cask --strict --online taejunoh/tap/needlbar
@@ -165,7 +169,7 @@ is 0 in the edited files, and PR checks end with `test pass`.
 `make verify-local` runs `make package`, `make smoke`, then always `make clean-dist`. Local package
 builds need `NEEDLBAR_TEAM_ID=3BMF4LM6TM` (public) or the widget App Group is `TESTTEAMID`. The G1
 log gate uses `ruby "$TOOLS/g1-summary.rb" --capture-start ISO8601 file.ndjson...`
-(exit 0 pass, 3 violation, 4 coverage short).
+(exit 0 pass, 2 bad input, 3 violation, 4 coverage short).
 
 ## Gotchas
 

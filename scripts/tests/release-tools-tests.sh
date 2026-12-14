@@ -112,7 +112,7 @@ cask "needlbar" do
 end
 CASK
 cp "$temp_root/needlbar.rb" "$temp_root/needlbar.orig"
-python3 -I "$TOOLS/cask-edit.py" "$temp_root/needlbar.rb" 1.2.4 "$new_sha" 1.2.3 >/dev/null
+python3 -I "$TOOLS/cask-edit.py" "$temp_root/needlbar.rb" 1.2.4 "$new_sha" 1.2.3 "$old_sha" >/dev/null
 grep -Fx '  version "1.2.4"' "$temp_root/needlbar.rb" >/dev/null || fail 'cask-edit.py did not set the version'
 grep -Fx "  sha256 \"$new_sha\"" "$temp_root/needlbar.rb" >/dev/null || fail 'cask-edit.py did not set the sha256'
 [[ "$(diff "$temp_root/needlbar.orig" "$temp_root/needlbar.rb" | grep -c '^[<>]')" -eq 4 ]] || fail 'cask-edit.py changed more than the two lines'
@@ -120,7 +120,9 @@ expect_fail 'cask-edit no args' 'usage:' python3 -I "$TOOLS/cask-edit.py"
 expect_fail 'cask-edit bad version' 'NEW_VERSION' python3 -I "$TOOLS/cask-edit.py" "$temp_root/needlbar.rb" nope "$new_sha"
 expect_fail 'cask-edit bad sha' 'ZIP_SHA' python3 -I "$TOOLS/cask-edit.py" "$temp_root/needlbar.rb" 1.2.5 abc
 expect_fail 'cask-edit missing file' 'Cask file not found' python3 -I "$TOOLS/cask-edit.py" "$temp_root/none.rb" 1.2.5 "$new_sha"
-expect_fail 'cask-edit old version guard' 'not 1.0.0' python3 -I "$TOOLS/cask-edit.py" "$temp_root/needlbar.rb" 1.2.5 "$new_sha" 1.0.0
+expect_fail 'cask-edit old version guard' 'not 1.0.0' python3 -I "$TOOLS/cask-edit.py" "$temp_root/needlbar.rb" 1.2.5 "$new_sha" 1.0.0 "$new_sha"
+expect_fail 'cask-edit old sha guard' 'has sha256' python3 -I "$TOOLS/cask-edit.py" "$temp_root/needlbar.rb" 1.2.5 "$new_sha" 1.2.4 "$old_sha"
+expect_fail 'cask-edit old version without sha' 'expected 3 arguments' python3 -I "$TOOLS/cask-edit.py" "$temp_root/needlbar.rb" 1.2.5 "$new_sha" 1.2.4
 
 # --- g1-summary.rb ---
 
