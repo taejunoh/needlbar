@@ -349,9 +349,8 @@ public enum WidgetPresentation {
             detail: detail,
             compactDetail: compactDetail,
             fable: fable?.text,
-            accessibilityLabel: "\(title), \(percent) percent remaining, \(spokenDetail)"
+            accessibilityLabel: "\(title), \(percent) percent remaining\(spokenLevel), \(spokenDetail)"
                 + (fable.map { ", \($0.spoken)" } ?? "")
-                + spokenLevel
         )
     }
 
