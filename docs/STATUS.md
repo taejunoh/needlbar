@@ -16,10 +16,19 @@
 
 While the dashboard panel is open it is key, so ⌘Q / ⌘, / ⌘W act on Needlbar.
 
-Tests: full `make swift-test` passed (73 + 659 + 502 + 39 + 5); `make test` exited 0. Manual
-checks on the installed app are pending: the frontmost app keeps its menu bar, Esc then typing
-returns to the previous app, the status item toggles, ⌘W closes the panel, the idle Check now
-spinner CPU, and a VoiceOver pass over the Claude row and Check now.
+Tests: full `make swift-test` passed (73 + 659 + 502 + 39 + 5); `make test` exited 0.
+
+Local install (local-only receipt): head `f8c2ffa` was packaged with the Developer ID identity and
+team `3BMF4LM6TM`, installed to `/Applications/Needlbar.app` (previous v0.3.16 zipped under
+`needlbar-runtime/backups/pre-pr92-v0316.*`), and `dist/` was removed with `make clean-dist`.
+Checked on the installed app: battery reads "Plugged in" on AC at 100%; no "Live" label; the Claude
+caption shows "Quota remaining · just now"; footer shows Settings…, Analytics… and Quit Needlbar;
+light and dark render; Esc closes the panel while the frontmost app stays frontmost; ⌘W closes the
+panel and ⌘, opens Settings; ⌘Q quits Needlbar only; Check now shows Checking… disabled with no
+width shift and returns after about 10 s; Quota details expands with the window and footer together;
+the re-added widget runs the installed extension (inode checked) and shows neutral bars; CPU with
+the panel open and idle is about 1–2 %. Not checked: VoiceOver and Reduce Motion passes, and the
+widget's Low/Critical marks (no quota under 20 % at the time).
 
 ## 2026-12-10 v0.3.16 public artifact verified
 
