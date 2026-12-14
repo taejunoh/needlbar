@@ -372,10 +372,11 @@ public struct SystemDashboardPopoverView: View {
         }
         if let action = provider.checkNowAction {
             HStack(spacing: 12) {
-                Button(action.title) { onClaudeCheckNow() }
+                Button { onClaudeCheckNow() } label: { ClaudeCheckNowButtonLabel(action: action) }
                     .buttonStyle(.borderless)
                     .font(.caption)
-                    .accessibilityLabel(action.title)
+                    .disabled(action.isInFlight)
+                    .accessibilityLabel(action.currentTitle)
                 if let prompt = provider.automaticChecksPrompt {
                     Button(prompt.actionTitle) { onClaudeAutomaticChecksTurnOn() }
                         .buttonStyle(.borderless)
@@ -569,10 +570,11 @@ public struct SystemDashboardPopoverView: View {
                 if checkNow != nil || provider.claudeUsageLinkInDetails {
                     HStack(spacing: 12) {
                         if let checkNow {
-                            Button(checkNow.title) { onClaudeCheckNow() }
+                            Button { onClaudeCheckNow() } label: { ClaudeCheckNowButtonLabel(action: checkNow) }
                                 .buttonStyle(.borderless)
                                 .font(.caption)
-                                .accessibilityLabel(checkNow.title)
+                                .disabled(checkNow.isInFlight)
+                                .accessibilityLabel(checkNow.currentTitle)
                         }
                         if provider.claudeUsageLinkInDetails {
                             Button("View Claude usage") { performClaudeUsageAction() }

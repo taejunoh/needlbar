@@ -1309,6 +1309,20 @@ struct MenuBarControllerTests {
         controller.stopObserving()
     }
 
+    @Test func theDashboardCheckNowFollowsTheInFlightStateWhileObserving() async {
+        let actions = SettingsActions()
+        let controller = makeMenuBarController(defaults: freshMenuBarDefaults(), actions: actions)
+        await controller.startObserving()
+        #expect(!controller.dashboardShowsClaudeCheckInFlight)
+
+        let id = UUID()
+        actions.recordClaudeCheckEvent(ClaudeCheckInFlightTests.event(id, .started))
+        #expect(await eventually { controller.dashboardShowsClaudeCheckInFlight })
+        actions.recordClaudeCheckEvent(ClaudeCheckInFlightTests.event(id, .completed))
+        #expect(await eventually { !controller.dashboardShowsClaudeCheckInFlight })
+        controller.stopObserving()
+    }
+
     @Test func withoutAPreferenceTheDashboardShowsNoPrompt() async throws {
         let presenter = FakeMenuPanelPresenter()
         let controller = makeMenuBarController(

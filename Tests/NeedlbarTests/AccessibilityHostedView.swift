@@ -68,6 +68,12 @@ final class AccessibilityHostedView {
     /// The words of every plain text on screen, in order.
     var staticTexts: [String] { items.filter { $0.role == "AXStaticText" }.map(\.value) }
 
+    /// Whether the first button with this label is enabled, or nil when there is none.
+    func isButtonEnabled(_ title: String) -> Bool? {
+        guard let button = nodes.first(where: { $0.item.role == "AXButton" && $0.item.label == title }) else { return nil }
+        return button.node.value(forKey: "accessibilityEnabled") as? Bool
+    }
+
     func press(_ title: String) throws {
         let button = try #require(nodes.first { $0.item.role == "AXButton" && $0.item.label == title })
         let pressed = (button.node as? NSAccessibilityButton)?.accessibilityPerformPress()

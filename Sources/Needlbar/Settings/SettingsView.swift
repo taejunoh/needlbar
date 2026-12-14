@@ -302,7 +302,7 @@ public struct SettingsView: View {
         guard let preference = configuration.systemMonitor.ai[.claude],
               preference.menuBarVisible || preference.dashboardVisible
         else { return nil }
-        return .checkNow
+        return .checkNow(isInFlight: actions.claudeCheckInFlight)
     }
 
     var claudeUsageRowContent: some View {
@@ -366,7 +366,9 @@ public struct SettingsView: View {
             VStack(alignment: .trailing, spacing: 6) {
                 Button("View Claude usage") { claudeUsageState.openUsage(openClaudeUsage) }
                 if let checkNow = claudeCheckNowAction {
-                    Button(checkNow.title) { actions.checkClaudeNow() }
+                    Button { actions.checkClaudeNow() } label: { ClaudeCheckNowButtonLabel(action: checkNow) }
+                        .disabled(checkNow.isInFlight)
+                        .accessibilityLabel(checkNow.currentTitle)
                 }
             }
         }

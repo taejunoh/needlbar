@@ -9,18 +9,23 @@ public final class SettingsActions: ObservableObject {
     /// The automatic Claude checks setting, or nil when these actions carry no
     /// preference (the acceptance build and tests), which hides its controls.
     @Published public private(set) var claudeAutomaticChecksEnabled: Bool?
+    /// A Claude quota check is running. Only the attempt events set it: a click
+    /// sets nothing, so a refused or joined request can never leave it stuck.
+    @Published public private(set) var claudeCheckInFlight = false
 
     private let loginCoordinator: ProviderLoginCoordinator?
     private let snapshotExportController: SnapshotExportController?
     private let claudeCheckNow: (@MainActor () -> Void)?
     private let claudeAutomaticChecks: ClaudeAutomaticChecksPreferences?
+    private var claudeCheckActivity = ClaudeQuotaCheckActivity()
     private var cancellables: Set<AnyCancellable> = []
 
     public init(
         loginCoordinator: ProviderLoginCoordinator,
         snapshotExportController: SnapshotExportController,
         claudeCheckNow: (@MainActor () -> Void)? = nil,
-        claudeAutomaticChecks: ClaudeAutomaticChecksPreferences? = nil
+        claudeAutomaticChecks: ClaudeAutomaticChecksPreferences? = nil,
+        claudeCheckEvents: AsyncStream<QuotaAttemptEvent>? = nil
     ) {
         loginStates = Dictionary(uniqueKeysWithValues: ProviderID.allCases.map { ($0, loginCoordinator.state(for: $0)) })
         exportState = snapshotExportController.state
@@ -30,6 +35,7 @@ public final class SettingsActions: ObservableObject {
         self.claudeAutomaticChecks = claudeAutomaticChecks
         claudeAutomaticChecksEnabled = claudeAutomaticChecks?.isEnabled
         observeClaudeAutomaticChecks()
+        consumeClaudeCheckEvents(claudeCheckEvents)
 
         loginCoordinator.objectWillChange
             .sink { [weak self, weak loginCoordinator] _ in
@@ -50,7 +56,8 @@ public final class SettingsActions: ObservableObject {
 
     public init(
         claudeCheckNow: (@MainActor () -> Void)? = nil,
-        claudeAutomaticChecks: ClaudeAutomaticChecksPreferences? = nil
+        claudeAutomaticChecks: ClaudeAutomaticChecksPreferences? = nil,
+        claudeCheckEvents: AsyncStream<QuotaAttemptEvent>? = nil
     ) {
         loginStates = [:]
         exportState = .idle
@@ -60,6 +67,7 @@ public final class SettingsActions: ObservableObject {
         self.claudeAutomaticChecks = claudeAutomaticChecks
         claudeAutomaticChecksEnabled = claudeAutomaticChecks?.isEnabled
         observeClaudeAutomaticChecks()
+        consumeClaudeCheckEvents(claudeCheckEvents)
     }
 
     public func loginState(for provider: ProviderID) -> ProviderLoginState {
@@ -80,6 +88,27 @@ public final class SettingsActions: ObservableObject {
     /// which joins a run already in flight, so repeated clicks need no state here.
     public func checkClaudeNow() {
         claudeCheckNow?()
+    }
+
+    /// Applies one Claude quota attempt event to the in-flight state. The slot is
+    /// matched by attempt id, so a stale completion cannot clear a newer attempt.
+    public func recordClaudeCheckEvent(_ event: QuotaAttemptEvent) {
+        claudeCheckActivity.record(event)
+        if claudeCheckInFlight != claudeCheckActivity.isInFlight {
+            claudeCheckInFlight = claudeCheckActivity.isInFlight
+        }
+    }
+
+    /// One main-actor task reads the events in the order the ledger emitted them.
+    /// It holds `self` weakly and ends with the stream or once `self` is gone.
+    private func consumeClaudeCheckEvents(_ events: AsyncStream<QuotaAttemptEvent>?) {
+        guard let events else { return }
+        Task { @MainActor [weak self] in
+            for await event in events {
+                guard let self else { return }
+                self.recordClaudeCheckEvent(event)
+            }
+        }
     }
 
     /// Sets the automatic Claude checks preference. It starts no run itself: the

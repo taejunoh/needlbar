@@ -111,6 +111,7 @@ public final class MenuBarController: NSObject {
     private let settingsWindowController: SettingsWindowController
     private let actions: SettingsActions
     private var claudeAutomaticChecksObservation: AnyCancellable?
+    private var claudeCheckInFlightObservation: AnyCancellable?
     private var statusItem: (any StatusItemHandle)?
     private var deepLinkStatusItem: (any StatusItemHandle)?
     private var cachedCombinedSnapshot: CombinedUsageSnapshot
@@ -138,6 +139,10 @@ public final class MenuBarController: NSObject {
     private var displayedClaudeUsageState = DashboardClaudeUsageLinkState()
 
     var settingsPreviewResult: MenuBarDashboardRenderResult { settingsWindowController.previewResult }
+    /// Whether the dashboard model currently shows Check now as in flight.
+    var dashboardShowsClaudeCheckInFlight: Bool {
+        dashboardModel?.presentation.ai.contains { $0.checkNowAction?.isInFlight == true } ?? false
+    }
     /// Whether the dashboard model currently carries the automatic checks prompt.
     var dashboardShowsClaudeAutomaticChecksPrompt: Bool {
         dashboardModel?.presentation.ai.contains { $0.automaticChecksPrompt != nil } ?? false
@@ -294,6 +299,13 @@ public final class MenuBarController: NSObject {
                 self.reconcile(using: self.cachedCombinedSnapshot)
             }
         }
+        // "Check now" reads "Checking…" while a Claude quota check is running.
+        claudeCheckInFlightObservation = actions.$claudeCheckInFlight.dropFirst().sink { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.observationGeneration == generation else { return }
+                self.reconcile(using: self.cachedCombinedSnapshot)
+            }
+        }
         if let providerUpdates {
             providerObservationTask = Task { @MainActor [weak self] in
                 for await snapshots in providerUpdates {
@@ -320,6 +332,7 @@ public final class MenuBarController: NSObject {
         combinedObservationTask?.cancel()
         combinedObservationTask = nil
         claudeAutomaticChecksObservation = nil
+        claudeCheckInFlightObservation = nil
         if let configurationObserver {
             NotificationCenter.default.removeObserver(configurationObserver)
             self.configurationObserver = nil
@@ -358,11 +371,13 @@ public final class MenuBarController: NSObject {
         if let dashboardModel {
             dashboardModel.update(
                 snapshot: snapshot, configuration: monitorConfiguration,
-                claudeAutomaticChecksOff: claudeAutomaticChecksOff)
+                claudeAutomaticChecksOff: claudeAutomaticChecksOff,
+                claudeCheckInFlight: actions.claudeCheckInFlight)
         } else {
             dashboardModel = SystemDashboardModel(
                 snapshot: snapshot, configuration: monitorConfiguration,
-                claudeAutomaticChecksOff: claudeAutomaticChecksOff)
+                claudeAutomaticChecksOff: claudeAutomaticChecksOff,
+                claudeCheckInFlight: actions.claudeCheckInFlight)
         }
         resizeDisplayedDashboardIfNeeded()
         let item: any StatusItemHandle
@@ -429,7 +444,8 @@ public final class MenuBarController: NSObject {
         } else {
             model = SystemDashboardModel(
                 snapshot: snapshot, configuration: monitorConfiguration,
-                claudeAutomaticChecksOff: claudeAutomaticChecksOff)
+                claudeAutomaticChecksOff: claudeAutomaticChecksOff,
+                claudeCheckInFlight: actions.claudeCheckInFlight)
             dashboardModel = model
         }
         displayedBillingState = .init()

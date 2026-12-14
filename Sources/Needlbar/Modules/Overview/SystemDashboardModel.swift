@@ -206,6 +206,7 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         snapshot: CombinedUsageSnapshot,
         configuration: SystemMonitorConfiguration,
         claudeAutomaticChecksOff: Bool = false,
+        claudeCheckInFlight: Bool = false,
         now: Date = .now
     ) {
         let system = snapshot.system
@@ -293,7 +294,7 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
                 quotaStatus: quotaStatus,
                 statusText: statusText,
                 action: popover.authenticationAction,
-                checkNowAction: provider == .claude ? .checkNow : nil,
+                checkNowAction: provider == .claude ? .checkNow(isInFlight: claudeCheckInFlight) : nil,
                 automaticChecksPrompt: provider == .claude && claudeAutomaticChecksOff ? .turnOn : nil,
                 apiBillingAction: preference.apiBillingLinkVisible ? ProviderAPIBillingAction(provider: provider) : nil,
                 fable: Self.fableDetail(
@@ -501,17 +502,21 @@ public final class SystemDashboardModel: ObservableObject {
     private var latestSnapshot: CombinedUsageSnapshot
     private var latestConfiguration: SystemMonitorConfiguration
     private var latestClaudeAutomaticChecksOff: Bool
+    private var latestClaudeCheckInFlight: Bool
 
     public init(
         snapshot: CombinedUsageSnapshot,
         configuration: SystemMonitorConfiguration,
-        claudeAutomaticChecksOff: Bool = false
+        claudeAutomaticChecksOff: Bool = false,
+        claudeCheckInFlight: Bool = false
     ) {
         latestSnapshot = snapshot
         latestConfiguration = configuration
         latestClaudeAutomaticChecksOff = claudeAutomaticChecksOff
+        latestClaudeCheckInFlight = claudeCheckInFlight
         presentation = SystemDashboardPresentation(
-            snapshot: snapshot, configuration: configuration, claudeAutomaticChecksOff: claudeAutomaticChecksOff)
+            snapshot: snapshot, configuration: configuration, claudeAutomaticChecksOff: claudeAutomaticChecksOff,
+            claudeCheckInFlight: claudeCheckInFlight)
         var initialHistory = SystemDashboardHistory()
         initialHistory.append(snapshot.system)
         history = initialHistory
@@ -520,20 +525,24 @@ public final class SystemDashboardModel: ObservableObject {
     public func update(
         snapshot: CombinedUsageSnapshot,
         configuration: SystemMonitorConfiguration,
-        claudeAutomaticChecksOff: Bool = false
+        claudeAutomaticChecksOff: Bool = false,
+        claudeCheckInFlight: Bool = false
     ) {
         latestSnapshot = snapshot
         latestConfiguration = configuration
         latestClaudeAutomaticChecksOff = claudeAutomaticChecksOff
+        latestClaudeCheckInFlight = claudeCheckInFlight
         presentation = SystemDashboardPresentation(
-            snapshot: snapshot, configuration: configuration, claudeAutomaticChecksOff: claudeAutomaticChecksOff)
+            snapshot: snapshot, configuration: configuration, claudeAutomaticChecksOff: claudeAutomaticChecksOff,
+            claudeCheckInFlight: claudeCheckInFlight)
         history.append(snapshot.system)
     }
 
     public func reproject(at now: Date) {
         presentation = SystemDashboardPresentation(
             snapshot: latestSnapshot, configuration: latestConfiguration,
-            claudeAutomaticChecksOff: latestClaudeAutomaticChecksOff, now: now)
+            claudeAutomaticChecksOff: latestClaudeAutomaticChecksOff,
+            claudeCheckInFlight: latestClaudeCheckInFlight, now: now)
     }
 }
 
