@@ -98,6 +98,12 @@ public struct AIProviderDisplayPreference: Codable, Equatable, Sendable {
     }
 }
 
+public enum BatteryPowerState: Equatable, Sendable {
+    case charging
+    case pluggedIn
+    case onBattery
+}
+
 public struct SystemMetricsSnapshot: Equatable, Sendable {
     public struct CPU: Equatable, Sendable {
         public let totalUsage: MetricPercentage?
@@ -187,13 +193,28 @@ public struct SystemMetricsSnapshot: Equatable, Sendable {
 
     public struct Battery: Equatable, Sendable {
         public let level: MetricPercentage?
-        public let isCharging: Bool?
+        public let powerState: BatteryPowerState?
         public let health: MetricPercentage?
 
-        public init(level: MetricPercentage?, isCharging: Bool?, health: MetricPercentage?) {
+        /// True only while the battery is actively charging. `nil` when the power state is unknown.
+        public var isCharging: Bool? {
+            powerState.map { $0 == .charging }
+        }
+
+        public init(level: MetricPercentage?, powerState: BatteryPowerState?, health: MetricPercentage?) {
             self.level = level
-            self.isCharging = isCharging
+            self.powerState = powerState
             self.health = health
+        }
+
+        /// Convenience for callers that only know a charging flag: true maps to `.charging`,
+        /// false to `.onBattery`.
+        public init(level: MetricPercentage?, isCharging: Bool?, health: MetricPercentage?) {
+            self.init(
+                level: level,
+                powerState: isCharging.map { $0 ? .charging : .onBattery },
+                health: health
+            )
         }
     }
 

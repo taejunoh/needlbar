@@ -256,7 +256,7 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         let batteryLevel = system?.battery.level?.value
         battery = Battery(
             level: Self.percentage(system?.battery.level),
-            status: Self.batteryStatus(system?.battery.isCharging),
+            status: Self.batteryStatus(system?.battery.powerState),
             health: Self.percentage(system?.battery.health),
             levelPercent: batteryLevel,
             healthPercent: system?.battery.health?.value,
@@ -480,9 +480,13 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         return min(100, (Double(used) / Double(total.partialValue)) * 100)
     }
 
-    private static func batteryStatus(_ charging: Bool?) -> String {
-        guard let charging else { return "—" }
-        return charging ? "Charging" : "On battery"
+    static func batteryStatus(_ powerState: BatteryPowerState?) -> String {
+        switch powerState {
+        case .charging: "Charging"
+        case .pluggedIn: "Plugged in"
+        case .onBattery: "On battery"
+        case nil: "—"
+        }
     }
 
     private static func isIPv4(_ address: String) -> Bool {
