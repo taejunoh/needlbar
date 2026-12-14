@@ -104,6 +104,7 @@ public final class MenuBarController: NSObject {
     private let onProviderLoginRequested: @MainActor (ProviderID) -> Void
     private let onSettingsRequested: @MainActor () -> Void
     private let onAnalyticsRequested: @MainActor () -> Void
+    private let onQuitRequested: @MainActor () -> Void
     private let openCursorSpending: @MainActor () -> Void
     private let openClaudeUsage: @MainActor () -> Bool
     private let openAPIBilling: @MainActor (ProviderAPIBillingAction) -> Bool
@@ -159,6 +160,7 @@ public final class MenuBarController: NSObject {
         onProviderLoginRequested: @escaping @MainActor (ProviderID) -> Void = { _ in },
         onSettingsRequested: @escaping @MainActor () -> Void = {},
         onAnalyticsRequested: @escaping @MainActor () -> Void = {},
+        onQuitRequested: @escaping @MainActor () -> Void = {},
         openCursorSpending: @escaping @MainActor () -> Void = { _ = CursorSpendingAction.open() },
         openClaudeUsage: @escaping @MainActor () -> Bool = { ClaudeUsageAction.open() },
         openAPIBilling: @escaping @MainActor (ProviderAPIBillingAction) -> Bool = { ProviderAPIBillingActionRouter.open($0) },
@@ -177,6 +179,7 @@ public final class MenuBarController: NSObject {
         self.onProviderLoginRequested = onProviderLoginRequested
         self.onSettingsRequested = onSettingsRequested
         self.onAnalyticsRequested = onAnalyticsRequested
+        self.onQuitRequested = onQuitRequested
         self.openCursorSpending = openCursorSpending
         self.openClaudeUsage = openClaudeUsage
         self.openAPIBilling = openAPIBilling
@@ -224,6 +227,7 @@ public final class MenuBarController: NSObject {
         onProviderLoginRequested: @escaping @MainActor (ProviderID) -> Void = { _ in },
         onSettingsRequested: @escaping @MainActor () -> Void = {},
         onAnalyticsRequested: @escaping @MainActor () -> Void = {},
+        onQuitRequested: @escaping @MainActor () -> Void = {},
         openCursorSpending: @escaping @MainActor () -> Void = { _ = CursorSpendingAction.open() },
         openClaudeUsage: @escaping @MainActor () -> Bool = { ClaudeUsageAction.open() },
         openAPIBilling: @escaping @MainActor (ProviderAPIBillingAction) -> Bool = { ProviderAPIBillingActionRouter.open($0) }
@@ -248,6 +252,7 @@ public final class MenuBarController: NSObject {
             onProviderLoginRequested: onProviderLoginRequested,
             onSettingsRequested: onSettingsRequested,
             onAnalyticsRequested: onAnalyticsRequested,
+            onQuitRequested: onQuitRequested,
             openCursorSpending: openCursorSpending,
             openClaudeUsage: openClaudeUsage,
             openAPIBilling: openAPIBilling
@@ -446,6 +451,7 @@ public final class MenuBarController: NSObject {
             layout: layout,
             onShowSettings: { [weak self] in self?.performSettingsAction() },
             onShowAnalytics: { [weak self] in self?.performAnalyticsAction() },
+            onQuitRequested: { [weak self] in self?.performQuitAction() },
             onProviderAction: { [weak self] provider in
                 self?.performAuthenticationAction(for: provider)
             },
@@ -604,6 +610,11 @@ public final class MenuBarController: NSObject {
     func performAnalyticsAction() {
         panelPresenter.dismiss()
         onAnalyticsRequested()
+    }
+
+    func performQuitAction() {
+        panelPresenter.dismiss()
+        onQuitRequested()
     }
 
     func performAuthenticationAction(for provider: ProviderID) {

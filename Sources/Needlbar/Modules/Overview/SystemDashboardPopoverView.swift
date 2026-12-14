@@ -76,6 +76,7 @@ public struct SystemDashboardPopoverView: View {
     private let isMeasuring: Bool
     private let onShowSettings: () -> Void
     private let onShowAnalytics: () -> Void
+    private let onQuitRequested: () -> Void
     private let onProviderAction: (ProviderID) -> Void
     private let onAPIBillingAction: (ProviderAPIBillingAction) -> Bool
     private let onAPIBillingStateChanged: (DashboardAPIBillingLinkState) -> Void
@@ -90,6 +91,7 @@ public struct SystemDashboardPopoverView: View {
         height: CGFloat = SystemDashboardPanelSizing.fallbackHeight,
         onShowSettings: @escaping () -> Void = {},
         onShowAnalytics: @escaping () -> Void = {},
+        onQuitRequested: @escaping () -> Void = {},
         onProviderAction: @escaping (ProviderID) -> Void = { _ in },
         onAPIBillingAction: @escaping (ProviderAPIBillingAction) -> Bool = { _ in false },
         onAPIBillingStateChanged: @escaping (DashboardAPIBillingLinkState) -> Void = { _ in },
@@ -106,6 +108,7 @@ public struct SystemDashboardPopoverView: View {
         isMeasuring = false
         self.onShowSettings = onShowSettings
         self.onShowAnalytics = onShowAnalytics
+        self.onQuitRequested = onQuitRequested
         self.onProviderAction = onProviderAction
         self.onAPIBillingAction = onAPIBillingAction
         self.onAPIBillingStateChanged = onAPIBillingStateChanged
@@ -121,6 +124,7 @@ public struct SystemDashboardPopoverView: View {
         layout: SystemDashboardPopoverLayout,
         onShowSettings: @escaping () -> Void = {},
         onShowAnalytics: @escaping () -> Void = {},
+        onQuitRequested: @escaping () -> Void = {},
         onProviderAction: @escaping (ProviderID) -> Void = { _ in },
         onAPIBillingAction: @escaping (ProviderAPIBillingAction) -> Bool = { _ in false },
         onAPIBillingStateChanged: @escaping (DashboardAPIBillingLinkState) -> Void = { _ in },
@@ -137,6 +141,7 @@ public struct SystemDashboardPopoverView: View {
         isMeasuring = false
         self.onShowSettings = onShowSettings
         self.onShowAnalytics = onShowAnalytics
+        self.onQuitRequested = onQuitRequested
         self.onProviderAction = onProviderAction
         self.onAPIBillingAction = onAPIBillingAction
         self.onAPIBillingStateChanged = onAPIBillingStateChanged
@@ -160,6 +165,7 @@ public struct SystemDashboardPopoverView: View {
         isMeasuring = true
         onShowSettings = {}
         onShowAnalytics = {}
+        onQuitRequested = {}
         onProviderAction = { _ in }
         onAPIBillingAction = { _ in false }
         onAPIBillingStateChanged = { _ in }
@@ -774,9 +780,12 @@ public struct SystemDashboardPopoverView: View {
 
     private var footer: some View {
         HStack {
-            Button("Settings", action: onShowSettings)
-            Spacer()
+            Button("Settings…", action: onShowSettings)
+                .keyboardShortcut(",", modifiers: .command)
             Button("Analytics…", action: onShowAnalytics)
+            Spacer()
+            Button("Quit Needlbar", action: onQuitRequested)
+                .keyboardShortcut("q", modifiers: .command)
         }
         .buttonStyle(.borderless)
         .controlSize(.small)

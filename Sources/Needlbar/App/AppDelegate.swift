@@ -157,7 +157,7 @@ enum ClaudeUsageProbeSwitch {
 }
 
 @MainActor
-public final class AppDelegate: NSObject, NSApplicationDelegate {
+public final class AppDelegate: NSObject, NSApplicationDelegate, ApplicationMenuActions {
     private let snapshotStore: ProviderSnapshotStore
     private let combinedSnapshotStore: CombinedSnapshotStore
     private let moduleConfiguration: ModuleConfiguration
@@ -309,7 +309,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 },
                 onAnalyticsRequested: { [weak analyticsWindowController] in
                     analyticsWindowController?.showAnalytics()
-                }
+                },
+                onQuitRequested: { NSApp.terminate(nil) }
             )
 #if NEEDLBAR_ACCEPTANCE_DRIVER
             self.acceptanceDriver = nil
@@ -344,6 +345,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             acceptanceLifecycle = AcceptanceLifecycleController(services: self)
         }
 #endif
+    }
+
+    @objc func showNeedlbarSettings(_ sender: Any?) {
+        menuBarController.performSettingsAction()
     }
 
     public func applicationDidFinishLaunching(_ notification: Notification) {

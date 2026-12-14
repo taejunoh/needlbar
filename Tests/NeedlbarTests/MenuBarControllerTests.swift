@@ -1104,6 +1104,24 @@ struct MenuBarControllerTests {
         #expect(eventLog.events.suffix(2) == ["dismiss", "settings"])
     }
 
+    @Test func quitDismissesThePanelBeforeInvokingItsCallbackExactlyOnce() {
+        let configuration = ModuleConfiguration(defaults: freshMenuBarDefaults())
+        let eventLog = FakeEventLog()
+        let presenter = FakeMenuPanelPresenter(eventLog: eventLog)
+        let controller = makeMenuBarController(
+            configuration: configuration,
+            snapshotStore: ProviderSnapshotStore(),
+            loginCoordinator: testLoginCoordinator(),
+            panelPresenter: presenter,
+            onQuitRequested: { eventLog.events.append("quit") }
+        )
+
+        controller.openOverview()
+        controller.performQuitAction()
+
+        #expect(eventLog.events == ["present", "dismiss", "quit"])
+    }
+
     @Test func analyticsDismissesThePanelBeforeInvokingItsCallbackExactlyOnce() {
         let configuration = ModuleConfiguration(defaults: freshMenuBarDefaults())
         let eventLog = FakeEventLog()
@@ -1374,6 +1392,7 @@ private func makeMenuBarController(
     onProviderLoginRequested: @escaping @MainActor (ProviderID) -> Void = { _ in },
     onSettingsRequested: @escaping @MainActor () -> Void = {},
     onAnalyticsRequested: @escaping @MainActor () -> Void = {},
+    onQuitRequested: @escaping @MainActor () -> Void = {},
     openCursorSpending: @escaping @MainActor () -> Void = {},
     openClaudeUsage: @escaping @MainActor () -> Bool = { false },
     openAPIBilling: @escaping @MainActor (ProviderAPIBillingAction) -> Bool = { _ in false }
@@ -1405,6 +1424,7 @@ private func makeMenuBarController(
         onProviderLoginRequested: onProviderLoginRequested,
         onSettingsRequested: onSettingsRequested,
         onAnalyticsRequested: onAnalyticsRequested,
+        onQuitRequested: onQuitRequested,
         openCursorSpending: openCursorSpending,
         openClaudeUsage: openClaudeUsage,
         openAPIBilling: openAPIBilling
