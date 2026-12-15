@@ -326,7 +326,7 @@ struct AIActionLine: View {
 
     /// What the button says on the row: Claude's link is "Usage" (VoiceOver says the full title),
     /// a sign-in that is running says how far it is, and the others say their full title.
-    static func visibleTitle(
+    nonisolated static func visibleTitle(
         for action: ProviderAuthenticationAction, provider: ProviderID, progressTitle: String?
     ) -> String {
         if provider == .claude, case .openClaudeUsage = action { return "Usage" }
