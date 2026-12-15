@@ -64,6 +64,39 @@ struct MenuBarDashboardButtonPresenterTests {
         #expect(button.title.isEmpty)
     }
 
+    @Test func tinyBudgetFallbackIsTheNeedlbarGlyphTemplate() throws {
+        let button = button(height: 24)
+        var length: CGFloat = 0
+        let presenter = MenuBarDashboardButtonPresenter(button: button, width: { 1 }, setLength: { length = $0 })
+
+        presenter.present(result())
+
+        let image = try #require(button.image)
+        #expect(image.isTemplate)
+        #expect(image.size == NSSize(width: 18, height: 18))
+        #expect(image.accessibilityDescription == "Needlbar")
+        #expect(button.imagePosition == .imageOnly)
+        #expect(button.accessibilityLabel() == "Needlbar")
+        #expect(length == 22)
+    }
+
+    @Test func noSourceFileUsesTheGenericChartSymbol() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let sources = root.appendingPathComponent("Sources")
+        let enumerator = try #require(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
+        var offenders: [String] = []
+        var scanned = 0
+        for case let url as URL in enumerator where url.pathExtension == "swift" {
+            scanned += 1
+            if try String(contentsOf: url, encoding: .utf8).contains("chart.bar.fill") {
+                offenders.append(url.lastPathComponent)
+            }
+        }
+        #expect(scanned > 0, "the source guard found no Swift files under \(sources.path)")
+        #expect(offenders.isEmpty, "chart.bar.fill is back in: \(offenders)")
+    }
+
     @Test func insufficientHeightUsesMeasuredTextFallback() {
         let button = button(height: 12)
         let presenter = MenuBarDashboardButtonPresenter(button: button, width: { 240 }, setLength: { _ in })

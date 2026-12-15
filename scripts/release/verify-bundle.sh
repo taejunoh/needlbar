@@ -47,6 +47,7 @@ for plist in "$app/Contents/Info.plist" "$widget/Contents/Info.plist"; do
   [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")" == "$build" ]] || fail "$plist build is not $build"
   [[ "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$plist")" == "$min_macos" ]] || fail "$plist minimum is not $min_macos"
 done
+icon_output="$("$(dirname "${BASH_SOURCE[0]}")/../verify-app-icon.sh" "$app" 2>&1)" || { echo "$icon_output" >&2; fail 'app icon check failed'; }
 for exe in "$app/Contents/MacOS/Needlbar" "$app/Contents/MacOS/NeedlbarClaudeStatusLine" "$widget/Contents/MacOS/NeedlbarWidgetExtension"; do
   [[ -x "$exe" ]] || fail "$exe is not executable"
   [[ "$(lipo -archs "$exe")" == arm64 ]] || fail "$exe is not arm64 only"

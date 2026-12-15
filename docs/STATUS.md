@@ -1,5 +1,17 @@
 # Needlbar Development Status
 
+## 2026-12-14 App icon and menu-bar glyph (branch claude/app-icon, not released)
+
+- New app icon (D1, cobalt tile with a gauge arc and needle) from `Resources/AppIcon/AppIcon.icon`.
+  `Assets.car` and `AppIcon.icns` are committed; `package-app.sh` and `package-acceptance-app.sh`
+  copy them and Info.plist names `AppIcon`. See `docs/app-icon.md`.
+- New code-drawn menu-bar glyph (`NeedlbarGlyph`) replaces `chart.bar.fill` at all four sites.
+- `scripts/verify-app-icon.sh` is used by `smoke-app.sh` and `verify-bundle.sh`; `smoke-app.sh` also
+  draws the icon at 64 px and requires the cobalt tile colour.
+- Tests: `make test` (new `app-icon-test`, glyph and presenter tests). Installed-app checks are
+  pending: Finder, Spotlight, notification, About, dark/tinted/clear styles, widget gallery,
+  menu bar with all modules hidden, and the widget process restart.
+
 ## 2026-12-14 Design review fixes (branch claude/design-review-fixes, not released)
 
 - **F1** Warning and error text use fixed accessible colours with a symbol (`StatusText`); error is only for a failed user action.

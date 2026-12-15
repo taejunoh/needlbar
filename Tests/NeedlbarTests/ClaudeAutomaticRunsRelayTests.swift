@@ -3,7 +3,7 @@ import NeedlbarCore
 import Testing
 @testable import NeedlbarApp
 
-@Suite("ClaudeAutomaticRunsRelay", .serialized, .timeLimit(.minutes(1)))
+@Suite("ClaudeAutomaticRunsRelay", .serialized, .mainActorHangGuard)
 @MainActor
 struct ClaudeAutomaticRunsRelayTests {
     @Test func theValueIsThePreferenceAndClaudeBeingShown() throws {

@@ -5,7 +5,7 @@ import Testing
 
 // The first-run window itself. It is built but never put on screen: the
 // controller's `show` step is replaced, so nothing is ordered front or activated.
-@Suite("ClaudeUsageOnboardingWindow", .serialized, .timeLimit(.minutes(1)))
+@Suite("ClaudeUsageOnboardingWindow", .serialized, .mainActorHangGuard)
 @MainActor
 struct ClaudeUsageOnboardingWindowTests {
     @Test func theWindowOffersTurnOnAndNotNowWithNotNowAsTheDefaultButton() throws {

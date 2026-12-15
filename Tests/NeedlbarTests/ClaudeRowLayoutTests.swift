@@ -10,7 +10,7 @@ import Testing
 // accessibility tree. The open dashboard projects at the wall clock, so every
 // fixture is built against it. Everything is synthetic: nothing here runs
 // `claude` or opens a page. The closures count calls and stop there.
-@Suite(.serialized, .timeLimit(.minutes(1)))
+@Suite(.serialized, .mainActorHangGuard)
 @MainActor
 struct ClaudeRowLayoutTests {
     typealias Fixtures = ClaudeRowPlacementTests

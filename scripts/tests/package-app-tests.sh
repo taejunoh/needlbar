@@ -31,6 +31,8 @@ cp "$ROOT/scripts/verify-provider-brand-assets.sh" "$fixture_root/scripts/verify
 chmod 755 "$fixture_root/scripts/verify-provider-brand-assets.sh"
 cp "$ROOT/Resources/Info.plist" "$fixture_root/Resources/Info.plist"
 cp "$ROOT/Resources/ThirdPartyNotices.txt" "$fixture_root/Resources/ThirdPartyNotices.txt"
+mkdir -p "$fixture_root/Resources/AppIcon"
+cp "$ROOT/Resources/AppIcon/Assets.car" "$ROOT/Resources/AppIcon/AppIcon.icns" "$fixture_root/Resources/AppIcon/"
 mkdir -p "$fixture_root/Sources/Needlbar/Resources/ProviderBrands"
 cp "$ROOT/Sources/Needlbar/Resources/ProviderBrands/"provider-brand-*.png \
   "$fixture_root/Sources/Needlbar/Resources/ProviderBrands/"
@@ -192,6 +194,22 @@ expect_package_failure() {
     fail "package failure did not contain: $expected_pattern"
   }
 }
+
+installed_resources="$fixture_root/dist/Needlbar.app/Contents/Resources"
+for icon_file in Assets.car AppIcon.icns; do
+  [[ -f "$installed_resources/$icon_file" ]] || fail "package did not install $icon_file"
+  cmp -s "$ROOT/Resources/AppIcon/$icon_file" "$installed_resources/$icon_file" || \
+    fail "packaged $icon_file differs from Resources/AppIcon/$icon_file"
+done
+[[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconName' "$fixture_root/dist/Needlbar.app/Contents/Info.plist")" == AppIcon ]] || \
+  fail 'packaged Info.plist does not name the AppIcon icon'
+
+mv "$fixture_root/Resources/AppIcon/Assets.car" "$temp_root/Assets.car.saved"
+expect_package_failure 'missing app icon asset catalog'
+mv "$temp_root/Assets.car.saved" "$fixture_root/Resources/AppIcon/Assets.car"
+mv "$fixture_root/Resources/AppIcon/AppIcon.icns" "$temp_root/AppIcon.icns.saved"
+expect_package_failure 'missing app icon: '
+mv "$temp_root/AppIcon.icns.saved" "$fixture_root/Resources/AppIcon/AppIcon.icns"
 
 rm "$source_brands/provider-brand-cursor-2d.png"
 expect_package_failure 'missing (declared resource|asset file): provider-brand-cursor-2d(\.png)?'

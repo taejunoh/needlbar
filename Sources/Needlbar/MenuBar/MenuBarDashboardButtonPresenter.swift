@@ -164,7 +164,7 @@ final class MenuBarDashboardButtonPresenter {
     private func installIcon() {
         button.attributedTitle = NSAttributedString()
         button.title = ""
-        button.image = NSImage(systemSymbolName: "chart.bar.fill", accessibilityDescription: "Needlbar")
+        button.image = NeedlbarGlyph.templateImage()
         button.imagePosition = .imageOnly
         button.imageScaling = .scaleProportionallyDown
         button.setAccessibilityElement(true)

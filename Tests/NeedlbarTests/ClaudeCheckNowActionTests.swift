@@ -10,7 +10,7 @@ import NeedlbarClaudeStatusLineSupport
 // Settings. The real SwiftUI surfaces are hosted and pressed through their
 // accessibility tree. Everything is synthetic: nothing here runs `claude`,
 // touches credentials, or starts an app. The closures count calls and stop there.
-@Suite(.serialized, .timeLimit(.minutes(1)))
+@Suite(.serialized, .mainActorHangGuard)
 @MainActor
 struct ClaudeCheckNowActionTests {
     nonisolated static let now = Date()

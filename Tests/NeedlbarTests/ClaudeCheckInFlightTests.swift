@@ -7,7 +7,7 @@ import Testing
 // The "Checking…" state of Check now, derived from the quota attempt events.
 // Everything is synthetic: events are built by hand and nothing here runs
 // `claude`, touches credentials, or starts a refresh.
-@Suite("ClaudeCheckInFlight", .serialized, .timeLimit(.minutes(1)))
+@Suite("ClaudeCheckInFlight", .serialized, .mainActorHangGuard)
 @MainActor
 struct ClaudeCheckInFlightTests {
     static let now = ClaudeCheckNowActionTests.now

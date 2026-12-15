@@ -6,7 +6,7 @@ import Testing
 
 // The dashboard's Codex row reads the same sign-in state as Settings. Everything
 // is synthetic: no login process runs and nothing is launched.
-@Suite("DashboardLoginState", .serialized, .timeLimit(.minutes(1)))
+@Suite("DashboardLoginState", .serialized, .mainActorHangGuard)
 @MainActor
 struct DashboardLoginStateTests {
     static let now = ClaudeCheckNowActionTests.now

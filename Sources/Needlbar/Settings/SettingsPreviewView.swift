@@ -14,7 +14,7 @@ struct SettingsPreviewView: View {
                    let image = MenuBarDashboardImageRenderer.render(layout: layout, scale: scale) {
                     Image(nsImage: image).accessibilityHidden(true)
                 } else {
-                    Image(systemName: "chart.bar.fill").accessibilityHidden(true)
+                    NeedlbarGlyphShape().frame(width: 18, height: 18).accessibilityHidden(true)
                 }
                 Spacer()
             }.frame(minHeight: 54)
