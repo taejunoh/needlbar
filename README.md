@@ -1,3 +1,5 @@
+<img src="docs/images/brand/icon.png" alt="Needlbar app icon: a gauge with a needle on a blue tile" width="96" />
+
 # Needlbar
 
 Needlbar is a native macOS menu-bar monitor for Claude Code, Codex, and Cursor (now Grok Build). It shows locally aggregated token usage, estimated cost, quota windows, and reset times.
@@ -406,9 +408,12 @@ part of the public app artifact.
 
 The main dashboard combines enabled CPU, RAM, disk, network, battery, and AI usage in a compact, content-sized popover. It grows to fit enabled rows when screen space permits, scrolls only when needed, uses aligned high-contrast values, hides normal freshness noise, and keeps stale or failed states visible without changing the underlying metrics or provider actions.
 
-<img src="docs/images/system-dashboard.png" alt="Needlbar dashboard showing CPU, RAM, Disk, Network, Battery, and remaining Claude and Codex quota with IP values hidden" width="312" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/system-dashboard-dark.png" />
+  <img src="docs/images/system-dashboard.png" alt="Needlbar dashboard showing CPU, RAM, Disk, Network and Battery, remaining Claude and Codex quota, and today's Gemini tokens" width="312" />
+</picture>
 
-*Needlbar v0.3.0 dashboard showing remaining Claude and Codex quota; provider visibility is configurable, and IP values are omitted.*
+*Needlbar v0.3.17 dashboard, drawn with sample data. Which providers and modules it shows is configurable.*
 
 AI summaries default to remaining subscription quota (the most constrained
 available window), not token totals.
