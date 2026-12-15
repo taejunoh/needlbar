@@ -46,6 +46,22 @@ struct MenuPanelChromeTests {
         #expect(try #require(representation.colorAt(x: 18, y: 18)).alphaComponent == 1)
     }
 
+    /// AppKit may draw the mask on any thread; the handler must not trap on main-actor isolation.
+    @Test func theMaskDrawsFromABackgroundQueue() async {
+        final class ImageBox: @unchecked Sendable {
+            let image: NSImage
+            init(_ image: NSImage) { self.image = image }
+        }
+        let box = ImageBox(MenuPanelChrome.maskImage())
+        let drawn: Bool = await withCheckedContinuation { continuation in
+            DispatchQueue.global().async {
+                var rect = NSRect(x: 0, y: 0, width: 37, height: 37)
+                continuation.resume(returning: box.image.cgImage(forProposedRect: &rect, context: nil, hints: nil) != nil)
+            }
+        }
+        #expect(drawn)
+    }
+
     // MARK: - The tint
 
     /// The material under the tint, as measured on macOS 27.2.1 over a white and a black backdrop

@@ -215,11 +215,14 @@ enum MenuPanelChrome {
 
     /// A stretchable rounded rectangle for `NSVisualEffectView.maskImage`. Unlike a layer corner
     /// radius it gives the window itself a rounded shape, so the window shadow follows the corners.
+    ///
+    /// AppKit may run the drawing handler off the main thread, so it is `@Sendable` rather than
+    /// isolated to the main actor (a Swift 6 runtime check would trap).
     @MainActor
     static func maskImage() -> NSImage {
         let radius = cornerRadius
         let side = radius * 2 + 1
-        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { @Sendable rect in
             NSColor.black.setFill()
             NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
             return true
