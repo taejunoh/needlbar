@@ -432,7 +432,8 @@ public struct SystemDashboardPopoverView: View {
             DisclosureGroup(
                 isExpanded: Binding(
                     get: { layout.quotaDetailsExpanded },
-                    set: setQuotaDetailsExpanded
+                    // A closure, not the method itself: Swift 6.0 (Xcode 16.2) crashes compiling that.
+                    set: { setQuotaDetailsExpanded($0) }
                 )
             ) {
                 VStack(alignment: .leading, spacing: 6) {
