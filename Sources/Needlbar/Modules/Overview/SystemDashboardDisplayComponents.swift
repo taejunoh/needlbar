@@ -56,16 +56,21 @@ struct DashboardMetricValue {
     var accessibilityValue: String { fullValue }
 }
 
+enum DashboardSurfaceTint {
+    /// Over the panel's `.popover` material. 0.85 is the lowest value that keeps the status text
+    /// at 4.5:1 on the worst backdrops measured (a white or a black window behind the panel on
+    /// macOS 27.2.1: light #F2F2F2, dark #393939; warning and error text 6.3 and 5.6 or better).
+    /// `MenuPanelChromeTests` recomputes this, so lowering it needs a new measurement.
+    static let opacity: Double = 0.85
+}
+
 struct DashboardSurface<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         content()
             .background {
-                ZStack {
-                    Rectangle().fill(.regularMaterial)
-                    Rectangle().fill(Color(nsColor: .windowBackgroundColor).opacity(0.94))
-                }
+                Rectangle().fill(Color(nsColor: .windowBackgroundColor).opacity(DashboardSurfaceTint.opacity))
             }
     }
 }

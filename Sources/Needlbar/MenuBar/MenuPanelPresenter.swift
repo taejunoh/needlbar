@@ -163,7 +163,7 @@ public final class AppKitMenuPanelPresenter: MenuPanelPresenting {
 }
 
 @MainActor
-private final class AppKitMenuPanelWindow: NSPanel, MenuPanelWindowing {
+final class AppKitMenuPanelWindow: NSPanel, MenuPanelWindowing {
     var onCancelOperation: (@MainActor () -> Void)?
 
     init() {
@@ -177,7 +177,7 @@ private final class AppKitMenuPanelWindow: NSPanel, MenuPanelWindowing {
         collectionBehavior = [.transient, .moveToActiveSpace, .fullScreenAuxiliary]
         backgroundColor = .clear
         isOpaque = false
-        hasShadow = false
+        hasShadow = true
         // A click on the panel re-keys it after the user returns from another app.
         becomesKeyOnlyIfNeeded = false
         isReleasedWhenClosed = false
@@ -185,6 +185,11 @@ private final class AppKitMenuPanelWindow: NSPanel, MenuPanelWindowing {
     }
 
     override var canBecomeKey: Bool { true }
+
+    override func setFrame(_ frameRect: NSRect, display flag: Bool) {
+        super.setFrame(frameRect, display: flag)
+        invalidateShadow()   // not needed on macOS 27 (measured); kept for 14/15, where it could not be measured
+    }
 
     override func cancelOperation(_ sender: Any?) {
         onCancelOperation?()
@@ -205,8 +210,28 @@ private final class AppKitMenuPanelWindow: NSPanel, MenuPanelWindowing {
     }
 }
 
+enum MenuPanelChrome {
+    static let cornerRadius: CGFloat = 18
+
+    /// A stretchable rounded rectangle for `NSVisualEffectView.maskImage`. Unlike a layer corner
+    /// radius it gives the window itself a rounded shape, so the window shadow follows the corners.
+    @MainActor
+    static func maskImage() -> NSImage {
+        let radius = cornerRadius
+        let side = radius * 2 + 1
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
+        image.resizingMode = .stretch
+        return image
+    }
+}
+
 @MainActor
-private final class MenuPanelContentViewController: NSViewController {
+final class MenuPanelContentViewController: NSViewController {
     init(contentViewController: NSViewController) {
         super.init(nibName: nil, bundle: nil)
         addChild(contentViewController)
@@ -215,8 +240,9 @@ private final class MenuPanelContentViewController: NSViewController {
         effectView.material = .popover
         effectView.state = .active
         effectView.wantsLayer = true
-        effectView.layer?.cornerRadius = 18
-        effectView.layer?.masksToBounds = true
+        effectView.maskImage = MenuPanelChrome.maskImage()
+        // AppKit turns masksToBounds on itself here; maskImage is what rounds the window and its shadow.
+        effectView.layer?.cornerRadius = MenuPanelChrome.cornerRadius
         effectView.layer?.borderWidth = 1
         effectView.layer?.borderColor = NSColor.separatorColor.cgColor
 
