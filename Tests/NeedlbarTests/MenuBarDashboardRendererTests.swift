@@ -12,8 +12,9 @@ import Testing
     )
 
     #expect(value.layout == .compact)
-    #expect(value.title.contains("CPU"))
-    #expect(value.title.contains("24%"))
+    // On a budget this narrow only one module fits, and AI is the last one left out.
+    #expect(value.moduleIDs == [.ai])
+    #expect(value.title.hasPrefix("AI "))
 }
 
 @Test func rendererUsesCompactLayoutWhenAWideCallerBudgetIsCappedConservatively() {
@@ -361,4 +362,73 @@ private func rendererProviderSnapshot(provider: ProviderID, usedPercent: Double,
         updatedAt: fixtureNow,
         quotaLastSuccessfulAt: fixtureNow
     )
+}
+
+// MARK: AI keeps its place in a crowded menu bar
+
+private func crowdedConfiguration(providers: Set<ProviderID>) -> SystemMonitorConfiguration {
+    var configuration = SystemMonitorConfiguration()
+    configuration.visibleModules = Set(MonitorModuleID.allCases)
+    for provider in ProviderID.allCases {
+        var preference = configuration.ai[provider] ?? .defaults(for: provider)
+        preference.menuBarVisible = providers.contains(provider)
+        configuration.ai[provider] = preference
+    }
+    return configuration
+}
+
+@Test func aiIsTheLastModuleLeftOutWhenMoreModulesAreOnThanFit() {
+    let value = MenuBarDashboardRenderer.render(
+        snapshot: fixtureCombinedSnapshot(),
+        configuration: crowdedConfiguration(providers: [.claude]),
+        availableWidth: 240,
+        now: fixtureNow
+    )
+
+    #expect(value.moduleIDs.last == .ai)
+    #expect(value.moduleIDs.count == 3)
+    #expect(value.title.hasSuffix("+3"))
+    #expect(value.configuredModuleIDs == MonitorModuleID.allCases)
+    #expect(value.segments.first { $0.moduleID == .ai }?.isKeptWhenCrowded == true)
+    #expect(value.segments.filter(\.isKeptWhenCrowded).count == 1)
+}
+
+@Test func aPlaceholderAIDoesNotDisplaceARealModule() {
+    let value = MenuBarDashboardRenderer.render(
+        snapshot: fixtureCombinedSnapshot(),
+        configuration: crowdedConfiguration(providers: []),
+        availableWidth: 240,
+        now: fixtureNow
+    )
+
+    #expect(value.moduleIDs == [.cpu, .memory, .disk])
+    #expect(value.segments.contains { $0.isKeptWhenCrowded } == false)
+    #expect(value.overflowProviderNames.isEmpty)
+}
+
+@Test func theProvidersTheAIColumnNeverShowsAreNamedInOrder() {
+    let value = MenuBarDashboardRenderer.render(
+        snapshot: fixtureCombinedSnapshot(),
+        configuration: crowdedConfiguration(providers: [.claude, .codex]),
+        availableWidth: 240,
+        now: fixtureNow
+    )
+    #expect(value.overflowProviderNames == ["Codex"])
+
+    var withoutAI = crowdedConfiguration(providers: [.claude, .codex])
+    withoutAI.visibleModules = [.cpu, .memory]
+    let hidden = MenuBarDashboardRenderer.render(
+        snapshot: fixtureCombinedSnapshot(), configuration: withoutAI, availableWidth: 240, now: fixtureNow
+    )
+    #expect(hidden.overflowProviderNames.isEmpty)
+}
+
+@Test func theHoverHelpIsNotChangedByTheOverflowRule() {
+    let crowded = MenuBarDashboardRenderer.render(
+        snapshot: fixtureCombinedSnapshot(),
+        configuration: crowdedConfiguration(providers: [.claude, .codex]),
+        availableWidth: 240,
+        now: fixtureNow
+    )
+    #expect(crowded.hoverHelp == nil)
 }

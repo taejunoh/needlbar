@@ -121,9 +121,9 @@ struct MenuBarDashboardTwoLineLayout: Equatable {
             return nil
         }
 
-        let maximum = min(3, segments.count)
+        let maximum = min(MenuBarOverflowPolicy.maximumShown, segments.count)
         for count in stride(from: maximum, through: 1, by: -1) {
-            let shown = Array(segments.prefix(count))
+            let shown = MenuBarOverflowPolicy.shown(segments, count: count) { $0.isKeptWhenCrowded }
             let omittedCount = segments.count - count
             for compact in [false, true] {
                 guard let candidate = candidate(

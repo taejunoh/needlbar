@@ -1,5 +1,22 @@
 import AppKit
 import Foundation
+import NeedlbarCore
+
+/// The status item's hover help for the two-line image: the quota phrase, then the names of
+/// what the image leaves out. Names only, no figures, so it changes only when the
+/// configuration, the screen or a quota state changes.
+enum MenuBarHoverHelp {
+    static func text(
+        quotaHelp: String?,
+        hiddenModules: [MonitorModuleID],
+        hiddenProviderNames: [String]
+    ) -> String? {
+        let names = hiddenModules.map(\.title) + hiddenProviderNames
+        let hidden = names.isEmpty ? nil : "Not shown: " + names.joined(separator: ", ")
+        let lines = [quotaHelp, hidden].compactMap { $0 }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    }
+}
 
 @MainActor
 final class MenuBarDashboardButtonPresenter {
@@ -77,7 +94,7 @@ final class MenuBarDashboardButtonPresenter {
 
         applying = true
         defer { applying = false }
-        applyHoverHelp(result.hoverHelp)
+        // `toolTip` is written once per refresh, in the branch that wins (see `applyHoverHelp`).
         button.setAccessibilityElement(true)
 
         if let layout = MenuBarDashboardTwoLineLayout.fit(
@@ -91,17 +108,26 @@ final class MenuBarDashboardButtonPresenter {
             setLength(length)
             button.layoutSubtreeIfNeeded()
             if validate(image), imageValidationOverride?(image) ?? true {
+                applyHoverHelp(MenuBarHoverHelp.text(
+                    quotaHelp: result.hoverHelp,
+                    hiddenModules: result.segments.map(\.moduleID).filter { !layout.moduleIDs.contains($0) },
+                    hiddenProviderNames: layout.moduleIDs.contains(.ai) ? result.overflowProviderNames : []
+                ))
                 cachedKey = Key(result: result, geometry: normalized(readGeometry()))
                 return
             }
         }
 
+        // The text fit depends on live value widths, so a hidden list here could change
+        // on every refresh; the text and icon fallbacks keep the quota phrase alone.
         if installText(result, geometry: geometry) {
+            applyHoverHelp(result.hoverHelp)
             cachedKey = Key(result: result, geometry: normalized(readGeometry()))
             return
         }
 
         installIcon()
+        applyHoverHelp(result.hoverHelp)
         cachedKey = Key(result: result, geometry: normalized(readGeometry()))
     }
 

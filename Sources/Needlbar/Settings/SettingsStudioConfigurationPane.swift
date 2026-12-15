@@ -34,6 +34,10 @@ struct SettingsStudioConfigurationPane: View {
             case .layout:
                 Text("Visibility is independent. Order is shared by both surfaces.")
                     .foregroundStyle(.secondary)
+                if surface == .menuBar {
+                    Text("The menu bar shows up to three modules. When more are on, AI usage stays and the others are counted as +N.")
+                        .foregroundStyle(.secondary)
+                }
                 List {
                     ForEach(Array(model.orderedModules.enumerated()), id: \.element) { index, id in
                         HStack {

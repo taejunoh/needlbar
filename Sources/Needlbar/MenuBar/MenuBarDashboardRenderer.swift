@@ -22,6 +22,9 @@ public struct MenuBarDashboardSegment: Equatable, Sendable {
     public let primary: MenuBarDashboardValuePart
     public let secondary: MenuBarDashboardValuePart?
     public let providerOverflowCount: Int
+    /// True for the AI segment when a provider is on the menu bar: when more modules are
+    /// on than fit, this one is the last to be left out.
+    public let isKeptWhenCrowded: Bool
 
     public init(
         _ moduleID: MonitorModuleID,
@@ -29,7 +32,8 @@ public struct MenuBarDashboardSegment: Equatable, Sendable {
         primary: MenuBarDashboardValuePart,
         secondary: MenuBarDashboardValuePart? = nil,
         providerOverflowCount: Int = 0,
-        compactLabel: String? = nil
+        compactLabel: String? = nil,
+        isKeptWhenCrowded: Bool = false
     ) {
         self.moduleID = moduleID
         self.label = label
@@ -37,6 +41,7 @@ public struct MenuBarDashboardSegment: Equatable, Sendable {
         self.secondary = secondary
         self.providerOverflowCount = providerOverflowCount
         self.compactLabel = compactLabel ?? label
+        self.isKeptWhenCrowded = isKeptWhenCrowded
     }
 }
 
@@ -60,6 +65,9 @@ public struct MenuBarDashboardRenderResult: Equatable, Sendable {
     /// leaves out live figures (CPU, network and the like), so it changes only when a quota
     /// state changes. Nil when no shown provider is in either state.
     public let hoverHelp: String?
+    /// The menu-bar-visible AI providers after the first, in order, which the AI column
+    /// never shows. Empty unless AI is among the configured modules.
+    public let overflowProviderNames: [String]
     /// True when the available width can only accommodate the menu-bar icon.
     public let usesIconFallback: Bool
     public let segments: [MenuBarDashboardSegment]
@@ -72,6 +80,7 @@ public struct MenuBarDashboardRenderResult: Equatable, Sendable {
         configuredModuleIDs: [MonitorModuleID]? = nil,
         tooltip: String? = nil,
         hoverHelp: String? = nil,
+        overflowProviderNames: [String] = [],
         usesIconFallback: Bool = false,
         segments: [MenuBarDashboardSegment] = [],
         textCandidates: [String] = []
@@ -82,6 +91,7 @@ public struct MenuBarDashboardRenderResult: Equatable, Sendable {
         self.configuredModuleIDs = configuredModuleIDs ?? moduleIDs
         self.tooltip = tooltip ?? title
         self.hoverHelp = hoverHelp
+        self.overflowProviderNames = overflowProviderNames
         self.usesIconFallback = usesIconFallback
         self.segments = segments
         self.textCandidates = textCandidates
@@ -132,9 +142,12 @@ public enum MenuBarDashboardRenderer {
             }
             .joined(separator: "   ")
         let tooltip = completeTitle.isEmpty ? "Needlbar" : completeTitle
+        let visibleProviders = visibleAIProviders(configuration)
+        let keepsAI = !visibleProviders.isEmpty
 
         let fitted = fit(
             configuredModuleIDs,
+            keepsAI: keepsAI,
             snapshot: snapshot,
             configuration: configuration,
             layout: layout,
@@ -152,12 +165,16 @@ public enum MenuBarDashboardRenderer {
             hoverHelp: hoverHelp(
                 configuredModuleIDs, snapshot: snapshot, configuration: configuration, time: time
             ),
+            overflowProviderNames: configuredModuleIDs.contains(.ai)
+                ? visibleProviders.dropFirst().map(providerLabel)
+                : [],
             usesIconFallback: fitted.usesIconFallback,
             segments: configuredModuleIDs.map {
                 segment($0, snapshot: snapshot, configuration: configuration, time: time)
             },
             textCandidates: textCandidates(
-                configuredModuleIDs, snapshot: snapshot, configuration: configuration, time: time
+                configuredModuleIDs, keepsAI: keepsAI,
+                snapshot: snapshot, configuration: configuration, time: time
             )
         )
     }
@@ -188,6 +205,11 @@ public enum MenuBarDashboardRenderer {
             phrases.append("\(providerLabel(provider)) \(value)")
         }
         return phrases.isEmpty ? nil : phrases.joined(separator: " · ")
+    }
+
+    /// The AI providers shown on the menu bar, in the configured order.
+    private static func visibleAIProviders(_ configuration: SystemMonitorConfiguration) -> [ProviderID] {
+        configuration.aiOrder.filter { (configuration.ai[$0] ?? .defaults(for: $0)).menuBarVisible }
     }
 
     private static let percentSamples = ["100%", "—"]
@@ -278,22 +300,24 @@ public enum MenuBarDashboardRenderer {
                     isDimmed: isLastKnown
                 ),
                 providerOverflowCount: max(0, providers.count - 1),
-                compactLabel: compactProviderLabel(provider)
+                compactLabel: compactProviderLabel(provider),
+                isKeptWhenCrowded: !providers.isEmpty
             )
         }
     }
 
     private static func textCandidates(
         _ ids: [MonitorModuleID],
+        keepsAI: Bool,
         snapshot: CombinedUsageSnapshot,
         configuration: SystemMonitorConfiguration,
         time: QuotaTime
     ) -> [String] {
         guard !ids.isEmpty else { return [] }
-        return stride(from: min(3, ids.count), through: 1, by: -1).flatMap { count in
+        return stride(from: min(MenuBarOverflowPolicy.maximumShown, ids.count), through: 1, by: -1).flatMap { count in
             [MenuBarDashboardRenderResult.Layout.compact, .expanded].map { layout in
                 title(
-                    modules: Array(ids.prefix(count)),
+                    modules: MenuBarOverflowPolicy.shown(ids, count: count) { $0 == .ai && keepsAI },
                     omittedCount: ids.count - count,
                     snapshot: snapshot,
                     configuration: configuration,
@@ -306,6 +330,7 @@ public enum MenuBarDashboardRenderer {
 
     private static func fit(
         _ configuredModuleIDs: [MonitorModuleID],
+        keepsAI: Bool,
         snapshot: CombinedUsageSnapshot,
         configuration: SystemMonitorConfiguration,
         layout: MenuBarDashboardRenderResult.Layout,
@@ -317,7 +342,7 @@ public enum MenuBarDashboardRenderer {
             : min(compactWidthThreshold, availableWidth)
         guard effectiveWidth.isFinite, effectiveWidth >= 22 else { return ("", layout, [], true) }
 
-        let maximumModules = min(3, configuredModuleIDs.count)
+        let maximumModules = min(MenuBarOverflowPolicy.maximumShown, configuredModuleIDs.count)
         let alternateLayout: MenuBarDashboardRenderResult.Layout =
             layout == .expanded ? .compact : .expanded
         // Preserve as many configured modules as possible before choosing the more
@@ -325,7 +350,7 @@ public enum MenuBarDashboardRenderer {
         // module that would fit with compact labels.
         for count in stride(from: maximumModules, through: 1, by: -1) {
             for candidateLayout in [layout, alternateLayout] {
-                let shown = Array(configuredModuleIDs.prefix(count))
+                let shown = MenuBarOverflowPolicy.shown(configuredModuleIDs, count: count) { $0 == .ai && keepsAI }
                 let omittedCount = configuredModuleIDs.count - count
                 let candidate = title(
                     modules: shown,
