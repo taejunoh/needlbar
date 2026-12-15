@@ -6,7 +6,7 @@ struct SettingsStudioSection<Content: View>: View {
     @ViewBuilder var content: () -> Content
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title).font(.headline)
+            Text(title).font(.headline).accessibilityAddTraits(.isHeader)
             SettingsStudioCard(content: content)
         }
     }
@@ -56,13 +56,13 @@ struct SettingsStudioSidebar: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Needlbar").font(.title2.bold()).padding(.vertical, 18)
+                Text("Needlbar").font(.title2.bold()).padding(.vertical, 18).accessibilityAddTraits(.isHeader)
                 item(.layout, icon: "rectangle.3.group")
-                Text("SYSTEM").font(.caption).foregroundStyle(.secondary).padding(.top, 16)
+                Text("SYSTEM").font(.caption).foregroundStyle(.secondary).padding(.top, 16).accessibilityAddTraits(.isHeader)
                 ForEach(MonitorModuleID.allCases.filter { $0 != .ai }, id: \.self) {
                     item(.module($0), icon: $0.systemImage)
                 }
-                Text("AI PROVIDERS").font(.caption).foregroundStyle(.secondary).padding(.top, 16)
+                Text("AI PROVIDERS").font(.caption).foregroundStyle(.secondary).padding(.top, 16).accessibilityAddTraits(.isHeader)
                 ForEach(ProviderID.allCases, id: \.self) { item(.provider($0), icon: "") }
                 Divider().padding(.vertical, 12)
                 item(.notifications, icon: "bell")

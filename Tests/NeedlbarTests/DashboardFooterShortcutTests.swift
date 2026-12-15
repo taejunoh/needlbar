@@ -58,4 +58,13 @@ struct DashboardFooterShortcutTests {
             #expect(hosted.buttons.contains("Quit Needlbar"))
         }
     }
+
+    @Test func eachFooterButtonIsAtLeast24PointsHigh() throws {
+        try hosted { hosted, _ in
+            for title in ["Settings…", "Analytics…", "Quit Needlbar"] {
+                let frame = try #require(hosted.frame(role: "AXButton", label: title), "\(title)")
+                #expect(frame.height >= 24, "\(title) is \(frame.height) pt high")
+            }
+        }
+    }
 }

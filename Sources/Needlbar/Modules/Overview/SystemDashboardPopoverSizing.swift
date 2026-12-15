@@ -45,6 +45,14 @@ final class SystemDashboardPopoverLayout: ObservableObject {
     init(height: CGFloat) {
         self.height = height
     }
+
+    /// False, and nothing changes, when the value is already `expanded`.
+    @discardableResult
+    func setQuotaDetailsExpanded(_ expanded: Bool) -> Bool {
+        guard quotaDetailsExpanded != expanded else { return false }
+        quotaDetailsExpanded = expanded
+        return true
+    }
 }
 
 @MainActor

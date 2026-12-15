@@ -819,6 +819,26 @@ import NeedlbarClaudeStatusLineSupport
     }
 }
 
+@Test @MainActor func everyDashboardSectionTitleIsAHeadingAndTheCoresAreOneImage() throws {
+    var configuration = SystemMonitorConfiguration()
+    configuration.visibleModules = Set(MonitorModuleID.allCases)
+    let perCore = [10.0, 20, 30, 40].map { MetricPercentage($0)! }
+    let model = SystemDashboardModel(
+        snapshot: dashboardFixtureSnapshot(perCoreUsage: perCore), configuration: configuration)
+    let view = SystemDashboardPopoverView(model: model, layout: SystemDashboardPopoverLayout(height: 2_000))
+    try AccessibilityHostedView(view) { hosted in
+        let headings = hosted.items.filter { $0.role == "AXHeading" }.map(\.label)
+        for title in ["Needlbar", "CPU", "RAM", "Disk", "Network", "Battery", "AI usage"] {
+            #expect(headings.contains(title), "\(title) is not a heading: \(headings)")
+        }
+        let cores = hosted.items.filter { $0.label == "CPU cores" }
+        #expect(cores.count == 1, "\(cores)")
+        #expect(cores.first?.role == "AXImage", "\(cores)")
+        #expect(cores.first?.value == PerCoreActivitySummary.value([10, 20, 30, 40]), "\(cores)")
+        #expect(!hosted.items.contains { $0.label.hasPrefix("CPU core ") })
+    }
+}
+
 private func dashboardFixtureSnapshot(
     capturedAt date: Date = Date(timeIntervalSince1970: 10_000),
     networkAvailability: MetricAvailability? = nil,
