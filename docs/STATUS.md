@@ -8,9 +8,11 @@
 - New code-drawn menu-bar glyph (`NeedlbarGlyph`) replaces `chart.bar.fill` at all four sites.
 - `scripts/verify-app-icon.sh` is used by `smoke-app.sh` and `verify-bundle.sh`; `smoke-app.sh` also
   draws the icon at 64 px and requires the cobalt tile colour.
-- Tests: `make test` (new `app-icon-test`, glyph and presenter tests). Installed-app checks are
-  pending: Finder, Spotlight, notification, About, dark/tinted/clear styles, widget gallery,
-  menu bar with all modules hidden, and the widget process restart.
+- Tests: `make test` (new `app-icon-test`, glyph and presenter tests). Installed
+  locally on 2026-12-15: Spotlight, the dashboard header and the widget look right, and the widget
+  runs the new binary. Still unchecked: notification, About, dark/tinted/clear styles, widget
+  gallery, and the menu bar with all modules hidden.
+- Brand meaning, colours, usage rules and the decision record are in `docs/brand.md`.
 
 ## 2026-12-14 Design review fixes (branch claude/design-review-fixes, not released)
 

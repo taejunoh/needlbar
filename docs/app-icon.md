@@ -1,4 +1,7 @@
 # App icon
+
+Meaning, colours and usage rules: `docs/brand.md`.
+
 **Source of truth:** `Resources/AppIcon/AppIcon.icon`, a hand-written Icon Composer document
 (`icon.json` plus the `needle`, `used` and `remaining` SVG layers). Edit only these.
 
