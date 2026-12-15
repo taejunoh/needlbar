@@ -798,10 +798,7 @@ private final class AppKitStatusItemHandle: NSObject, StatusItemHandle {
     private func updateIconFallbackAppearance() {
         guard let button = statusItem.button else { return }
         if usesIconFallback {
-            button.image = NSImage(
-                systemSymbolName: "chart.bar.fill",
-                accessibilityDescription: "Needlbar"
-            )
+            button.image = NeedlbarGlyph.templateImage()
             button.imagePosition = .imageOnly
             button.imageScaling = .scaleProportionallyDown
             button.title = ""

@@ -795,8 +795,9 @@ public struct SystemDashboardPopoverView: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 10) {
-            Image(systemName: "chart.bar.fill")
-                .foregroundStyle(.tint)
+            NeedlbarGlyphShape()
+                .fill(.tint)
+                .frame(width: 20, height: 20)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Needlbar").font(.headline.weight(.semibold))
