@@ -1,5 +1,28 @@
 # Needlbar Development Status
 
+## 2026-12-15 Redesign PR 1: tokens, colour rule, widget fixes (branch claude/redesign-tokens, not released)
+
+Spec: `docs/superpowers/specs/2026-12-15-dashboard-redesign-design.md`, section 8.1. The layout
+does not change; rings, sections and order stay.
+
+- Tokens: `DesignTokens` (`Sources/NeedlbarWidgetSupport`, plain numbers) and `DesignStyle`
+  (`Sources/Needlbar/Design`, `Color` and `Font`). The three scripts that list the support files
+  one by one name the new file; the widget builder fails closed without it.
+- Colour rule: rings, per-core bars, trend series, the header glyph and the section icons use
+  the fixed cobalt `data` colour (not the system accent). Series 2 is a grey that also differs
+  in form (1 pt line, no fill; series 1 is 1.5 pt over a 12% fill). The four Settings
+  information views lose blue, purple, cyan and orange (RAM "Pressure: Normal" is now secondary
+  instead of green). A source test keeps those hues out of `Sources/Needlbar` outside
+  `Analytics`.
+- Widget: the Fable text dims with the figure and the bar (`WidgetQuotaColumn.contentOpacity`,
+  0.45, unchanged); `costText` groups thousands: "$1,126.93".
+- Tests changed: `costShowsTwoDecimalPlacesWithADollarSign` lost its "$1234.50" case, which the
+  comma replaces. See the report for the run counts.
+- Not yet hand-checked: bars and graphs stay cobalt with the system accent set to orange; Increase
+  Contrast (grey tokens read `NSWorkspace.accessibilityDisplayShouldIncreaseContrast`); the widget
+  after its process is stopped by PID (last-known Claude column dims Fable; a cost over $1,000
+  shows its comma).
+
 ## 2026-12-15 Native panel behaviour (branch claude/panel-polish, not released)
 
 Spec: PR 2 section 2 of the 2026-12 UI review. Not released. A local build was

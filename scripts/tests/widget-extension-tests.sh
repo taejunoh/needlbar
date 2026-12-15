@@ -86,6 +86,13 @@ grep -F 'TESTTEAMID.com.taejunoh.needlbar' "$output_dir/NeedlbarWidgetExtension.
 grep -F 'com.apple.security.app-sandbox' "$output_dir/NeedlbarWidgetExtension.entitlements" >/dev/null || fail "sandbox entitlement missing"
 ! grep -E 'network|keychain|file-access' "$output_dir/NeedlbarWidgetExtension.entitlements" >/dev/null || fail "forbidden entitlement present"
 [[ "$(wc -l < "$log" | tr -d ' ')" == 2 ]] || fail "expected sign and verify commands"
+# The widget draws its last-known dimming from the column, not from a literal of its own, so the
+# Fable text cannot be left at full strength beside a dimmed figure.
+! grep -E 'isDimmed[[:space:]]*\?|0\.45' "$ROOT/WidgetExtension/NeedlbarOverviewWidget.swift" >/dev/null ||
+  fail "widget dims with its own literal instead of column.contentOpacity"
+[[ "$(grep -c 'column.contentOpacity' "$ROOT/WidgetExtension/NeedlbarOverviewWidget.swift")" -ge 3 ]] ||
+  fail "figure, Fable text and bar must all use column.contentOpacity"
+
 # The builder fails closed when the design tokens file is missing.
 rm -f -- "$fixture/Sources/NeedlbarWidgetSupport/DesignTokens.swift"
 rm -rf -- "$output"

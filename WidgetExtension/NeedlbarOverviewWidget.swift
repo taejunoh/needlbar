@@ -164,7 +164,7 @@ private struct QuotaColumnView: View {
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .foregroundStyle(.primary)
-            .opacity(column.isDimmed ? 0.45 : 1)
+            .opacity(column.contentOpacity)
     }
 
     private func fableText(_ text: String, level: WidgetRemainingLevel?) -> some View {
@@ -174,6 +174,7 @@ private struct QuotaColumnView: View {
             .fontWeight(isElevated(level) ? .semibold : .regular)
             .foregroundStyle(isElevated(level) ? Color.primary : Color.secondary)
             .fixedSize()
+            .opacity(column.contentOpacity)
     }
 
     // The Fable text sits beside the figure and never shrinks it: one line when it fits, two
@@ -245,7 +246,7 @@ private struct QuotaColumnView: View {
             }
             figureRow
             QuotaBar(fraction: column.fraction, fill: levelTint, isAccentable: column.levelText != nil)
-                .opacity(column.isDimmed ? 0.45 : 1)
+                .opacity(column.contentOpacity)
             caption
         }
         .frame(maxWidth: .infinity, alignment: .leading)
