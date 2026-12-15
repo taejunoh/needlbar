@@ -18,6 +18,8 @@ fail() { echo "package-acceptance-app: $*" >&2; exit 1; }
 [[ -f "$ROOT/Resources/Info.plist" ]] || fail 'missing Info.plist'
 [[ -f "$ROOT/Resources/ThirdPartyNotices.txt" ]] || fail 'missing third-party notices'
 [[ -f "$ROOT/Resources/NeedlbarHostWidget.entitlements" ]] || fail 'missing host entitlements'
+[[ -f "$ROOT/Resources/AppIcon/Assets.car" ]] || fail 'missing app icon asset catalog'
+[[ -f "$ROOT/Resources/AppIcon/AppIcon.icns" ]] || fail 'missing app icon'
 
 rm -rf -- "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/PlugIns"
@@ -33,6 +35,8 @@ swift build --package-path "$ROOT" -c release --arch arm64 -Xswiftc -DNEEDLBAR_A
 install -m 755 "$EXECUTABLE_SOURCE" "$APP/Contents/MacOS/Needlbar"
 install -m 644 "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
 install -m 644 "$ROOT/Resources/ThirdPartyNotices.txt" "$APP/Contents/Resources/ThirdPartyNotices.txt"
+install -m 644 "$ROOT/Resources/AppIcon/Assets.car" "$APP/Contents/Resources/Assets.car"
+install -m 644 "$ROOT/Resources/AppIcon/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 cp "$ROOT/Resources/NeedlbarHostWidget.entitlements" "$HOST_ENTITLEMENTS"
 /usr/libexec/PlistBuddy -c "Set :NeedlbarAppGroupIdentifier $GROUP_ID" "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :com.apple.security.application-groups:0 $GROUP_ID" "$HOST_ENTITLEMENTS"
