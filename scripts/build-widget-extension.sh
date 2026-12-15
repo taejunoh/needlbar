@@ -11,6 +11,7 @@ INFO_TEMPLATE="$ROOT/WidgetExtension/NeedlbarWidgetExtension-Info.plist"
 ENTITLEMENTS_TEMPLATE="$ROOT/WidgetExtension/NeedlbarWidgetExtension.entitlements"
 PROJECTION_SOURCE="$ROOT/Sources/NeedlbarWidgetSupport/WidgetProjection.swift"
 PRESENTATION_SOURCE="$ROOT/Sources/NeedlbarWidgetSupport/WidgetPresentation.swift"
+TOKENS_SOURCE="$ROOT/Sources/NeedlbarWidgetSupport/DesignTokens.swift"
 WIDGET_SOURCE="$ROOT/WidgetExtension/NeedlbarOverviewWidget.swift"
 
 fail() {
@@ -22,6 +23,7 @@ fail() {
 [[ -f "$ENTITLEMENTS_TEMPLATE" ]] || fail "missing extension entitlements: $ENTITLEMENTS_TEMPLATE"
 [[ -f "$PROJECTION_SOURCE" ]] || fail "missing pure projection source: $PROJECTION_SOURCE"
 [[ -f "$PRESENTATION_SOURCE" ]] || fail "missing pure presentation source: $PRESENTATION_SOURCE"
+[[ -f "$TOKENS_SOURCE" ]] || fail "missing design tokens source: $TOKENS_SOURCE"
 [[ -f "$WIDGET_SOURCE" ]] || fail "missing widget source: $WIDGET_SOURCE"
 command -v xcrun >/dev/null 2>&1 || fail "xcrun is required"
 command -v codesign >/dev/null 2>&1 || fail "codesign is required"
@@ -53,6 +55,7 @@ xcrun swiftc \
   -framework WidgetKit \
   "$PROJECTION_SOURCE" \
   "$PRESENTATION_SOURCE" \
+  "$TOKENS_SOURCE" \
   "$WIDGET_SOURCE" \
   -o "$APP/Contents/MacOS/NeedlbarWidgetExtension"
 
