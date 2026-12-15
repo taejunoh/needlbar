@@ -15,6 +15,8 @@ When the plan is silent, the approved design spec is authoritative.
 
 Releasing: follow `docs/RELEASING.md`.
 
+Changing the app icon, menu-bar glyph or brand colours: read `docs/brand.md`, then `docs/app-icon.md`.
+
 ## Working Contract
 
 - Work one numbered implementation-plan task at a time.
