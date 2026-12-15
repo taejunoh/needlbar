@@ -8,7 +8,7 @@
 
 Claude and Codex quota, token use and estimated cost, next to your Mac's CPU, memory, disk, network and battery.
 
-<a href="https://github.com/taejunoh/needlbar/releases/latest/download/Needlbar-macos-arm64.zip"><img src="docs/images/readme/download.png" alt="Download for macOS" width="232" /></a>
+<a href="https://github.com/taejunoh/needlbar/releases/latest/download/Needlbar-macos-arm64.zip"><img src="docs/images/readme/download.png" alt="Download for macOS" width="248" /></a>
 
 [![Latest release](https://img.shields.io/github/v/release/taejunoh/needlbar?label=release&color=2347D9)](https://github.com/taejunoh/needlbar/releases/latest) ![macOS 14 or later](https://img.shields.io/badge/macOS-14%2B-555B66) ![Apple Silicon](https://img.shields.io/badge/Apple-Silicon-555B66) [![MIT license](https://img.shields.io/badge/license-MIT-555B66)](LICENSE)
 
