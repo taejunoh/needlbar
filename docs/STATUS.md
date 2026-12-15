@@ -1,5 +1,41 @@
 # Needlbar Development Status
 
+## 2026-12-15 Redesign PR 1: tokens, colour rule, widget fixes (branch claude/redesign-tokens, not released)
+
+Spec: `docs/superpowers/specs/2026-12-15-dashboard-redesign-design.md`, section 8.1. The layout
+does not change; rings, sections and order stay.
+
+- Tokens: `DesignTokens` (`Sources/NeedlbarWidgetSupport`, plain numbers) and `DesignStyle`
+  (`Sources/Needlbar/Design`, `Color` and `Font`). The three scripts that list the support files
+  one by one name the new file; the widget builder fails closed without it.
+- Colour rule: rings, per-core bars, trend series, the header glyph and the section icons use
+  the fixed cobalt `data` colour (not the system accent). Series 2 is a grey that also differs
+  in form (1 pt line, no fill; series 1 is 1.5 pt over a 12% fill). The four Settings
+  information views lose blue, purple, cyan and orange (RAM "Pressure: Normal" is now secondary
+  instead of green). A source test keeps those hues out of `Sources/Needlbar` outside
+  `Analytics`.
+- Widget: the Fable text dims with the figure and the bar (`WidgetQuotaColumn.contentOpacity`,
+  0.45, unchanged); `costText` groups thousands: "$1,126.93".
+- Tests changed: `costShowsTwoDecimalPlacesWithADollarSign` lost its "$1234.50" case, which the
+  comma replaces. After the review fixes (below) `trackOpacity` takes `dark:` and its test and the
+  spec's colour table say why.
+- Review fixes: the greys (second series, track, plot) are `ShapeStyle`s that read `colorScheme` and
+  `colorSchemeContrast` where they are drawn (a `Canvas` uses `context.environment`), so nothing
+  reads `NSWorkspace`; SwiftUI's contrast is read-only, so tests and previews set
+  `designContrastOverride`. Dark keeps a 10% track under Increase Contrast (20% white left the
+  cobalt bar 2.28:1). The hue scan also flags `.tint`, `accentColor`, red, yellow, teal, indigo,
+  mint, pink and brown, with an allowlist of two uses (sidebar selection, the unused
+  `SevenDayUsageChart`). Settings Upload rate is primary text with a series dot; RAM pressure
+  warning and critical use `StatusText`.
+- Test counts on macOS 27.2 with Ruby 4.0 first on PATH (the system Ruby 2.6 cannot run
+  `notarize-test`): `make test` exit 0; Swift Testing 85 tests in 4 suites (widget support), 716 in
+  61 (app), 502 in 23 (core), 39 in 1 (status line), 5 in 0.
+- Pending for release preparation: the data-colour note in `docs/brand.md` (cobalt `data`, grey
+  second series, status colours only for status) is not written yet.
+- Not yet hand-checked: bars and graphs stay cobalt with the system accent set to orange; Increase
+  Contrast on and off, in light and dark; the widget after its process is stopped by PID
+  (last-known Claude column dims Fable; a cost over $1,000 shows its comma).
+
 ## 2026-12-15 Native panel behaviour (branch claude/panel-polish, not released)
 
 Spec: PR 2 section 2 of the 2026-12 UI review. Not released. A local build was

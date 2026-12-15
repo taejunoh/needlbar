@@ -17,7 +17,7 @@ struct SettingsDiskInformationView: View {
                     Spacer(minLength: 0)
                     Text(value.usedPercent.map { "\(Int($0.rounded()))% used" } ?? "— used")
                         .font(.system(size: 22, weight: .semibold, design: .rounded))
-                        .monospacedDigit().foregroundStyle(.cyan)
+                        .monospacedDigit().foregroundStyle(DesignStyle.data)
                         .accessibilityLabel("Disk used")
                         .accessibilityValue(value.usedPercent.map { "\(lastKnownPrefix)\(Int($0.rounded())) percent" } ?? "Unavailable")
                 }
@@ -29,8 +29,8 @@ struct SettingsDiskInformationView: View {
                 if let percent = value.usedPercent {
                     GeometryReader { geometry in
                         ZStack(alignment: .leading) {
-                            Capsule().fill(Color.secondary.opacity(0.15))
-                            Capsule().fill(Color.cyan).frame(width: geometry.size.width * percent / 100)
+                            Capsule().fill(DesignStyle.track)
+                            Capsule().fill(DesignStyle.data).frame(width: geometry.size.width * percent / 100)
                         }
                     }.frame(height: 6)
                         .accessibilityElement(children: .ignore)
@@ -51,8 +51,8 @@ struct SettingsDiskInformationView: View {
     }
 
     @ViewBuilder private var rates: some View {
-        rate("Read", bytes: value.readBytesPerSecond, color: .blue)
-        rate("Write", bytes: value.writeBytesPerSecond, color: .orange)
+        rate("Read", bytes: value.readBytesPerSecond, series: .data)
+        rate("Write", bytes: value.writeBytesPerSecond, series: .dataSecondary)
     }
 
     private var lastKnownPrefix: String { value.status.isStale ? "Last known, " : "" }
@@ -67,9 +67,11 @@ struct SettingsDiskInformationView: View {
         .accessibilityValue(bytes.map { "\(dynamic ? lastKnownPrefix : "")\(Self.bytesText($0))" } ?? "Unavailable")
     }
 
-    private func rate(_ title: String, bytes: UInt64?, color: Color) -> some View {
+    private func rate(_ title: String, bytes: UInt64?, series: DesignStyle.Series) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Text(title).font(.caption).foregroundStyle(color)
+            // A dot in the series colour keeps the caption itself in a readable secondary.
+            Circle().fill(series).frame(width: 6, height: 6).accessibilityHidden(true)
+            Text(title).font(.caption).foregroundStyle(.secondary)
             Text(Self.rateText(bytes)).font(.system(.subheadline, design: .monospaced).weight(.medium))
         }
         .fixedSize(horizontal: true, vertical: false)

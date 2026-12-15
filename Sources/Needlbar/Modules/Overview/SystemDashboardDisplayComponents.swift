@@ -116,7 +116,7 @@ struct DashboardSection<Content: View>: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .firstTextBaseline, spacing: 7) {
                 Image(systemName: icon)
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(DesignStyle.data)
                     .accessibilityHidden(true)
                 Text(title).font(.headline.weight(.semibold))
                 Spacer(minLength: 8)
@@ -237,9 +237,9 @@ struct PerCoreActivityBars: View {
                 GeometryReader { proxy in
                     ZStack(alignment: .bottom) {
                         RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .fill(Color.primary.opacity(0.10))
+                            .fill(DesignStyle.track)
                         RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .fill(Color.blue)
+                            .fill(DesignStyle.data)
                             .frame(height: proxy.size.height * max(0, min(1, value / 100)))
                     }
                 }
@@ -257,20 +257,18 @@ struct PerCoreActivityBars: View {
 struct DashboardTrendMetrics: View {
     let firstTitle: String
     let firstValue: DashboardMetricValue
-    let firstColor: Color
     let secondTitle: String
     let secondValue: DashboardMetricValue
-    let secondColor: Color
     let samples: [(Double?, Double?)]
     let accessibilityLabel: String
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
-                legend(firstTitle, firstValue, firstColor)
-                legend(secondTitle, secondValue, secondColor)
+                legend(firstTitle, firstValue, TrendSeriesStyle.first.series)
+                legend(secondTitle, secondValue, TrendSeriesStyle.second.series)
             }
-            RecentTrendChart(samples: samples, firstColor: firstColor, secondColor: secondColor)
+            RecentTrendChart(samples: samples)
                 .frame(height: 34)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(accessibilityLabel)
@@ -278,9 +276,9 @@ struct DashboardTrendMetrics: View {
         .padding(.top, 3)
     }
 
-    private func legend(_ title: String, _ value: DashboardMetricValue, _ color: Color) -> some View {
+    private func legend(_ title: String, _ value: DashboardMetricValue, _ series: DesignStyle.Series) -> some View {
         HStack(spacing: 5) {
-            Circle().fill(color).frame(width: 7, height: 7).accessibilityHidden(true)
+            Circle().fill(series).frame(width: 7, height: 7).accessibilityHidden(true)
             Text(title).font(.caption2).foregroundStyle(.secondary)
             Spacer(minLength: 4)
             DashboardMetricText(value: value).font(.caption2)

@@ -16,6 +16,7 @@ mkdir -p "$fixture/Sources/NeedlbarWidgetSupport" "$fixture/WidgetExtension" "$f
 cp "$SCRIPT" "$fixture/scripts/build-widget-extension.sh"
 cp "$ROOT/Sources/NeedlbarWidgetSupport/WidgetProjection.swift" "$fixture/Sources/NeedlbarWidgetSupport/WidgetProjection.swift"
 cp "$ROOT/Sources/NeedlbarWidgetSupport/WidgetPresentation.swift" "$fixture/Sources/NeedlbarWidgetSupport/WidgetPresentation.swift"
+cp "$ROOT/Sources/NeedlbarWidgetSupport/DesignTokens.swift" "$fixture/Sources/NeedlbarWidgetSupport/DesignTokens.swift"
 cp "$ROOT/WidgetExtension/NeedlbarOverviewWidget.swift" "$fixture/WidgetExtension/NeedlbarOverviewWidget.swift"
 cp "$ROOT/WidgetExtension/NeedlbarWidgetExtension-Info.plist" "$fixture/WidgetExtension/NeedlbarWidgetExtension-Info.plist"
 cp "$ROOT/WidgetExtension/NeedlbarWidgetExtension.entitlements" "$fixture/WidgetExtension/NeedlbarWidgetExtension.entitlements"
@@ -41,7 +42,7 @@ fi
 [[ "${1:-}" == swiftc ]] || { echo "unexpected xcrun argv: $*" >&2; exit 2; }
 argv="$*"
 [[ "$argv" != *NEEDLBAR_ACCEPTANCE_DRIVER* ]] || { echo 'extension received acceptance compiler define' >&2; exit 6; }
-for required in '-target arm64-apple-macosx14.0' '-swift-version 6' '-application-extension' '-Xlinker -e -Xlinker _NSExtensionMain' '-framework SwiftUI' '-framework WidgetKit' 'WidgetProjection.swift' 'WidgetPresentation.swift' 'NeedlbarOverviewWidget.swift'; do
+for required in '-target arm64-apple-macosx14.0' '-swift-version 6' '-application-extension' '-Xlinker -e -Xlinker _NSExtensionMain' '-framework SwiftUI' '-framework WidgetKit' 'WidgetProjection.swift' 'WidgetPresentation.swift' 'DesignTokens.swift' 'NeedlbarOverviewWidget.swift'; do
   [[ "$argv" == *"$required"* ]] || { echo "missing swiftc argument: $required" >&2; exit 3; }
 done
 [[ "$argv" != *NeedlbarCore* && "$argv" != *CNeedlbar* && "$argv" != *Rust* ]] || exit 4
@@ -85,4 +86,22 @@ grep -F 'TESTTEAMID.com.taejunoh.needlbar' "$output_dir/NeedlbarWidgetExtension.
 grep -F 'com.apple.security.app-sandbox' "$output_dir/NeedlbarWidgetExtension.entitlements" >/dev/null || fail "sandbox entitlement missing"
 ! grep -E 'network|keychain|file-access' "$output_dir/NeedlbarWidgetExtension.entitlements" >/dev/null || fail "forbidden entitlement present"
 [[ "$(wc -l < "$log" | tr -d ' ')" == 2 ]] || fail "expected sign and verify commands"
+# The widget draws its last-known dimming from the column, not from a literal of its own, so the
+# Fable text cannot be left at full strength beside a dimmed figure.
+! grep -E 'isDimmed[[:space:]]*\?|0\.45' "$ROOT/WidgetExtension/NeedlbarOverviewWidget.swift" >/dev/null ||
+  fail "widget dims with its own literal instead of column.contentOpacity"
+[[ "$(grep -c 'column.contentOpacity' "$ROOT/WidgetExtension/NeedlbarOverviewWidget.swift")" -ge 3 ]] ||
+  fail "figure, Fable text and bar must all use column.contentOpacity"
+
+# The builder fails closed when the design tokens file is missing.
+rm -f -- "$fixture/Sources/NeedlbarWidgetSupport/DesignTokens.swift"
+rm -rf -- "$output"
+missing_status=0
+PATH="$fake_bin:$PATH" FAKE_CODESIGN_LOG="$log" \
+  "$fixture/scripts/build-widget-extension.sh" >"$temp_root/missing-stdout" 2>"$temp_root/missing-stderr" ||
+  missing_status=$?
+[[ "$missing_status" -ne 0 ]] || fail "builder succeeded without the design tokens file"
+grep -F 'missing design tokens source' "$temp_root/missing-stderr" >/dev/null || fail "builder did not name the missing tokens file"
+[[ ! -e "$output" ]] || fail "builder left an extension behind without the design tokens file"
+
 echo 'widget-extension build/metadata contract passed'

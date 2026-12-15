@@ -95,7 +95,7 @@ struct SettingsCPUInformationView: View {
             Text(percent.map { "\(Int($0.rounded()))%" } ?? "—")
                 .font(.system(size: prominent ? 19 : 14, weight: prominent ? .semibold : .medium, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(prominent ? Color.blue : Color.secondary)
+                .foregroundStyle(prominent ? DesignStyle.data : Color.secondary)
                 .accessibilityLabel("\(title) \(percent.map { "\(Int($0.rounded())) percent" } ?? "unavailable")")
         }
     }

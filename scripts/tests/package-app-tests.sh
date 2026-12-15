@@ -43,6 +43,7 @@ cp "$ROOT/Sources/Needlbar/Resources/ProviderBrands/TRADEMARKS.md" \
 mkdir -p "$fixture_root/Sources/NeedlbarWidgetSupport" "$fixture_root/WidgetExtension" "$fixture_root/.build/widget-extension"
 cp "$ROOT/Sources/NeedlbarWidgetSupport/WidgetProjection.swift" "$fixture_root/Sources/NeedlbarWidgetSupport/WidgetProjection.swift"
 cp "$ROOT/Sources/NeedlbarWidgetSupport/WidgetPresentation.swift" "$fixture_root/Sources/NeedlbarWidgetSupport/WidgetPresentation.swift"
+cp "$ROOT/Sources/NeedlbarWidgetSupport/DesignTokens.swift" "$fixture_root/Sources/NeedlbarWidgetSupport/DesignTokens.swift"
 cp "$ROOT/WidgetExtension/NeedlbarOverviewWidget.swift" "$fixture_root/WidgetExtension/NeedlbarOverviewWidget.swift"
 cp "$ROOT/WidgetExtension/NeedlbarWidgetExtension-Info.plist" "$fixture_root/WidgetExtension/NeedlbarWidgetExtension-Info.plist"
 cp "$ROOT/WidgetExtension/NeedlbarWidgetExtension.entitlements" "$fixture_root/WidgetExtension/NeedlbarWidgetExtension.entitlements"

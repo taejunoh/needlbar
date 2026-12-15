@@ -116,6 +116,15 @@ public struct WidgetQuotaColumn: Equatable, Sendable {
     public let fable: WidgetFableText?
     public let accessibilityLabel: String
 
+    /// The opacity of a last-known column's content. The widget keeps its own value rather than
+    /// the app's `DesignTokens.lastKnownOpacity` (0.55).
+    public static let dimmedOpacity = 0.45
+
+    /// What every part of the column draws at: the figure, the bar and the Fable text dim
+    /// together, so a last-known column never has one part at full strength beside a dimmed
+    /// figure.
+    public var contentOpacity: Double { isDimmed ? Self.dimmedOpacity : 1 }
+
     /// `Low` or `Critical`, so the level never rests on colour alone. `nil` when the level
     /// is normal, there is no figure, or the column does not show a level (a reading past
     /// its reset must not say `Critical`).
@@ -245,7 +254,8 @@ public enum WidgetPresentation {
         return "\(value)"
     }
 
-    /// Two decimal places with a dollar sign, rounded half up.
+    /// Two decimal places with a dollar sign, rounded half up, the whole part grouped in threes
+    /// with a comma. The format is fixed, not the locale's: "$1,126.93".
     public static func costText(_ cost: Decimal) -> String {
         var value = cost
         var rounded = Decimal()
@@ -253,7 +263,19 @@ public enum WidgetPresentation {
         let parts = NSDecimalNumber(decimal: rounded).stringValue
             .split(separator: ".", omittingEmptySubsequences: false)
         let fraction = parts.count > 1 ? String(parts[1]) : ""
-        return "$\(parts[0]).\(fraction.padding(toLength: 2, withPad: "0", startingAt: 0))"
+        return "$\(groupedInThrees(String(parts[0]))).\(fraction.padding(toLength: 2, withPad: "0", startingAt: 0))"
+    }
+
+    /// Commas between groups of three digits, counted from the right. A leading minus stays put.
+    private static func groupedInThrees(_ digits: String) -> String {
+        let sign = digits.hasPrefix("-") ? "-" : ""
+        let body = Array(digits.dropFirst(sign.count))
+        var grouped = ""
+        for (offset, character) in body.enumerated() {
+            if offset > 0, (body.count - offset) % 3 == 0 { grouped.append(",") }
+            grouped.append(character)
+        }
+        return sign + grouped
     }
 
     /// Thresholds apply to the whole percent shown, so the colour never disagrees with it.

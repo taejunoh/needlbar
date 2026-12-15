@@ -54,7 +54,18 @@ struct WidgetOverviewPresentationTests {
     func costShowsTwoDecimalPlacesWithADollarSign() {
         let cases: [(String, String)] = [
             ("0", "$0.00"), ("1.5", "$1.50"), ("3.75", "$3.75"), ("2.345", "$2.35"),
-            ("0.004", "$0.00"), ("226.27", "$226.27"), ("1234.5", "$1234.50"),
+            ("0.004", "$0.00"), ("226.27", "$226.27"),
+        ]
+        for (value, expected) in cases {
+            #expect(WidgetPresentation.costText(Decimal(string: value)!) == expected)
+        }
+    }
+
+    @Test
+    func costGroupsTheWholePartInThreesWithACommaAndTheSameFixedFormat() {
+        let cases: [(String, String)] = [
+            ("0", "$0.00"), ("999.99", "$999.99"), ("1000", "$1,000.00"), ("1126.93", "$1,126.93"),
+            ("1234567.5", "$1,234,567.50"), ("999999.995", "$1,000,000.00"), ("100000", "$100,000.00"),
         ]
         for (value, expected) in cases {
             #expect(WidgetPresentation.costText(Decimal(string: value)!) == expected)
@@ -202,6 +213,17 @@ struct WidgetOverviewPresentationTests {
         #expect(dimmed.isDimmed)
         #expect(dimmed.levelText == nil)
         #expect(dimmed.accessibilityLabel.contains("critical") == false)
+    }
+
+    @Test
+    func theWholeColumnContentTakesOneOpacityAndTheFableTextIsNotExempt() throws {
+        let fresh = try overview(claude: quota(.claude, age: minute, headline: weekly(72, resetIn: day), fable: fable(54, resetIn: day)))
+        let lastKnown = try overview(claude: quota(.claude, age: 20 * minute, headline: weekly(72, resetIn: day), fable: fable(54, resetIn: day)))
+        #expect(column(.claude, fresh).contentOpacity == 1)
+        #expect(column(.claude, lastKnown).fable != nil)
+        #expect(column(.claude, lastKnown).contentOpacity == 0.45)
+        // The widget keeps its own last-known opacity; the app's menu-bar value is 0.55.
+        #expect(WidgetQuotaColumn.dimmedOpacity == 0.45)
     }
 
     @Test
