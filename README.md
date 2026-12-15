@@ -44,10 +44,10 @@ brew install --cask taejunoh/tap/needlbar
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/widget-dark.png" />
-  <img src="docs/images/readme/widget-light.png" alt="Needlbar widget: 72% of Claude quota and 61% of Codex quota remaining, reset times, and tokens and estimated cost for today" width="344" />
+  <img src="docs/images/readme/widget-light.png" alt="Needlbar widget: 72% of Claude quota remaining, 14% of Codex quota marked Low, reset times, and tokens and estimated cost for today" width="344" />
 </picture>
 
-*The widget keeps Claude and Codex quota on the desktop. Both images use sample data.*
+*The widget keeps Claude and Codex quota on the desktop, and marks a quota Low under 20% and Critical under 10%. Both images use sample data.*
 
 </div>
 
