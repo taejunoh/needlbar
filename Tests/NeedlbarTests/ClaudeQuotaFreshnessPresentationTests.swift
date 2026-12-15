@@ -142,6 +142,7 @@ private final class TwoFrameQuotaClock: ClockLike, @unchecked Sendable {
             let settings = SettingsClaudeQuotaPresentation(snapshot: combined, now: success)
             let dashboard = SystemDashboardModel(snapshot: combined, configuration: .init())
             let history = dashboard.history
+            let windowsHaveNoFable = !windows.contains { $0.id == QuotaWindow.claudeFableWeeklyID }
             let expectedRemaining: String? = windows.contains { $0.id == "claude.session" } ? "75%" : record == nil ? nil : "50%"
             #expect(history.network.count == 1)
             var frames: [[Bool]] = []
@@ -157,9 +158,13 @@ private final class TwoFrameQuotaClock: ClockLike, @unchecked Sendable {
                 // The dashboard row drops a reading that its reset has superseded
                 // (spec 2026-11-30 "label last-known quota" §6); the popover does not.
                 let superseded = name == "direct reset" && state[0]
+                // Fable's reading is superseded the same way once its limit has reset since it was
+                // read: "Fable —" on the row, not a last-known percent.
+                let fableSuperseded = name.hasPrefix("Fable") && state[1]
                 #expect([dashboardClaude?.quotaIsLastKnown ?? false,
                          dashboardClaude?.fable?.isLastKnown ?? false]
-                    == (superseded ? [false, state[1]] : state), "\(name)")
+                    == (superseded ? [false, state[1]] : fableSuperseded ? [state[0], false] : state), "\(name)")
+                #expect((dashboardClaude?.fable?.remaining == "—") == (fableSuperseded || windowsHaveNoFable), "\(name)")
                 #expect(dashboardClaude?.quotaAwaitingText == (superseded ? "Awaiting fresh reading" : nil), "\(name)")
                 #expect(settings.figure.awaitingText == (superseded ? "Awaiting fresh reading" : nil), "\(name)")
                 #expect(settings.figure.percent

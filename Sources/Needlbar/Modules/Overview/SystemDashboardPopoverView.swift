@@ -3,10 +3,6 @@ import NeedlbarCore
 import NeedlbarWidgetSupport
 import SwiftUI
 
-enum ProviderTitleRowVerticalRule: Equatable {
-    case center
-}
-
 public struct DashboardAPIBillingLinkState: Equatable {
     private var failed: Set<ProviderID> = []
 
@@ -53,20 +49,6 @@ public struct DashboardClaudeUsageLinkState: Equatable {
 
     public var showsFailure: Bool { openFailed }
     public var failureMessage: String { Self.failureMessage }
-}
-
-@MainActor
-enum ProviderTitleRowAlignmentPolicy {
-    static let verticalRule: ProviderTitleRowVerticalRule = .center
-    static let iconFrame = ProviderBrandIcon.iconFrame
-    static let horizontalSpacing: CGFloat = 8
-
-    static var swiftUIAlignment: VerticalAlignment {
-        switch verticalRule {
-        case .center:
-            return .center
-        }
-    }
 }
 
 public struct SystemDashboardPopoverView: View {
@@ -485,61 +467,22 @@ public struct SystemDashboardPopoverView: View {
 
     // MARK: Action line
 
-    private func providerActionTitle(
-        _ provider: SystemDashboardPresentation.AIProvider, _ action: ProviderAuthenticationAction
-    ) -> String {
-        if provider.provider == .claude { return Self.compactVisibleActionTitle(for: action) }
-        return provider.loginProgressTitle ?? Self.accessibilityActionTitle(for: action)
-    }
-
     @ViewBuilder
     private func actionLines(_ provider: SystemDashboardPresentation.AIProvider) -> some View {
-        let hasDisclosure = provider.showsCompactClaudeQuota
-        // The compact Claude row shows Check now only while `checkNowOnRow`; otherwise it is in
-        // Quota details. The plain Claude row has no details, so it always shows it.
-        let checkNow = provider.checkNowAction.flatMap { action in
-            (!provider.showsCompactClaudeQuota || provider.checkNowOnRow) ? action : nil
-        }
-        let providerAction = provider.action
         // Claude's API link is in Quota details. Every other row has it on a line of its own.
         let apiOnRow = provider.apiBillingAction.flatMap { action in
             provider.showsCompactClaudeQuota ? nil : action
         }
-        if hasDisclosure || checkNow != nil || providerAction != nil {
-            HStack(spacing: DesignTokens.Spacing.extraLarge) {
-                if hasDisclosure { quotaDetailsDisclosure }
-                if let checkNow {
-                    Button { onClaudeCheckNow() } label: { ClaudeCheckNowButtonLabel(action: checkNow) }
-                        .buttonStyle(.borderless)
-                        .disabled(checkNow.isInFlight)
-                        .accessibilityLabel(checkNow.currentTitle)
-                    if let prompt = provider.automaticChecksPrompt {
-                        Button(prompt.actionTitle) { onClaudeAutomaticChecksTurnOn() }
-                            .buttonStyle(.borderless)
-                            .accessibilityLabel(prompt.actionTitle)
-                    }
-                }
-                if let action = providerAction {
-                    let identityTitle = provider.loginProgressTitle ?? Self.accessibilityActionTitle(for: action)
-                    Button(providerActionTitle(provider, action)) {
-                        if case .openClaudeUsage = action {
-                            performClaudeUsageAction()
-                        } else {
-                            onProviderAction(provider.provider)
-                        }
-                    }
-                    .buttonStyle(.borderless)
-                    .disabled(provider.loginProgressTitle != nil)
-                    .help(identityTitle)
-                    .accessibilityLabel(identityTitle)
-                }
-            }
-            .font(DesignStyle.label)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, minHeight: 16, alignment: .leading)
-            .padding(.top, DesignTokens.Spacing.small)
-        }
-        if let action = providerAction, case .openClaudeUsage = action, claudeUsageState.showsFailure {
+        AIActionLine(
+            provider: provider,
+            isExpanded: layout.quotaDetailsExpanded,
+            setExpanded: { setQuotaDetailsExpanded($0) },
+            onCheckNow: { onClaudeCheckNow() },
+            onTurnOn: { onClaudeAutomaticChecksTurnOn() },
+            onUsage: { performClaudeUsageAction() },
+            onProviderAction: { onProviderAction($0) }
+        )
+        if let action = provider.action, case .openClaudeUsage = action, claudeUsageState.showsFailure {
             StatusText(claudeUsageState.failureMessage, tone: .actionFailed)
                 .font(DesignStyle.label)
                 .frame(maxWidth: .infinity, minHeight: 14, alignment: .leading)
@@ -549,28 +492,6 @@ public struct SystemDashboardPopoverView: View {
             apiBillingLine(action, rightAligned: false)
                 .padding(.top, DesignTokens.Spacing.small)
         }
-    }
-
-    /// "› Quota details". The triangle and the label both open it; the label is the larger target.
-    /// The hint belongs to the disclosure alone.
-    private var quotaDetailsDisclosure: some View {
-        DisclosureGroup(
-            isExpanded: Binding(
-                get: { layout.quotaDetailsExpanded },
-                // A closure, not the method itself: Swift 6.0 (Xcode 16.2) crashes compiling that.
-                set: { setQuotaDetailsExpanded($0) }
-            )
-        ) {
-            EmptyView()
-        } label: {
-            Text("Quota details")
-                .foregroundStyle(.secondary)
-                .accessibilityHint("Shows when quota was checked, when it resets, and more actions.")
-                .disclosureLabelTap { setQuotaDetailsExpanded(!layout.quotaDetailsExpanded) }
-        }
-        .fixedSize()
-        // The disclosure row is taller than the 16 pt action line; its label is centred in it.
-        .frame(height: 16)
     }
 
     /// "OpenAI API" in secondary and "Check balance" in the accent colour. The label is needed:
@@ -688,7 +609,6 @@ public struct SystemDashboardPopoverView: View {
                         .lineLimit(1)
                         .fixedSize()
                         .frame(height: 22)
-                        .reportsFigureEdge()
                 }
                 .accessibilityHidden(true)
                 Text(verbatim: provider.rowCaption)
@@ -716,7 +636,6 @@ public struct SystemDashboardPopoverView: View {
                 ? DesignTokens.Spacing.small : 0)
             reasonLinesForPlain(provider)
             actionLines(provider)
-            if let fable = provider.fable { plainFable(fable) }
         }
         .padding(.horizontal, DesignTokens.Spacing.extraLarge)
         .padding(.vertical, DesignTokens.Spacing.rowVertical)
@@ -739,12 +658,6 @@ public struct SystemDashboardPopoverView: View {
         if let prompt = provider.automaticChecksPrompt {
             reasonLine { Text(prompt.caption).foregroundStyle(.secondary) }
         }
-    }
-
-    @ViewBuilder
-    private func plainFable(_ fable: SystemDashboardPresentation.FableQuotaDetail) -> some View {
-        FableOwnLine(fable: fable, sharesCaptionState: fable.statusText == nil)
-            .padding(.top, DesignTokens.Spacing.small)
     }
 
     private func performAPIBillingAction(_ action: ProviderAPIBillingAction) {
@@ -796,20 +709,6 @@ public struct SystemDashboardPopoverView: View {
         .font(.caption)
         .padding(.horizontal, 10)
         .padding(.vertical, 4)
-    }
-
-    nonisolated internal static func visibleActionTitle(for action: ProviderAuthenticationAction) -> String {
-        switch action {
-        case .browserLogin:
-            return "Sign in"
-        case let .openCursorSpending(title), let .openClaudeUsage(title):
-            return title
-        }
-    }
-
-    private static func compactVisibleActionTitle(for action: ProviderAuthenticationAction) -> String {
-        if case .openClaudeUsage = action { return "Usage" }
-        return visibleActionTitle(for: action)
     }
 
     nonisolated internal static func accessibilityActionTitle(for action: ProviderAuthenticationAction) -> String {

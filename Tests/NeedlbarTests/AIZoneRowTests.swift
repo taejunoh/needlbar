@@ -28,6 +28,8 @@ struct AIZoneRowTests {
         weeklyUsed: Double = 19,
         weeklyResetsIn: TimeInterval = 96 * 3_600,
         fableUsed: Double = 46,
+        fableResetsIn: TimeInterval = 74 * 3_600,
+        statusLine: StatusLineQuotaRecord? = nil,
         status: DataStatus = .fresh,
         reason: ClaudeQuotaFailureReason? = nil,
         hasQuota: Bool = true,
@@ -40,10 +42,11 @@ struct AIZoneRowTests {
             quota: hasQuota ? QuotaSnapshot(windows: [
                 try window("claude.session", "Session", used: sessionUsed, resetsIn: sessionResetsIn, now: now),
                 try window("claude.weekly", "Weekly", used: weeklyUsed, resetsIn: weeklyResetsIn, now: now),
-                try window(QuotaWindow.claudeFableWeeklyID, "Fable weekly", used: fableUsed, resetsIn: 74 * 3_600, now: now),
+                try window(QuotaWindow.claudeFableWeeklyID, "Fable weekly", used: fableUsed, resetsIn: fableResetsIn, now: now),
             ]) : nil,
             usageStatus: usageStatus, quotaStatus: hasQuota ? status : .unavailable, updatedAt: checked,
-            claudeQuotaFailureReason: reason, quotaLastSuccessfulAt: hasQuota ? checked : nil)
+            claudeQuotaFailureReason: reason, quotaLastSuccessfulAt: hasQuota ? checked : nil,
+            claudeStatusLineQuota: statusLine)
     }
 
     static func failed(_ age: TimeInterval) -> DataStatus {
@@ -184,24 +187,118 @@ struct AIZoneRowTests {
         #expect(lastKnown.mark == nil)
     }
 
-    @Test func theMarkIsTheStreamStatusFirstThenCriticalThenLow() throws {
-        // A stream status wins over Critical.
-        let stale = try Self.claudeRow(Self.claude(sessionUsed: 94, usageStatus: .stale(lastSuccessfulAt: Self.now)))
-        #expect(stale.figure?.level == .critical)
+    /// A current Claude Code status-line figure: `used` percent of Session used, received 30 s ago.
+    static func statusLine(used: Double) -> StatusLineQuotaRecord {
+        StatusLineQuotaRecord(
+            schemaVersion: 1, generation: UUID(),
+            fiveHour: .init(usedPercent: used, resetsAt: now.addingTimeInterval(3_600), receivedAt: now.addingTimeInterval(-30)),
+            sevenDay: nil)
+    }
+
+    @Test func theMarkIsSignInOrErrorThenCriticalThenLowThenStale() throws {
+        // A stale usage stream loses to a level: a red bar never stands beside a word that does not
+        // explain it. VoiceOver says the level first, then the status.
+        let staleCritical = try Self.claudeRow(Self.claude(sessionUsed: 94, usageStatus: .stale(lastSuccessfulAt: Self.now)))
+        #expect(staleCritical.figure?.level == .critical)
+        #expect(staleCritical.mark == .level(.critical))
+        #expect(staleCritical.accessibilitySummary.hasSuffix(", critical, Stale"), "\(staleCritical.accessibilitySummary)")
+        let staleLow = try Self.claudeRow(Self.claude(sessionUsed: 85, weeklyUsed: 0, usageStatus: .stale(lastSuccessfulAt: Self.now)))
+        #expect(staleLow.mark == .level(.low))
+        #expect(staleLow.accessibilitySummary.hasSuffix(", low, Stale"), "\(staleLow.accessibilitySummary)")
+        // Stale alone is still a mark.
+        let stale = try Self.claudeRow(Self.claude(usageStatus: .stale(lastSuccessfulAt: Self.now)))
         #expect(stale.mark == .status("Stale"))
-        let signIn = try #require(Self.presentation(
-            codex: Self.codex(primaryUsed: 94, status: .requiresAuthentication)).ai.first { $0.provider == .codex })
-        #expect(signIn.mark == .status("Sign-in required"))
+
+        // A sign-in or an error wins over a level, and the level is still spoken, first.
+        for (status, word) in [
+            (DataStatus.requiresAuthentication, "Sign-in required"), (.error(message: "x", lastSuccessfulAt: Self.now), "Error"),
+        ] {
+            let row = try Self.claudeRow(Self.claude(statusLine: Self.statusLine(used: 94), hasQuota: false, usageStatus: status))
+            #expect(row.figure?.level == .critical, "\(word)")
+            #expect(row.figure?.isDimmed == false, "\(word)")
+            #expect(row.mark == .status(word), "\(word)")
+            #expect(row.accessibilitySummary.hasSuffix(", critical, \(word)"), "\(row.accessibilitySummary)")
+        }
+        // Two abnormal streams, one of them a sign-in: the compact phrase, over the level.
+        let two = try Self.claudeRow(Self.claude(
+            age: 3_600, status: .requiresAuthentication, usageStatus: .stale(lastSuccessfulAt: Self.now)))
+        #expect(two.mark == .status("Usage stale · Quota sign-in required"))
         // Critical wins over Low; Low alone is Low.
         let critical = try Self.claudeRow(Self.claude(sessionUsed: 94, weeklyUsed: 85))
         #expect(critical.mark == .level(.critical))
         let low = try Self.claudeRow(Self.claude(sessionUsed: 20, weeklyUsed: 85))
         #expect(low.figure?.text == "15%")
         #expect(low.mark == .level(.low))
-        // Two abnormal streams: the existing compact phrase is the mark.
-        let two = try Self.claudeRow(Self.claude(
-            age: 3_600, status: .requiresAuthentication, usageStatus: .stale(lastSuccessfulAt: Self.now)))
-        #expect(two.mark == .status("Usage stale · Quota sign-in required"))
+        // Codex: a sign-in with a reading is last known, so no level competes with it.
+        let codex = try #require(Self.presentation(
+            codex: Self.codex(primaryUsed: 94, status: .requiresAuthentication)).ai.first { $0.provider == .codex })
+        #expect(codex.mark == .status("Sign-in required"))
+    }
+
+    // MARK: - Fable
+
+    @Test func fableOnItsOwnLineSaysLastKnownWithoutStaleOrAWarning() throws {
+        // Row 3: both limits have reset, so there is no figure and Fable's older reading has its own line.
+        let awaiting = try Self.claudeRow(Self.claude(age: 7_200, sessionResetsIn: -1_800, weeklyResetsIn: -1_800))
+        #expect(awaiting.fable?.placement == .ownLine)
+        #expect(awaiting.fable?.isLastKnown == true)
+        #expect(awaiting.fable?.statusText == nil)
+        #expect(awaiting.fable?.compactStatusText == "Last known")
+        #expect(awaiting.fable?.lineAccessibilityValue == "54% remaining, last known")
+        // A current status-line figure beside an older Fable value.
+        let beside = try Self.claudeRow(ClaudeRowPlacementTests.claude(
+            age: 3_600, statusLine: ClaudeRowPlacementTests.recentStatusLine()))
+        #expect(beside.figure?.isDimmed == false)
+        #expect(beside.fable?.placement == .ownLine)
+        #expect(beside.fable?.statusText == nil)
+        #expect(beside.fable?.compactStatusText == "Last known")
+        #expect(beside.fable?.lineAccessibilityValue == "8% remaining, last known")
+        // An error, a sign-in and the plan-usage reason stay warnings.
+        let cases: [(String, ProviderSnapshot, String)] = [
+            ("sign-in", try ClaudeRowPlacementTests.claude(
+                age: 3_600, status: .requiresAuthentication, statusLine: ClaudeRowPlacementTests.recentStatusLine()),
+             "Authentication required"),
+            ("error", try ClaudeRowPlacementTests.claude(
+                age: 3_600, status: Self.failed(3_600), statusLine: ClaudeRowPlacementTests.recentStatusLine()),
+             "Error"),
+            ("plan usage", try ClaudeRowPlacementTests.claude(
+                age: 3_600, reason: .planUsageUnavailable, statusLine: ClaudeRowPlacementTests.recentStatusLine()),
+             "Claude Code didn't report plan usage"),
+        ]
+        for (name, snapshot, word) in cases {
+            let row = try Self.claudeRow(snapshot)
+            #expect(row.fable?.statusText == word, "\(name)")
+            #expect(row.fable?.compactStatusText == "Last known · \(word)", "\(name)")
+            #expect(row.fable?.lineAccessibilityValue == "8% remaining, last known, \(word)", "\(name)")
+        }
+    }
+
+    @Test func aFableWindowWhoseLimitHasResetSinceItWasReadIsSupersededLikeTheOthers() throws {
+        // Read two hours ago, reset half an hour ago: "Fable —" on the row, awaiting in the details.
+        let superseded = try Self.claudeRow(Self.claude(age: 7_200, fableResetsIn: -1_800))
+        #expect(superseded.fable?.remaining == "—")
+        #expect(superseded.fable?.isLastKnown == false)
+        #expect(superseded.fable?.lastCheckedText == nil)
+        #expect(superseded.fable?.captionAccessibilityValue == "awaiting fresh reading")
+        let line = try #require(superseded.detailWindows.first { $0.id == QuotaWindow.claudeFableWeeklyID })
+        #expect(line.value == "—")
+        #expect(line.note == "Awaiting fresh reading")
+        #expect(line.accessibilityValue == "Awaiting fresh reading")
+        #expect(line.help != nil)
+        // Read after the reset: not superseded. The reading is its own, shown as last known.
+        let readAfter = try Self.claudeRow(Self.claude(age: 600, fableResetsIn: -1_800))
+        #expect(readAfter.fable?.remaining == "54%")
+        #expect(readAfter.fable?.isLastKnown == true)
+        #expect(readAfter.detailWindows.first { $0.id == QuotaWindow.claudeFableWeeklyID }?.note == "Last known")
+        // The same rule the figure uses.
+        let now = Self.now
+        let reset = now.addingTimeInterval(-100)
+        #expect(ProviderQuotaFigureSelector.isSupersededByReset(resetsAt: reset, checkedAt: now.addingTimeInterval(-200), now: now))
+        #expect(!ProviderQuotaFigureSelector.isSupersededByReset(resetsAt: reset, checkedAt: now.addingTimeInterval(-50), now: now))
+        #expect(!ProviderQuotaFigureSelector.isSupersededByReset(resetsAt: reset, checkedAt: reset, now: now))
+        #expect(ProviderQuotaFigureSelector.isSupersededByReset(resetsAt: reset, checkedAt: nil, now: now), "an unknown time cannot show it was after")
+        #expect(!ProviderQuotaFigureSelector.isSupersededByReset(resetsAt: now.addingTimeInterval(100), checkedAt: nil, now: now))
+        #expect(!ProviderQuotaFigureSelector.isSupersededByReset(resetsAt: nil, checkedAt: nil, now: now))
     }
 
     // MARK: - Claude, one case per row of section 5
@@ -330,8 +427,8 @@ struct AIZoneRowTests {
         let row = try Self.codexRow(Self.codex(age: 40 * 60, status: .stale(lastSuccessfulAt: Self.now.addingTimeInterval(-2_400))))
         #expect(row.figure?.isDimmed == true)
         #expect(row.rowCaption == "Last known · checked 40m ago")
-        #expect(row.compactQuotaAgeText == "40m ago")
-        #expect(row.compactQuotaAgeHelp != nil, "the absolute time is the tooltip")
+        #expect(row.rowCaption.hasSuffix("checked 40m ago"))
+        #expect(row.rowCaptionHelp != nil, "the absolute time is the tooltip")
         #expect(row.mark == nil)
         // A failed refresh is an Error mark, even beside a kept reading.
         let failed = try Self.codexRow(Self.codex(age: 40 * 60, status: Self.failed(2_400)))
@@ -375,6 +472,19 @@ struct AIZoneRowTests {
         #expect(error.figure?.fraction == nil)
     }
 
+    @Test func aCodexRowWithNoReadingAndNoErrorSaysNoCurrentReading() throws {
+        let none = try Self.codexRow(Self.codex(hasQuota: false))
+        #expect(none.figure?.fraction == nil)
+        #expect(none.rowCaption == "No current reading")
+        #expect(none.mark == nil)
+        #expect(none.accessibilitySummary == "No current reading")
+        let stale = try Self.codexRow(Self.codex(status: .stale(lastSuccessfulAt: Self.now), hasQuota: false))
+        #expect(stale.rowCaption == "No current reading")
+        // A sign-in or an error has its mark and no caption line.
+        #expect(try Self.codexRow(Self.codex(status: .requiresAuthentication, hasQuota: false)).rowCaption.isEmpty)
+        #expect(try Self.codexRow(Self.codex(status: Self.failed(0), hasQuota: false)).rowCaption.isEmpty)
+    }
+
     // MARK: - Other rows
 
     @Test func geminiAndGrokAreAPlainRow() throws {
@@ -397,11 +507,13 @@ struct AIZoneRowTests {
         #expect(geminiRow.value == "1.28M")
         #expect(geminiRow.rowCaption == "Tokens today")
         #expect(geminiRow.mark == nil)
+        // VoiceOver skips a dash the caption explains, and says a real value.
+        #expect(geminiRow.accessibilitySummary == "1.28M, Tokens today")
         let grokRow = try #require(presentation.ai.first { $0.provider == .cursor })
+        #expect(grokRow.accessibilitySummary == "Quota is in Grok Spending")
         #expect(grokRow.figure == nil)
         #expect(grokRow.value == "—")
         #expect(grokRow.rowCaption == "Quota is in Grok Spending")
-        #expect(grokRow.caption == "Quota remaining", "the model's own caption keeps its words")
         #expect(grokRow.action == .openCursorSpending(title: "Open Grok Spending"))
 
         // Usage stale: the mark "Stale".

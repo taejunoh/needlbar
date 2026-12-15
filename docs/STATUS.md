@@ -32,8 +32,25 @@ alone: the new rows sit above the old ring sections until PR 3.
   row of section 5, marks, details), `AIZoneLayoutTests` (heights, one column of figures, the action line,
   the disclosure notifying once).
 - Test counts on macOS 27.2 with Ruby 4.0 first on PATH: `make test` exit 0; Swift Testing 85 tests in 4
-  suites (widget support), 752 in 63 (app), 502 in 23 (core), 39 in 1 (status line), 5 in 0.
-- Not yet hand-checked: light and dark on a real panel (the offscreen render shows accent buttons grey), a
+  suites (widget support), 756 in 63 (app), 502 in 23 (core), 39 in 1 (status line), 5 in 0.
+- Review fixes (same branch): the figure-edge preference key is gone (a bitmap test reads the figures'
+  right edge); Fable on its own line is one VoiceOver element reading "Fable · Last known" in secondary
+  (a stale quota has no "Stale" and no orange; errors, sign-in and the plan-usage reason stay warnings);
+  a Fable window whose limit reset since it was read is superseded like the other windows ("Fable —",
+  "Awaiting fresh reading"; the rule is `ProviderQuotaFigureSelector.isSupersededByReset`); mark priority
+  is sign-in or error, Critical, Low, stale usage, and VoiceOver always says low or critical first
+  (spec section 5 amended); a Codex row with no reading and no error says "No current reading";
+  VoiceOver skips a dash the caption explains. The action line is its own view (`AIActionLine`): the Check
+  now label cannot wrap, spacing drops from 16 to 8 when only 271 pt are left, and the disclosure's click
+  target is 24 pt high over the chevron, the gap and the label without changing the row height.
+- Fields with no reader left were removed from `AIProvider` and `FableQuotaDetail` (`caption`,
+  `statusText`, `compactQuotaLabel`, `compactQuotaAge*`, `statusShowsSymbolBesideCaption`,
+  `FableQuotaDetail.resetCaption`) together with `ProviderTitleRowAlignmentPolicy`; their assertions
+  moved to what is drawn (`mark`, `figure`, `rowCaption`, `rowCaptionHelp`, `accessibilitySummary`,
+  `detailWindows`). `compactQuotaValue` stays: it feeds the figure, and `ClaudeRowPlacementTests` reads it.
+- Not yet hand-checked: a mouse click on the Quota details label and the 24 pt area around it (no automated
+  test: SwiftUI's tap gesture does not fire from synthetic events), light and dark on a real panel (the
+  offscreen render shows accent buttons grey), a
   relaunch showing last known without orange, automatic checks off, opening the dashboard with checks on
   (spinner, then the new figure), Quota details opening with the window following, VoiceOver through one row.
 

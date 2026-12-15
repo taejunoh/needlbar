@@ -76,9 +76,9 @@ struct DashboardQuotaFigureTests {
 
     @Test func aCurrentClaudeFigureKeepsItsRow() throws {
         let row = try row(try claude())
-        #expect(row.value == "64%")
+        #expect(row.figure?.text == "64%")
         #expect(row.compactQuotaValue == "64%")
-        #expect(row.compactQuotaLabel == "Quota remaining")
+        #expect(row.figure?.isDimmed == false)
         #expect(!row.quotaIsLastKnown)
         #expect(row.quotaLastKnownRemaining == nil)
         #expect(row.quotaAwaitingText == nil)
@@ -89,9 +89,10 @@ struct DashboardQuotaFigureTests {
 
     @Test func aLastKnownClaudeFigureIsLabelledWithItsTime() throws {
         let row = try row(try claude(), after: 21 * 60)
-        #expect(row.value == "—")
+        #expect(row.figure?.text == "64%")
+        #expect(row.figure?.isDimmed == true)
         #expect(row.compactQuotaValue == "64%")
-        #expect(row.compactQuotaLabel == "Last known")
+        #expect(row.rowCaption.hasPrefix("Last known"))
         #expect(row.quotaIsLastKnown)
         #expect(row.quotaLastKnownRemaining == "64%")
         #expect(row.quotaAwaitingText == nil)
@@ -102,24 +103,25 @@ struct DashboardQuotaFigureTests {
         let snapshot = try claude(sessionReset: checkedAt.addingTimeInterval(100))
         let current = try row(snapshot, after: 200)
         #expect(current.compactQuotaValue == "80%")
-        #expect(current.compactQuotaLabel == "Quota remaining")
+        #expect(current.figure?.isDimmed == false)
         #expect(!current.quotaIsLastKnown)
         #expect(current.quotaAwaitingText == "Session · Awaiting fresh reading")
         #expect(current.quotaLastCheckedText == text(checkedAt))
 
         let aged = try row(snapshot, after: 21 * 60)
         #expect(aged.compactQuotaValue == "80%")
-        #expect(aged.compactQuotaLabel == "Last known")
+        #expect(aged.rowCaption.hasPrefix("Last known"))
         #expect(aged.quotaLastKnownRemaining == "80%")
         #expect(aged.quotaAwaitingText == "Session · Awaiting fresh reading")
     }
 
     @Test func whenEveryClaudeWindowHasResetTheRowAwaitsAFreshReading() throws {
         let row = try row(try claude(status: .stale(lastSuccessfulAt: checkedAt)), after: 4 * 86_400)
-        #expect(row.value == "—")
+        #expect(row.figure?.text == "—")
+        #expect(row.figure?.fraction == nil)
         #expect(row.compactQuotaValue == "—")
-        #expect(row.compactQuotaLabel == "Awaiting fresh reading")
-        #expect(row.compactQuotaAgeText == nil)
+        #expect(row.rowCaption == "Awaiting fresh reading")
+        #expect(row.rowCaptionHelp == nil)
         #expect(!row.quotaIsLastKnown)
         #expect(row.quotaLastKnownRemaining == nil)
         #expect(row.quotaAwaitingText == "Awaiting fresh reading")
@@ -148,7 +150,8 @@ struct DashboardQuotaFigureTests {
     @Test func claudesQuotaWordsApplyWhateverItsMetric() throws {
         let row = try row(
             try claude(sessionReset: checkedAt.addingTimeInterval(100)), metric: .usage, after: 21 * 60)
-        #expect(row.caption == "Tokens today")
+        #expect(row.figure == nil, "another metric is a plain row")
+        #expect(row.rowCaption == "Tokens today")
         #expect(row.quotaIsLastKnown)
         #expect(row.quotaLastKnownRemaining == "80%")
         #expect(row.quotaAwaitingText == "Session · Awaiting fresh reading")
@@ -177,7 +180,7 @@ struct DashboardQuotaFigureTests {
             let popover = ProviderPopoverPresentation(snapshot: snapshot, now: checkedAt.addingTimeInterval(seconds))
             #expect(row.compactQuotaValue
                 == popover.headlineQuotaRemaining ?? popover.lastKnownQuotaRemaining ?? "—", "\(name)")
-            #expect(row.value == popover.headlineQuotaRemaining ?? "—", "\(name)")
+            #expect(row.figure?.text == row.compactQuotaValue, "\(name)")
             #expect(row.quotaIsLastKnown == popover.quotaIsLastKnown, "\(name)")
             #expect(row.quotaLastKnownRemaining == popover.lastKnownQuotaRemaining, "\(name)")
             #expect(row.quotaLastCheckedText == popover.quotaLastCheckedText, "\(name)")
@@ -191,31 +194,32 @@ struct DashboardQuotaFigureTests {
 
     @Test func aCurrentCodexRowIsUnchanged() throws {
         let row = try row(try codex())
-        #expect(row.value == "70%")
-        #expect(row.caption == "Quota remaining")
-        #expect(row.compactQuotaLabel == "Quota remaining")
+        #expect(row.figure?.text == "70%")
+        #expect(row.rowCaption == "Secondary · resets in 2d", "the lowest window is the figure")
+        #expect(row.figure?.isDimmed == false)
         #expect(!row.quotaIsLastKnown)
         #expect(row.quotaLastKnownRemaining == nil)
         #expect(row.quotaAwaitingText == nil)
         #expect(row.quotaLastCheckedText == nil)
         #expect(row.quotaSourceText == nil)
-        #expect(row.statusText == nil)
+        #expect(row.mark == nil)
     }
 
     @Test func aKeptCodexValueSaysLastKnownAndWhenItWasChecked() throws {
-        let expected: [(DataStatus, String)] = [
-            (.stale(lastSuccessfulAt: checkedAt), "Stale"),
-            (.error(message: "Refresh failed.", lastSuccessfulAt: checkedAt), "Error"),
+        // A stale quota is said by the dimmed figure and "Last known": no mark. A failed refresh is an Error.
+        let expected: [(DataStatus, RowMark?)] = [
+            (.stale(lastSuccessfulAt: checkedAt), nil),
+            (.error(message: "Refresh failed.", lastSuccessfulAt: checkedAt), .status("Error")),
         ]
-        for (status, statusText) in expected {
+        for (status, mark) in expected {
             let row = try row(try codex(status: status))
-            #expect(row.value == "70%")
-            #expect(row.caption == "Last known")
-            #expect(row.compactQuotaLabel == "Last known")
+            #expect(row.figure?.text == "70%")
+            #expect(row.figure?.isDimmed == true)
+            #expect(row.rowCaption == "Last known · checked 1m ago")
             #expect(row.quotaIsLastKnown)
             // The row's value already shows the percent, so it is not named again.
             #expect(row.quotaLastKnownRemaining == nil)
-            #expect(row.statusText == statusText)
+            #expect(row.mark == mark)
             #expect(row.quotaObservationLabel == "Last checked")
             #expect(row.quotaLastCheckedText == text(checkedAt))
             #expect(row.quotaSourceText == nil)
@@ -226,24 +230,24 @@ struct DashboardQuotaFigureTests {
     @Test func aSupersededCodexWindowIsAwaitedByItsFixedName() throws {
         let passed = checkedAt.addingTimeInterval(30)
         let one = try row(try codex(secondaryReset: passed))
-        #expect(one.value == "90%")
-        #expect(one.caption == "Quota remaining")
+        #expect(one.figure?.text == "90%")
+        #expect(one.figure?.isDimmed == false)
         #expect(one.quotaAwaitingText == "Secondary · Awaiting fresh reading")
         #expect(one.quotaLastCheckedText == nil)
 
         let providerTitle = try row(try codex(primaryReset: passed, primaryTitle: "Provider text"))
-        #expect(providerTitle.value == "70%")
+        #expect(providerTitle.figure?.text == "70%")
         #expect(providerTitle.quotaAwaitingText == "Primary · Awaiting fresh reading")
 
         let unknown = try QuotaWindow(id: "codex.tertiary", title: "Provider text", usedPercent: 99, resetsAt: passed)
         let unnamed = try row(try codex(extra: [unknown]))
-        #expect(unnamed.value == "70%")
+        #expect(unnamed.figure?.text == "70%")
         #expect(unnamed.quotaAwaitingText == "Awaiting fresh reading")
 
         let both = try row(try codex(
             primaryReset: passed, secondaryReset: passed, status: .stale(lastSuccessfulAt: checkedAt)))
-        #expect(both.value == "—")
-        #expect(both.caption == "Quota remaining")
+        #expect(both.figure?.text == "—")
+        #expect(both.rowCaption == "Awaiting fresh reading")
         #expect(!both.quotaIsLastKnown)
         #expect(both.quotaAwaitingText == "Awaiting fresh reading")
         #expect(both.quotaLastCheckedText == text(checkedAt))
@@ -254,8 +258,8 @@ struct DashboardQuotaFigureTests {
         for metric in [AIProviderDisplayMetric.usage, .cost, .connectionStatus] {
             let row = try row(
                 try codex(secondaryReset: passed, status: .stale(lastSuccessfulAt: checkedAt)), metric: metric)
-            #expect(row.caption != "Last known")
-            #expect(row.compactQuotaLabel == "Quota remaining")
+            #expect(row.figure == nil, "another metric is a plain row")
+            #expect(!row.rowCaption.hasPrefix("Last known"))
             #expect(row.compactQuotaValue == "70%")
             #expect(!row.quotaIsLastKnown)
             #expect(row.quotaLastKnownRemaining == nil)
@@ -274,7 +278,7 @@ struct DashboardQuotaFigureTests {
             quotaLastSuccessfulAt: checkedAt)
         let row = try row(cursor)
         #expect(row.value == "—")
-        #expect(row.caption == "Quota remaining")
+        #expect(row.rowCaption == "Quota is in Grok Spending")
         #expect(!row.quotaIsLastKnown)
         #expect(row.quotaAwaitingText == nil)
         #expect(row.quotaLastCheckedText == nil)

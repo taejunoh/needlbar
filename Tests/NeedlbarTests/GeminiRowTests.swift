@@ -44,8 +44,9 @@ struct GeminiRowTests {
     @Test func theDashboardRowShowsTodaysTokensByDefault() throws {
         let row = try Self.row(Self.gemini(tokens: 1_234_567))
         #expect(row.value == "1.23M")
-        #expect(row.caption == "Tokens today")
-        #expect(row.statusText == nil)
+        #expect(row.figure == nil, "a plain row")
+        #expect(row.rowCaption == "Tokens today")
+        #expect(row.mark == nil)
         #expect(row.action == nil)
         #expect(row.apiBillingAction == nil)
         #expect(row.checkNowAction == nil)
@@ -55,7 +56,7 @@ struct GeminiRowTests {
     func aRowWithoutAntigravityRecordsIsQuiet(_ metric: AIProviderDisplayMetric) throws {
         let row = try Self.row(Self.gemini(tokens: nil), metric: metric)
         #expect(row.value == (metric == .connectionStatus ? "Unavailable" : "—"))
-        #expect(row.statusText == nil)
+        #expect(row.mark == nil)
         #expect(row.action == nil)
         #expect(!row.quotaUnavailable)
         #expect(row.quotaFailureReasonText == nil)
@@ -66,8 +67,8 @@ struct GeminiRowTests {
     @Test func remainingShowsADashAndNoReason() throws {
         let row = try Self.row(Self.gemini(tokens: 10), metric: .remaining)
         #expect(row.value == "—")
-        #expect(row.caption == "Quota remaining")
-        #expect(row.statusText == nil)
+        #expect(row.rowCaption == "Quota remaining")
+        #expect(row.mark == nil)
         #expect(row.action == nil)
     }
 

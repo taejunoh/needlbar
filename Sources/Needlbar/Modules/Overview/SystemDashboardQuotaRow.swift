@@ -30,11 +30,19 @@ public struct QuotaWindowLine: Equatable, Sendable, Identifiable {
     public let accessibilityValue: String
 }
 
-/// The one status mark of a row, after its name. A stream status ("Stale", "Sign-in required",
-/// "Error") wins over Critical, which wins over Low.
+/// The one status mark of a row, after its name. A sign-in or an error wins, then Critical, then
+/// Low, then a stale usage stream: a red or orange bar must never stand beside a word that does
+/// not explain it.
 public enum RowMark: Equatable, Sendable {
     case status(String)
     case level(WidgetRemainingLevel)
+}
+
+/// The words of a row's status: the compact phrase, and whether it is a sign-in or an error (which
+/// beat a level) rather than only stale.
+struct RowStatus: Equatable, Sendable {
+    let text: String
+    let needsAction: Bool
 }
 
 enum QuotaRowContent {
@@ -56,11 +64,16 @@ enum QuotaRowContent {
         var figure: ProviderQuotaFigure
         var texts: QuotaFigureTexts
         var isLastKnown: Bool
-        /// The row's value for a plain row, "—" for a quota row without a reading.
+        /// The figure's text for a quota row.
+        var quotaValue: String
+        /// A plain row's figure.
         var plainValue: String
         var plainCaption: String
         var compactCaptionLabel: String
-        var markStatus: String?
+        var status: RowStatus?
+        /// The quota stream needs a sign-in or failed: a Codex row without a reading says why
+        /// through its mark and has no caption line.
+        var quotaStreamBlocked: Bool
         var checkInFlight: Bool
         var checkNowOnRow: Bool
         var now: Date
@@ -68,10 +81,8 @@ enum QuotaRowContent {
 
     static func make(_ input: Input) -> Result {
         var result = Result()
-        let usesQuotaCaption = input.isQuotaRow
         let reading = input.figure.reading
 
-        let mark: RowMark?
         var level: WidgetRemainingLevel?
         if input.isQuotaRow, let reading {
             let planUsageUnavailable = input.snapshot?.claudeQuotaFailureReason == .planUsageUnavailable
@@ -79,132 +90,166 @@ enum QuotaRowContent {
                 level = WidgetPresentation.remainingLevel(percent: Int(reading.remainingPercent.rounded()))
             }
         }
-        if let status = input.markStatus {
-            mark = .status(status)
-        } else if let level, level != .normal {
-            mark = .level(level)
-        } else {
-            mark = nil
+        let levelMark: RowMark? = level.flatMap { $0 == .normal ? nil : RowMark.level($0) }
+        if let status = input.status, status.needsAction {
+            result.mark = .status(status.text)
+        } else if let levelMark {
+            result.mark = levelMark
+        } else if let status = input.status {
+            result.mark = .status(status.text)
         }
-        result.mark = mark
 
         if input.isQuotaRow {
             result.figure = QuotaRowFigure(
-                text: input.texts.percent ?? "—",
+                text: input.quotaValue,
                 fraction: reading.map { max(0, min(1, $0.remainingPercent / 100)) },
                 level: level,
                 isDimmed: input.isLastKnown && reading != nil)
         }
 
-        var spokenCaption = ""
-        if usesQuotaCaption {
-            let captions = Self.quotaCaption(input)
-            result.caption = captions.visible
-            result.captionWithoutChecked = captions.withoutChecked
-            spokenCaption = captions.spoken
-            if captions.hasAge {
+        var caption = Caption()
+        if input.isQuotaRow {
+            caption = Self.quotaCaption(input)
+            result.caption = caption.visible
+            result.captionWithoutChecked = caption.withoutChecked
+            if caption.hasAge {
                 result.captionHelp = input.texts.lastCheckedText.map { "\(input.texts.observationLabel) \($0)" }
             }
         } else {
+            caption = Caption(plain: input.plainCaption)
             result.caption = input.plainCaption
             result.captionWithoutChecked = input.plainCaption
-            spokenCaption = input.plainCaption
         }
 
         result.showsCheckingIndicator = input.isQuotaRow && input.provider == .claude
             && input.checkInFlight && !input.checkNowOnRow
         if input.isQuotaRow, input.provider == .claude {
-            result.detailWindows = detailWindows(snapshot: input.snapshot, figure: input.figure, now: input.now)
+            result.detailWindows = detailWindows(
+                snapshot: input.snapshot, figure: input.figure, now: input.now)
         }
-        result.accessibilitySummary = summary(input, result: result, spokenCaption: spokenCaption)
+        result.accessibilitySummary = summary(input, figure: result.figure, level: level, caption: caption,
+                                              showsChecking: result.showsCheckingIndicator)
         return result
     }
 
     // MARK: Caption
 
+    /// The caption as pieces, once for the eye and once for the ear.
     private struct Caption {
-        var visible = ""
-        var withoutChecked = ""
-        var spoken = ""
-        var hasAge = false
+        /// "Last known" leads the pieces (so VoiceOver can put the figure after it).
+        var leadsWithLastKnown = false
+        var visibleLead: [String] = []
+        var spokenLead: [String] = []
+        /// "12m ago" and "12 minutes ago"; nil when the reading's time is unknown or not shown.
+        var age: (visible: String, spoken: String)?
+        /// The complete caption when it is not built from pieces (a reason, "Not checked yet").
+        var whole: String?
+
+        init() {}
+
+        init(plain text: String) { whole = text }
+
+        var visible: String {
+            if let whole { return whole }
+            var pieces = visibleLead
+            if let age { pieces.append(String(localized: "checked \(age.visible)")) }
+            return pieces.joined(separator: " · ")
+        }
+
+        var withoutChecked: String {
+            if let whole { return whole }
+            var pieces = visibleLead
+            if let age { pieces.append(age.visible) }
+            return pieces.joined(separator: " · ")
+        }
+
+        /// The spoken pieces after any leading "Last known", which VoiceOver says before the figure.
+        var spokenPieces: [String] {
+            if let whole { return whole.isEmpty ? [] : [whole] }
+            var pieces = spokenLead
+            if let age { pieces.append(String(localized: "checked \(age.spoken)")) }
+            return pieces
+        }
+
+        var hasAge: Bool { age != nil }
     }
 
     private static func quotaCaption(_ input: Input) -> Caption {
         let isClaude = input.provider == .claude
         guard let reading = input.figure.reading else {
-            // No figure: Claude's caption is its reason or state; Codex has no caption line
-            // unless it is awaiting a fresh reading.
-            if isClaude { return Caption(visible: input.compactCaptionLabel, withoutChecked: input.compactCaptionLabel, spoken: input.compactCaptionLabel) }
-            if input.texts.awaitingText != nil {
-                let text = String(localized: "Awaiting fresh reading")
-                return Caption(visible: text, withoutChecked: text, spoken: text)
-            }
-            return Caption()
-        }
-        var visible: [String] = []
-        var spoken: [String] = []
-        if input.isLastKnown {
-            visible.append(String(localized: "Last known"))
-            spoken.append(String(localized: "Last known"))
-        } else {
-            if let name = QuotaWindowTitles.title(for: reading.windowID, provider: input.provider) {
-                visible.append(name)
-                spoken.append(name)
-            }
-            if let reset = reading.resetsAt, let countdown = WidgetPresentation.countdown(until: reset, now: input.now) {
-                visible.append(String(localized: "resets in \(countdown.text)"))
-                spoken.append(String(localized: "resets in \(countdown.spokenText)"))
-            }
+            // No figure. Claude's caption is its reason or state. Codex says it is awaiting a
+            // fresh reading, says nothing when a sign-in or an error already has its mark, and
+            // otherwise says there is no reading.
+            if isClaude { return Caption(plain: input.compactCaptionLabel) }
+            if input.texts.awaitingText != nil { return Caption(plain: String(localized: "Awaiting fresh reading")) }
+            if input.quotaStreamBlocked { return Caption(plain: "") }
+            return Caption(plain: String(localized: "No current reading"))
         }
         var caption = Caption()
-        // Claude names its age on every reading; another provider only on one that is not current.
-        let showsAge = input.provider == .claude || input.isLastKnown
-        if showsAge, let checkedAt = input.texts.readingCheckedAt {
-            let age = QuotaAgeFormatter.text(since: checkedAt, now: input.now)
-            let spokenAge = QuotaAgeFormatter.spokenText(since: checkedAt, now: input.now)
-            caption.visible = (visible + [String(localized: "checked \(age)")]).joined(separator: " · ")
-            caption.withoutChecked = (visible + [age]).joined(separator: " · ")
-            caption.spoken = (spoken + [String(localized: "checked \(spokenAge)")]).joined(separator: ", ")
-            caption.hasAge = true
+        if input.isLastKnown {
+            caption.leadsWithLastKnown = true
+            caption.visibleLead = [String(localized: "Last known")]
+            caption.spokenLead = [String(localized: "Last known")]
         } else {
-            caption.visible = visible.joined(separator: " · ")
-            caption.withoutChecked = caption.visible
-            caption.spoken = spoken.joined(separator: ", ")
+            if let name = QuotaWindowTitles.title(for: reading.windowID, provider: input.provider) {
+                caption.visibleLead.append(name)
+                caption.spokenLead.append(name)
+            }
+            if let reset = reading.resetsAt, let countdown = WidgetPresentation.countdown(until: reset, now: input.now) {
+                caption.visibleLead.append(String(localized: "resets in \(countdown.text)"))
+                caption.spokenLead.append(String(localized: "resets in \(countdown.spokenText)"))
+            }
+        }
+        // Claude names its age on every reading; another provider only on one that is not current.
+        if input.provider == .claude || input.isLastKnown, let checkedAt = input.texts.readingCheckedAt {
+            caption.age = (
+                QuotaAgeFormatter.text(since: checkedAt, now: input.now),
+                QuotaAgeFormatter.spokenText(since: checkedAt, now: input.now))
         }
         return caption
     }
 
     // MARK: VoiceOver
 
-    private static func summary(_ input: Input, result: Result, spokenCaption: String) -> String {
-        var parts: [String] = []
-        if let figure = result.figure {
+    /// The pieces VoiceOver says for the row's one summary element, joined with ", ". A level
+    /// (low or critical) is always spoken when the bar has it, then the status, whichever of the
+    /// two the mark shows.
+    private static func summary(
+        _ input: Input, figure: QuotaRowFigure?, level: WidgetRemainingLevel?, caption: Caption,
+        showsChecking: Bool
+    ) -> String {
+        var pieces: [String] = []
+        if let figure {
             if figure.fraction != nil {
                 let percent = figure.text.replacingOccurrences(of: "%", with: "")
                 let remaining = String(localized: "\(percent) percent remaining")
-                let pieces = spokenCaption.components(separatedBy: ", ")
-                if figure.isDimmed, pieces.first == String(localized: "Last known") {
+                if figure.isDimmed, caption.leadsWithLastKnown {
                     // "Last known, 72 percent remaining, checked 2 hours ago"
-                    parts = [pieces[0], remaining] + pieces.dropFirst()
+                    var spoken = caption.spokenPieces
+                    pieces.append(spoken.removeFirst())
+                    pieces.append(remaining)
+                    pieces += spoken
                 } else {
-                    parts.append(remaining)
-                    if !spokenCaption.isEmpty { parts.append(spokenCaption) }
+                    pieces.append(remaining)
+                    pieces += caption.spokenPieces
                 }
-            } else if !spokenCaption.isEmpty {
-                parts.append(spokenCaption)
+            } else {
+                pieces += caption.spokenPieces
             }
         } else {
-            if !input.plainValue.isEmpty { parts.append(input.plainValue) }
-            if !spokenCaption.isEmpty { parts.append(spokenCaption) }
+            let spoken = caption.spokenPieces
+            // A dash the caption explains ("Quota is in Grok Spending") is not read out.
+            if !(input.plainValue == "—" && !spoken.isEmpty) { pieces.append(input.plainValue) }
+            pieces += spoken
         }
-        switch result.mark {
-        case .level(.low): parts.append(String(localized: "low"))
-        case .level(.critical): parts.append(String(localized: "critical"))
-        case let .status(text): parts.append(text)
-        case .level(.normal), nil: break
+        switch level {
+        case .low: pieces.append(String(localized: "low"))
+        case .critical: pieces.append(String(localized: "critical"))
+        case .normal, nil: break
         }
-        if result.showsCheckingIndicator { parts.append(String(localized: "checking")) }
-        return parts.joined(separator: ", ")
+        if let status = input.status { pieces.append(status.text) }
+        if showsChecking { pieces.append(String(localized: "checking")) }
+        return pieces.joined(separator: ", ")
     }
 
     // MARK: Claude's windows under Quota details
@@ -215,7 +260,8 @@ enum QuotaRowContent {
         guard let snapshot else { return [] }
         let selected = ClaudeQuotaPresentationSelector.select(snapshot: snapshot, now: now)
         let shown = figure.reading?.windowID
-        let superseded = Dictionary(figure.supersededByReset.map { ($0.windowID, $0) }, uniquingKeysWith: { first, _ in first })
+        let superseded = Dictionary(
+            figure.supersededByReset.map { ($0.windowID, $0) }, uniquingKeysWith: { first, _ in first })
         var lines: [QuotaWindowLine] = []
         let main: [(id: String, title: String, window: DisplayedClaudeWindow?)] = [
             ("claude.session", "Session", selected.fiveHour),
@@ -223,17 +269,28 @@ enum QuotaRowContent {
         ]
         for entry in main where entry.id != shown {
             if let reading = superseded[entry.id] {
-                lines.append(QuotaWindowLine(
-                    id: entry.id, title: entry.title, value: "—", note: String(localized: "Awaiting fresh reading"),
-                    help: absoluteReset(reading.resetsAt), accessibilityValue: String(localized: "Awaiting fresh reading")))
+                lines.append(awaiting(id: entry.id, title: entry.title, resetsAt: reading.resetsAt))
             } else if let window = entry.window {
                 lines.append(line(id: entry.id, title: entry.title, window: window, now: now))
             }
         }
         if let fable = selected.fable {
-            lines.append(line(id: QuotaWindow.claudeFableWeeklyID, title: "Fable weekly", window: fable, now: now))
+            // The same rule as for the other windows: a reset makes a reading wrong only when it
+            // was taken before the reset.
+            if ProviderQuotaFigureSelector.isSupersededByReset(
+                resetsAt: fable.resetsAt, checkedAt: fable.observedAt, now: now) {
+                lines.append(awaiting(id: QuotaWindow.claudeFableWeeklyID, title: "Fable weekly", resetsAt: fable.resetsAt))
+            } else {
+                lines.append(line(id: QuotaWindow.claudeFableWeeklyID, title: "Fable weekly", window: fable, now: now))
+            }
         }
         return lines
+    }
+
+    private static func awaiting(id: String, title: String, resetsAt: Date?) -> QuotaWindowLine {
+        QuotaWindowLine(
+            id: id, title: title, value: "—", note: String(localized: "Awaiting fresh reading"),
+            help: absoluteReset(resetsAt), accessibilityValue: String(localized: "Awaiting fresh reading"))
     }
 
     private static func line(id: String, title: String, window: DisplayedClaudeWindow, now: Date) -> QuotaWindowLine {

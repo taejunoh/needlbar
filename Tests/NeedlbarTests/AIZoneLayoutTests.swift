@@ -13,9 +13,6 @@ import Testing
 struct AIZoneLayoutTests {
     typealias Rows = AIZoneRowTests
 
-    @MainActor
-    final class EdgeBox { var edges: [CGFloat] = [] }
-
     // MARK: - Fixtures
 
     /// The AI zone alone, with exactly these providers shown.
@@ -119,15 +116,30 @@ struct AIZoneLayoutTests {
     // MARK: - Figures and the action line
 
     @Test func everyFigureEndsAtTheSameX() throws {
-        let box = EdgeBox()
         let view = SystemDashboardPopoverView(
             model: try Self.model([.claude, .codex, .gemini, .cursor]),
             layout: SystemDashboardPopoverLayout(height: 900))
-            .onPreferenceChange(DashboardFigureEdgeKey.self) { box.edges = $0 }
-        try AccessibilityHostedView(view, width: 320) { _ in
-            #expect(box.edges.count == 4, "\(box.edges)")
-            // 16 pt of side padding: the right edge of the 288 pt content is at 304.
-            #expect(box.edges.allSatisfy { abs($0 - 304) < 0.5 }, "\(box.edges)")
+        try AccessibilityHostedView(view, width: 320) { hosted in
+            let drawn = try #require(hosted.bitmap())
+            var edges: [String: CGFloat] = [:]
+            for name in ["Claude", "Codex", "Gemini", "Grok"] {
+                let summary = try #require(hosted.frame(role: "AXStaticText", label: name), "\(hosted.items)")
+                let row = hosted.viewRect(forAccessibilityFrame: summary)
+                // The title line: 28 high for a quota row, 22 for a plain one. The name and the mark
+                // are left of x = 150, so only the figure has ink to the right of it.
+                let height: CGFloat = name == "Claude" || name == "Codex" ? 28 : 22
+                let band = NSRect(x: 150, y: row.minY, width: 170, height: height)
+                let columns = drawn.inkColumns(in: band)
+                edges[name] = columns.last
+            }
+            // 16 pt of side padding: the right edge of the 288 pt content is at 304. The glyphs end
+            // up to a point inside it, depending on their side bearings.
+            for (name, edge) in edges {
+                #expect(edge > 301 && edge <= 304.5, "\(name) ends at \(edge)")
+            }
+            #expect(edges.count == 4)
+            let spread = (edges.values.max() ?? 0) - (edges.values.min() ?? 0)
+            #expect(spread < 2.5, "\(edges)")
         }
     }
 
@@ -148,6 +160,37 @@ struct AIZoneLayoutTests {
             #expect(check.maxX <= turnOn.minX)
             #expect(turnOn.maxX <= usage.minX)
         }
+    }
+
+    /// The longest action line: every control, on a Claude row with checks off and an aged reading.
+    static func longestActionLine(
+        setExpanded: @escaping (Bool) -> Void = { _ in }
+    ) throws -> AIActionLine {
+        let model = try Self.model([.claude], claude: Rows.claude(age: 7_200, now: Date()), checksOff: true)
+        let row = try #require(model.presentation.ai.first { $0.provider == .claude })
+        return AIActionLine(
+            provider: row, isExpanded: false, setExpanded: setExpanded, onCheckNow: {}, onTurnOn: {},
+            onUsage: {}, onProviderAction: { _ in })
+    }
+
+    @Test func theActionLineKeepsEveryControlWhenScrollBarsTakeSeventeenPoints() throws {
+        // 288 pt of content, or 271 with always-visible scroll bars.
+        var gaps: [CGFloat: CGFloat] = [:]
+        for width: CGFloat in [288, 271] {
+            try AccessibilityHostedView(try Self.longestActionLine(), width: width) { hosted in
+                let check = try #require(hosted.frame(role: "AXButton", label: "Check now"), "\(hosted.items)")
+                let turnOn = try #require(hosted.frame(role: "AXButton", label: "Turn on"))
+                let usage = try #require(hosted.frame(role: "AXButton", label: "View Claude usage"))
+                #expect(usage.maxX <= width + 0.5, "ends at \(usage.maxX) of \(width)")
+                // "Check now" is one line: it kept its width and did not wrap.
+                #expect(check.height < 20, "\(check)")
+                #expect(check.maxX <= turnOn.minX)
+                #expect(turnOn.maxX <= usage.minX)
+                gaps[width] = turnOn.minX - check.maxX
+            }
+        }
+        let wide = try #require(gaps[288]), narrow = try #require(gaps[271])
+        #expect(narrow < wide, "the spacing tightens only when it has to: \(wide) then \(narrow)")
     }
 
     @Test func theRowButtonsAreSpokenWithTheirFullTitlesNeverUsage() throws {
@@ -177,7 +220,9 @@ struct AIZoneLayoutTests {
 
     // MARK: - Quota details
 
-    @Test func theLabelAndTheTriangleOpenTheDetailsThroughOneFunctionThatNotifiesOnce() throws {
+    // Not covered here: a mouse click on the label or the 24 pt area around it. SwiftUI's tap gesture does
+    // not fire from synthetic events in a window that is not active, so that part is a hand check.
+    @Test func theTrianglePressOpensTheDetailsThroughOneFunctionThatNotifiesOnce() throws {
         final class Notifications { var count = 0 }
         let notifications = Notifications()
         let model = try Self.model([.claude])

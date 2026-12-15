@@ -263,49 +263,69 @@ struct ClaudeRowLayoutTests {
         let beside = try Fixtures.claude(age: 3_600, statusLine: Fixtures.recentStatusLine(now: now), now: now)
         try Self.hosted(beside, checksOff: true, expanded: false) { hosted, _, row in
             #expect(row.fable?.placement == .ownLine)
-            #expect(!hosted.items.contains { $0.label == "Fable" }, "\(hosted.items)")
-            #expect(hosted.staticTexts.filter { $0 == "Fable" }.count == 1, "\(hosted.staticTexts)")
-            #expect(hosted.staticTexts.contains("Last known · Stale"), "\(hosted.staticTexts)")
+            // One element with its state in words. A stale quota is "Last known": no "Stale", no symbol.
+            let fableIndex = try #require(Self.index(hosted) { $0.label == "Fable" }, "\(hosted.items)")
+            #expect(hosted.items[fableIndex].role == "AXStaticText")
+            #expect(hosted.items[fableIndex].value == "8% remaining, last known", "\(hosted.items[fableIndex].value)")
+            #expect(row.fable?.compactStatusText == "Last known")
+            #expect(row.fable?.statusText == nil)
+            #expect(!hosted.items.contains { $0.value.contains("Stale") || $0.label.contains("Stale") }, "\(hosted.items)")
+            // On a line of its own: its element spans the line, where the shared form is about 60 pt wide.
+            let frame = try #require(hosted.frame(role: "AXStaticText", label: "Fable"))
+            #expect(frame.width > 200, "\(frame)")
             // Values come before controls.
-            let fable = try #require(Self.index(hosted) { $0.value == "Fable" })
             let caption = try #require(Self.index(hosted) { $0.value == "Automatic checks are off." })
             let check = try #require(Self.index(hosted) { $0.label == Self.checkNow })
-            #expect(fable < caption)
+            #expect(fableIndex < caption)
             #expect(caption < check)
         }
     }
 
     @Test func fableDropsToItsOwnLineWhenTheCaptionLeavesNoRoom() throws {
         let now = Date()
-        let long = try Fixtures.claude(
-            age: 3_600, status: .requiresAuthentication, usageStatus: .stale(lastSuccessfulAt: now), now: now)
-        let row = try #require(Self.model(long).presentation.ai.first { $0.provider == .claude })
-        // The two abnormal streams are one mark after the name, not text on the caption line.
-        #expect(row.statusText == "Usage stale · Quota sign-in required")
-        #expect(row.mark == .status("Usage stale · Quota sign-in required"))
+        let aged = try Fixtures.claude(age: 3_600, now: now)
+        let row = try #require(Self.model(aged).presentation.ai.first { $0.provider == .claude })
+        #expect(row.rowCaption == "Last known · checked 1h ago")
+        #expect(row.rowCaptionWithoutChecked == "Last known · 1h ago")
         #expect(row.fable?.placement == .captionLine, "the model still asks for the caption line")
         let line = QuotaCaptionLine(provider: row)
-        let status = try #require(row.fable?.compactStatusText)
-        // Room for both: Fable shares the caption line.
-        try AccessibilityHostedView(line, width: 288) { hosted in
-            #expect(hosted.items.contains { $0.label == "Fable" }, "\(hosted.items)")
+        func fableWidth(_ width: CGFloat) throws -> CGFloat {
+            var found: CGFloat = 0
+            try AccessibilityHostedView(line, width: width) { hosted in
+                found = hosted.frame(role: "AXStaticText", label: "Fable")?.width ?? 0
+                #expect(found > 0, "\(hosted.items)")
+                // One element either way, and its state is the caption's, so it repeats none of it.
+                #expect(!hosted.items.contains { $0.value.contains("Stale") }, "\(hosted.items)")
+            }
+            return found
         }
-        // Room for neither form of the caption beside it: Fable has a line of its own, under the caption.
-        try AccessibilityHostedView(line, width: 150) { hosted in
-            #expect(!hosted.items.contains { $0.label == "Fable" }, "\(hosted.items)")
-            #expect(hosted.staticTexts.filter { $0 == "Fable" }.count == 1, "\(hosted.staticTexts)")
-            // Its state is the caption's, so the dropped line repeats none of it.
-            #expect(!hosted.staticTexts.contains(status), "\(hosted.staticTexts)")
-            #expect(!hosted.staticTexts.contains { $0.contains("Authentication required") }, "\(hosted.staticTexts)")
+        func captionEnd(_ width: CGFloat) throws -> CGFloat {
+            var end: CGFloat = 0
+            try AccessibilityHostedView(line, width: width) { hosted in
+                let drawn = try #require(hosted.bitmap())
+                end = drawn.firstRunEnd(in: NSRect(x: 0, y: 0, width: width, height: 20), gap: 12) ?? 0
+            }
+            return end
         }
-        // The measuring host makes the same choice, so the panel is sized for it.
+        // Room for the whole caption and Fable: they share the line.
+        #expect(try fableWidth(288) < 100)
+        let full = try captionEnd(288)
+        #expect(full > 110, "the caption keeps the word checked: it ends at \(full)")
+        // Short of room, "checked" goes first and Fable stays beside the caption.
+        #expect(try fableWidth(175) < 100)
+        let short = try captionEnd(175)
+        #expect(short < full - 25, "without the word checked the caption ends at \(short), not \(full)")
+        // Short of room for either: Fable has a line of its own, under the caption.
+        #expect(try fableWidth(150) > 100)
+        // The measuring host makes the same choices, so the panel is sized for them.
         func height(_ width: CGFloat) -> CGFloat {
             NSHostingView(rootView: line.frame(width: width, alignment: .leading)).fittingSize.height
         }
         #expect(height(150) > height(288))
+        #expect(height(175) == height(288))
     }
 
-    @Test func theLongestCaptionAndFableShareOneLineAt288() throws {
+    @Test func theLongestCaptionAndFableShareOneLineAt288WithTheWordChecked() throws {
         let now = Date()
         // "Session · resets in 12h · checked 19m ago": the longest caption a current reading builds.
         let snapshot = ProviderSnapshot(
@@ -318,10 +338,14 @@ struct ClaudeRowLayoutTests {
             usageStatus: .fresh, quotaStatus: .fresh, updatedAt: now.addingTimeInterval(-19 * 60),
             quotaLastSuccessfulAt: now.addingTimeInterval(-19 * 60))
         let row = try #require(Self.model(snapshot).presentation.ai.first { $0.provider == .claude })
-        #expect(row.rowCaption.hasPrefix("Session · resets in 12h · checked "), "\(row.rowCaption)")
+        #expect(row.rowCaption == "Session · resets in 12h · checked 19m ago", "\(row.rowCaption)")
         try AccessibilityHostedView(QuotaCaptionLine(provider: row), width: 288) { hosted in
-            #expect(hosted.items.contains { $0.label == "Fable" }, "\(hosted.items)")
-            #expect(hosted.items.contains { $0.label == "Fable" && $0.role == "AXStaticText" })
+            let fable = try #require(hosted.frame(role: "AXStaticText", label: "Fable"), "\(hosted.items)")
+            #expect(fable.width < 100, "Fable shares the line: \(fable)")
+            // Fails if "checked" was dropped: that caption ends near 166, with it near 214.
+            let drawn = try #require(hosted.bitmap())
+            let end = try #require(drawn.firstRunEnd(in: NSRect(x: 0, y: 0, width: 288, height: 20), gap: 12))
+            #expect(end > 200, "the caption ends at \(end)")
         }
     }
 
@@ -331,11 +355,14 @@ struct ClaudeRowLayoutTests {
             reason: .claudeCodeNotInstalled, fable: false, hasQuota: false,
             usageStatus: .stale(lastSuccessfulAt: now), now: now)
         try Self.hosted(snapshot, expanded: false) { hosted, _, row in
-            let reason = try #require(row.compactQuotaLabelTone == nil ? nil : row.compactQuotaLabel)
-            let status = try #require(row.statusText)
-            #expect(!row.statusShowsSymbolBesideCaption, "the caption's symbol leads its line")
-            // The status is the mark after the name; the reason is the caption on the line below.
-            #expect(row.mark == .status(status))
+            let reason = try #require(row.compactQuotaLabelTone == nil ? nil : row.rowCaption)
+            // The status is the mark after the name; the reason is the caption on the line below,
+            // each with its own symbol.
+            guard case let .status(status) = row.mark else {
+                Issue.record("expected a status mark, got \(String(describing: row.mark))")
+                return
+            }
+            #expect(status == "Stale")
             #expect(row.rowCaption == reason)
             // VoiceOver hears the reason, then the status, as one summary: not twice, and not run together.
             let summary = try #require(hosted.items.first { $0.label == "Claude" }, "\(hosted.items)")

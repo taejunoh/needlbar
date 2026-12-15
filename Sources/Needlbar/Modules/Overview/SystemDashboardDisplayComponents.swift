@@ -1,3 +1,4 @@
+import NeedlbarCore
 import NeedlbarWidgetSupport
 import SwiftUI
 
@@ -323,22 +324,6 @@ struct QuotaBar: View {
     }
 }
 
-/// The trailing edge of each provider figure, so a test can check they all end at the same x.
-struct DashboardFigureEdgeKey: PreferenceKey {
-    static let defaultValue: [CGFloat] = []
-    static func reduce(value: inout [CGFloat], nextValue: () -> [CGFloat]) { value += nextValue() }
-}
-
-extension View {
-    func reportsFigureEdge() -> some View {
-        background {
-            GeometryReader { proxy in
-                Color.clear.preference(key: DashboardFigureEdgeKey.self, value: [proxy.frame(in: .global).maxX])
-            }
-        }
-    }
-}
-
 /// The percent of a quota row, in the figure type at the primary colour. The bar fill and the mark
 /// carry the status colour, not the figure.
 struct QuotaFigureText: View {
@@ -352,7 +337,6 @@ struct QuotaFigureText: View {
             .lineLimit(1)
             .fixedSize()
             .frame(height: 28)
-            .reportsFigureEdge()
             .opacity(figure.isDimmed ? DesignTokens.lastKnownOpacity(increasedContrast: increasedContrast) : 1)
     }
 }
@@ -387,7 +371,9 @@ struct RowCheckingIndicator: View {
     }
 }
 
-/// Fable on its own line, under the caption.
+/// Fable on its own line, under the caption: one VoiceOver element. A stale quota is "Last known"
+/// in the secondary colour, with no symbol and no orange; an error, a sign-in or a failure reason
+/// keeps its warning.
 struct FableOwnLine: View {
     let fable: SystemDashboardPresentation.FableQuotaDetail
     /// The caption's state is Fable's too, so the line carries no status words of its own.
@@ -396,19 +382,127 @@ struct FableOwnLine: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.medium) {
             HStack(spacing: 4) {
-                Text("Fable")
+                Text("Fable").foregroundStyle(.secondary)
                 if !sharesCaptionState, let status = fable.compactStatusText {
-                    Text("·").accessibilityHidden(true)
-                    StatusText(status, tone: .needsAttention)
+                    Text("·").foregroundStyle(.secondary)
+                    if fable.statusText == nil {
+                        Text(status).foregroundStyle(.secondary)
+                    } else {
+                        StatusText(status, tone: .needsAttention)
+                    }
                 }
             }
-            .foregroundStyle(
-                sharesCaptionState || fable.statusText == nil ? Color.secondary : Color.statusText(.warning))
             Spacer(minLength: DesignTokens.Spacing.medium)
-            Text("\(fable.remaining) remaining").font(DesignStyle.labelValue)
+            Text(fable.remaining == "—" ? "—" : "\(fable.remaining) remaining").font(DesignStyle.labelValue)
         }
         .font(DesignStyle.label)
         .frame(minHeight: 14)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityLabel("Fable")
+        .accessibilityValue(sharesCaptionState ? fable.captionAccessibilityValue : fable.lineAccessibilityValue)
+    }
+}
+
+/// The action line of a provider row, 16 high: "› Quota details" first (Claude), then the buttons in
+/// the accent colour, 16 apart, or 8 apart when always-visible scroll bars leave only 271 pt. The
+/// Check now label keeps its width in both states and never wraps.
+struct AIActionLine: View {
+    let provider: SystemDashboardPresentation.AIProvider
+    let isExpanded: Bool
+    let setExpanded: (Bool) -> Void
+    let onCheckNow: () -> Void
+    let onTurnOn: () -> Void
+    let onUsage: () -> Void
+    let onProviderAction: (ProviderID) -> Void
+
+    /// The compact Claude row shows Check now only while `checkNowOnRow`; otherwise it is in Quota
+    /// details. The plain Claude row has no details, so it always shows it.
+    private var checkNow: ClaudeCheckNowAction? {
+        guard let action = provider.checkNowAction else { return nil }
+        return !provider.showsCompactClaudeQuota || provider.checkNowOnRow ? action : nil
+    }
+
+    private var hasItems: Bool {
+        provider.showsCompactClaudeQuota || checkNow != nil || provider.action != nil
+    }
+
+    var body: some View {
+        if hasItems {
+            ViewThatFits(in: .horizontal) {
+                items(spacing: DesignTokens.Spacing.extraLarge)
+                items(spacing: DesignTokens.Spacing.medium)
+            }
+            .font(DesignStyle.label)
+            .frame(maxWidth: .infinity, minHeight: 16, alignment: .leading)
+            .padding(.top, DesignTokens.Spacing.small)
+        }
+    }
+
+    private func items(spacing: CGFloat) -> some View {
+        HStack(spacing: spacing) {
+            if provider.showsCompactClaudeQuota { disclosure }
+            if let checkNow {
+                Button { onCheckNow() } label: { ClaudeCheckNowButtonLabel(action: checkNow).fixedSize() }
+                    .buttonStyle(.borderless)
+                    .disabled(checkNow.isInFlight)
+                    .accessibilityLabel(checkNow.currentTitle)
+                if let prompt = provider.automaticChecksPrompt {
+                    Button(prompt.actionTitle) { onTurnOn() }
+                        .buttonStyle(.borderless)
+                        .fixedSize()
+                        .accessibilityLabel(prompt.actionTitle)
+                }
+            }
+            if let action = provider.action {
+                let identityTitle = provider.loginProgressTitle ?? SystemDashboardPopoverView.accessibilityActionTitle(for: action)
+                Button(Self.visibleTitle(for: action, provider: provider.provider, progressTitle: provider.loginProgressTitle)) {
+                    if case .openClaudeUsage = action { onUsage() } else { onProviderAction(provider.provider) }
+                }
+                .buttonStyle(.borderless)
+                .fixedSize()
+                .disabled(provider.loginProgressTitle != nil)
+                .help(identityTitle)
+                .accessibilityLabel(identityTitle)
+            }
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    /// What the button says on the row: Claude's link is "Usage" (VoiceOver says the full title),
+    /// a sign-in that is running says how far it is, and the others say their full title.
+    static func visibleTitle(
+        for action: ProviderAuthenticationAction, provider: ProviderID, progressTitle: String?
+    ) -> String {
+        if provider == .claude, case .openClaudeUsage = action { return "Usage" }
+        return progressTitle ?? SystemDashboardPopoverView.accessibilityActionTitle(for: action)
+    }
+
+    /// "› Quota details". The triangle opens it, and so does a 24 pt tall area over the triangle,
+    /// the gap and the label, while the row stays 16 high. The hint belongs to the disclosure alone.
+    private var disclosure: some View {
+        DisclosureGroup(
+            isExpanded: Binding(
+                get: { isExpanded },
+                // A closure, not the method itself: Swift 6.0 (Xcode 16.2) crashes compiling that.
+                set: { setExpanded($0) }
+            )
+        ) {
+            EmptyView()
+        } label: {
+            Text("Quota details")
+                .foregroundStyle(.secondary)
+                .accessibilityHint("Shows when quota was checked, when it resets, and more actions.")
+        }
+        .fixedSize()
+        // The disclosure row is taller than the 16 pt action line; its label is centred in it.
+        .frame(height: 16)
+        .overlay {
+            Color.clear
+                .frame(height: DesignTokens.Size.minimumClickTargetHeight)
+                .contentShape(Rectangle())
+                .onTapGesture { setExpanded(!isExpanded) }
+        }
     }
 }
 
