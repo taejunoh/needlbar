@@ -23,7 +23,7 @@ struct SystemZoneDrawnTests {
     /// The whole panel, 320 wide and tall enough not to scroll. With `legacyScrollers` it is built
     /// while the system says its scroll bars are always visible (a mouse is plugged in, or System
     /// Settings says so), and a `height` shorter than the content makes it scroll, so the bar takes
-    /// its 17 pt. `contentWidth` is the width the rows have: 288, or 271 then.
+    /// its width (17 pt, 15 on macOS 15). `contentWidth` is what the rows have: 288, or that much less.
     private func panel(
         _ model: SystemDashboardModel,
         legacyScrollers: Bool = false,
@@ -105,7 +105,8 @@ struct SystemZoneDrawnTests {
         let first = try #require(text.first, "the battery text has no ink")
         let last = try #require(text.last)
         #expect(first >= battery.minX + 136, "the battery text starts at \(first)")
-        #expect(abs(last - battery.maxX) <= 1.5, "the battery text ends at \(last), the content at \(battery.maxX)")
+        // Flush right. The last glyph's side bearing differs between macOS versions (2.5 pt on 15).
+        #expect(last <= battery.maxX + 0.5 && last >= battery.maxX - 4, "the battery text ends at \(last), the content at \(battery.maxX)")
     }
 
     @Test func theColumnsHoldTheirContentAtTheLongestStrings() throws {
@@ -127,7 +128,10 @@ struct SystemZoneDrawnTests {
         // CPU, RAM, Disk and Network, in a scroll area 240 high: the panel scrolls, so the bar is there.
         let four = try Fixtures.model(variant, providers: [], modules: [.cpu, .memory, .disk, .network])
         try panel(four, legacyScrollers: true, height: 74 + 240) { hosted, contentWidth in
-            #expect(abs(contentWidth - 271) <= 0.5, "\(contentWidth)")
+            // The always-visible bar is 17 pt wide on macOS 27 and 15 pt on macOS 15.
+            let barWidth = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
+            #expect(barWidth >= 10, "\(barWidth)")
+            #expect(abs(contentWidth - (288 - barWidth)) <= 0.5, "\(contentWidth) beside a \(barWidth) pt bar")
             let drawn = try #require(hosted.bitmap())
             try checkColumns(hosted, drawn, titles: ["CPU", "RAM", "Disk"], contentWidth: contentWidth)
             // The header's glyph and the rows' labels begin at the same x.
