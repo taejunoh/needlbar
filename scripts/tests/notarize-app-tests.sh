@@ -2296,6 +2296,147 @@ test_v038_release_metadata_contract() {
 
 test_v038_release_metadata_contract
 
+v0317_public_release_contract_is_valid() {
+  ruby - "$1" "$2" <<'RUBY'
+readme, status = ARGV.map { |path| File.read(path) }
+[
+  'Needlbar v0.3.17 is publicly available for macOS 14 or later on Apple Silicon.',
+  '[Download Needlbar v0.3.17 for Apple Silicon](https://github.com/taejunoh/needlbar/releases/download/v0.3.17/Needlbar-macos-arm64.zip)',
+  '[Download the SHA-256 checksum](https://github.com/taejunoh/needlbar/releases/download/v0.3.17/Needlbar-macos-arm64.zip.sha256)',
+  'To install the public v0.3.17 release:',
+  'from the v0.3.17 GitHub Release.',
+  'The public v0.3.17 ZIP is the production artifact',
+  'distribution is v0.3.17 above.',
+  '## New in v0.3.17'
+].each { |fact| abort "v0.3.17 README missing #{fact.inspect}" unless readme.include?(fact) }
+abort 'v0.3.17 README retains preparation wording' if readme.match?(/prepared v0\.3\.17|v0\.3\.17 prepared|v0\.3\.17 is prepared for public release|Prepared for the next release|This describes the next release|Merged, not yet released|not yet released/i)
+abort 'v0.3.17 README retains stale distribution' if readme.match?(/releases\/download\/v0\.3\.16\/|install the public v0\.3\.16 release|from the v0\.3\.16 GitHub Release|Needlbar v0\.3\.16 is publicly available|The public v0\.3\.16 ZIP|distribution is v0\.3\.16 above/)
+
+record = status.match(/^## 2026-12-15 v0\.3\.17 public artifact verified\n(.*?)(?=^## |\z)/m)
+abort 'v0.3.17 public record missing' unless record
+evidence = record[1].gsub(/\s+/, ' ')
+[
+  'completed with both validate and publish SUCCESS at frozen release G `ada4d61283a107b75d0318fe5bd421212a8cc90e`',
+  'Annotated tag object `a6d22eceb4081083c6f61e9a5bcca571cc3d0d08` peels exactly to G',
+  'Public release: https://github.com/taejunoh/needlbar/releases/tag/v0.3.17',
+  'Release ID: `483188062`; published `2026-12-15T12:25:35Z`.',
+  'The release has exactly two assets.',
+  'Public ZIP asset ID: `885004700`; checksum sidecar asset ID: `885004696`.',
+  'Public ZIP (9833435 bytes) SHA-256: `8599da5fe431b02d583ddfc4f9f7bf97b803d6284842d0b14962c5e25e4e5d0a`.',
+  'Public checksum sidecar (91 bytes) SHA-256: `34211a4ce00c8f2a2c57f09ac48ca94a415f0661298c7fc1ed46d5a4815524c3`.',
+  'independent tagged Release run `49536683425`',
+  'Tagless run `49533901350` previously completed validation SUCCESS with publish SKIPPED',
+  'Extracted host and widget report 0.3.17 / 20, with minimum macOS 14.0, and are arm64 executables.',
+  'Strict deep Developer ID signature (`codesign --verify --deep --strict`), team `3BMF4LM6TM`, hardened runtime, stapled ticket, and Gatekeeper acceptance passed',
+  'Gatekeeper assessed the source as Notarized Developer ID.',
+  'smoke passed.',
+  'Public verification does not establish native macOS 14, overnight/reset, authentication renewal or sustained unattended recovery acceptance.',
+  'v0.3.17 ships the design-review fixes (PR #92), the app icon and the gauge glyph (PR #93)',
+  'Homebrew: `taejunoh/homebrew-tap` commit `27b2a31`',
+  'Automatic Claude checks stay opt-in.'
+].each { |fact| abort "v0.3.17 public record missing #{fact.inspect}" unless evidence.include?(fact) }
+RUBY
+}
+
+test_v0317_public_release_contract() {
+  local readme="$ROOT/README.md" status="$ROOT/docs/STATUS.md"
+  local decoy_readme="$temp_root/v0317-public-readme-decoy.md"
+  local decoy_status="$temp_root/v0317-public-status-decoy.md"
+  local output rc mutation
+
+  v0317_public_release_contract_is_valid "$readme" "$status" || fail 'current v0.3.17 public contract is invalid'
+  # 0.3.17 is the eighth two-digit patch: besides stale v0.3.16 text, a v0.3.1
+  # value that is only a prefix of the expected one must never satisfy it, and
+  # "not yet released" wording in any case must be rejected.
+  for mutation in stale-availability stale-zip stale-sidecar stale-install-heading stale-install stale-production-zip stale-distribution \
+    prepared prepared-heading prepared-positioning prepared-terms not-yet-released merged-not-yet-released \
+    prefix-availability prefix-zip prefix-sidecar prefix-install-heading prefix-install prefix-production-zip prefix-distribution prefix-heading; do
+    ruby - "$readme" "$decoy_readme" "$mutation" <<'RUBY'
+source, destination, mutation = ARGV
+document = File.read(source)
+terms = "### Claude Code and Anthropic's terms\n\n"
+from, to = case mutation
+when 'stale-availability' then ['Needlbar v0.3.17 is publicly available', 'Needlbar v0.3.16 is publicly available']
+when 'stale-zip' then ['download/v0.3.17/Needlbar-macos-arm64.zip)', 'download/v0.3.16/Needlbar-macos-arm64.zip)']
+when 'stale-sidecar' then ['download/v0.3.17/Needlbar-macos-arm64.zip.sha256)', 'download/v0.3.16/Needlbar-macos-arm64.zip.sha256)']
+when 'stale-install-heading' then ['To install the public v0.3.17 release:', 'To install the public v0.3.16 release:']
+when 'stale-install' then ['from the v0.3.17 GitHub Release.', 'from the v0.3.16 GitHub Release.']
+when 'stale-production-zip' then ['The public v0.3.17 ZIP', 'The public v0.3.16 ZIP']
+when 'stale-distribution' then ['distribution is v0.3.17 above.', 'distribution is v0.3.16 above.']
+when 'prepared' then ['v0.3.17 is publicly available', 'v0.3.17 is prepared for public release']
+when 'prepared-heading' then ['## New in v0.3.17', '## New in v0.3.17 prepared']
+when 'prepared-positioning' then ['in one menu bar. Needlbar reads no Claude credentials', 'in one menu bar. Prepared for the next release: Needlbar reads no Claude credentials']
+when 'prepared-terms' then [terms, "#{terms}This describes the next release, prepared but not yet released.\n\n"]
+when 'not-yet-released' then [terms, "#{terms}Not yet released: this changes the Claude checks.\n\n"]
+when 'merged-not-yet-released' then [terms, "#{terms}Merged, not yet released.\n\n"]
+when 'prefix-availability' then ['Needlbar v0.3.17 is publicly available', 'Needlbar v0.3.1 is publicly available']
+when 'prefix-zip' then ['download/v0.3.17/Needlbar-macos-arm64.zip)', 'download/v0.3.1/Needlbar-macos-arm64.zip)']
+when 'prefix-sidecar' then ['download/v0.3.17/Needlbar-macos-arm64.zip.sha256)', 'download/v0.3.1/Needlbar-macos-arm64.zip.sha256)']
+when 'prefix-install-heading' then ['To install the public v0.3.17 release:', 'To install the public v0.3.1 release:']
+when 'prefix-install' then ['from the v0.3.17 GitHub Release.', 'from the v0.3.1 GitHub Release.']
+when 'prefix-production-zip' then ['The public v0.3.17 ZIP', 'The public v0.3.1 ZIP']
+when 'prefix-distribution' then ['distribution is v0.3.17 above.', 'distribution is v0.3.1 above.']
+when 'prefix-heading' then ['## New in v0.3.17', '## New in v0.3.1']
+end
+abort 'decoy source missing' unless document.sub!(from, to)
+File.write(destination, document)
+RUBY
+    set +e
+    output="$(v0317_public_release_contract_is_valid "$decoy_readme" "$status" 2>&1)"; rc=$?
+    set -e
+    [[ "$rc" -ne 0 && "$output" == *'v0.3.17 README'* ]] || fail "v0.3.17 $mutation README decoy was not rejected correctly"
+  done
+
+  # Each decoy rewrites the first occurrence, so these values must first
+  # appear in the v0.3.17 record (keep them unique in STATUS).
+  for mutation in zip-sha sidecar-sha tagged-run tagless-run tag-object prefix-release prefix-version; do
+    ruby - "$status" "$decoy_status" "$mutation" <<'RUBY'
+source, destination, mutation = ARGV
+document = File.read(source)
+from, to = case mutation
+when 'zip-sha' then ['8599da5fe431b02d583ddfc4f9f7bf97b803d6284842d0b14962c5e25e4e5d0a', '0' * 64]
+when 'sidecar-sha' then ['34211a4ce00c8f2a2c57f09ac48ca94a415f0661298c7fc1ed46d5a4815524c3', '0' * 64]
+when 'tagged-run' then ['49536683425', '49536683425'.succ]
+when 'tagless-run' then ['49533901350', '49533901350'.succ]
+when 'tag-object' then ['a6d22eceb4081083c6f61e9a5bcca571cc3d0d08', '0' * 40]
+when 'prefix-release' then ['releases/tag/v0.3.17', 'releases/tag/v0.3.1']
+when 'prefix-version' then ['report 0.3.17 / 20,', 'report 0.3.1 / 20,']
+end
+abort 'decoy source missing' unless document.sub!(from, to)
+File.write(destination, document)
+RUBY
+    set +e
+    output="$(v0317_public_release_contract_is_valid "$readme" "$decoy_status" 2>&1)"; rc=$?
+    set -e
+    [[ "$rc" -ne 0 && "$output" == *'v0.3.17 public record missing'* ]] || fail "v0.3.17 incorrect $mutation decoy was not rejected correctly"
+  done
+}
+
+test_v0317_public_release_contract
+
+historical_v0316_readme="$temp_root/v0316-historical-public-readme.md"
+ruby - "$ROOT/README.md" "$historical_v0316_readme" <<'RUBY'
+source, destination = ARGV
+document = File.read(source)
+abort 'historical fixture: v0.3.17 section missing' unless document.sub!(/^## New in v0\.3\.17\n.*?(?=^## |\z)/m, '')
+{
+  'Needlbar v0.3.17 is publicly available' => 'Needlbar v0.3.16 is publicly available',
+  '[Download Needlbar v0.3.17 for Apple Silicon]' => '[Download Needlbar v0.3.16 for Apple Silicon]',
+  'releases/download/v0.3.17/' => 'releases/download/v0.3.16/',
+  'To install the public v0.3.17 release:' => 'To install the public v0.3.16 release:',
+  'from the v0.3.17 GitHub Release.' => 'from the v0.3.16 GitHub Release.',
+  'The public v0.3.17 ZIP' => 'The public v0.3.16 ZIP',
+  'distribution is v0.3.17 above.' => 'distribution is v0.3.16 above.'
+}.each do |from, to|
+  abort "historical fixture: missing #{from.inspect}" unless document.include?(from)
+  document = document.gsub(from, to)
+end
+# Body text may say "since v0.3.17"; the older fixtures must not name the version.
+document = document.gsub('v0.3.17', 'a later release')
+abort 'historical fixture: v0.3.17 text remains' if document.include?('0.3.17')
+File.write(destination, document)
+RUBY
+
 v0316_public_release_contract_is_valid() {
   ruby - "$1" "$2" <<'RUBY'
 readme, status = ARGV.map { |path| File.read(path) }
@@ -2339,12 +2480,12 @@ RUBY
 }
 
 test_v0316_public_release_contract() {
-  local readme="$ROOT/README.md" status="$ROOT/docs/STATUS.md"
+  local readme="$historical_v0316_readme" status="$ROOT/docs/STATUS.md"
   local decoy_readme="$temp_root/v0316-public-readme-decoy.md"
   local decoy_status="$temp_root/v0316-public-status-decoy.md"
   local output rc mutation
 
-  v0316_public_release_contract_is_valid "$readme" "$status" || fail 'current v0.3.16 public contract is invalid'
+  v0316_public_release_contract_is_valid "$readme" "$status" || fail 'historical v0.3.16 public contract is invalid'
   # 0.3.16 is the seventh two-digit patch: besides stale v0.3.15 text, a v0.3.1
   # value that is only a prefix of the expected one must never satisfy it, and
   # "not yet released" wording in any case must be rejected.
@@ -2415,7 +2556,7 @@ RUBY
 test_v0316_public_release_contract
 
 historical_v0315_readme="$temp_root/v0315-historical-public-readme.md"
-ruby - "$ROOT/README.md" "$historical_v0315_readme" <<'RUBY'
+ruby - "$historical_v0316_readme" "$historical_v0315_readme" <<'RUBY'
 source, destination = ARGV
 document = File.read(source)
 abort 'historical fixture: v0.3.16 section missing' unless document.sub!(/^## New in v0\.3\.16\n.*?(?=^## |\z)/m, '')

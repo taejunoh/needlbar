@@ -1,5 +1,56 @@
 # Needlbar Development Status
 
+## 2026-12-15 v0.3.17 public artifact verified
+
+The independent tagged Release run `49536683425` (push of tag `v0.3.17`)
+completed with both validate and publish SUCCESS at frozen release G
+`ada4d61283a107b75d0318fe5bd421212a8cc90e`, the PR #95 merge commit. Tagless run `49533901350` previously completed
+validation SUCCESS with publish SKIPPED at the same G. Annotated tag object
+`a6d22eceb4081083c6f61e9a5bcca571cc3d0d08` peels exactly to G and must never be retargeted.
+
+Public release: https://github.com/taejunoh/needlbar/releases/tag/v0.3.17
+Release ID: `483188062`; published `2026-12-15T12:25:35Z`.
+The release has exactly two assets. Public ZIP asset ID: `885004700`; checksum sidecar asset ID: `885004696`.
+Public ZIP (9833435 bytes) SHA-256:
+`8599da5fe431b02d583ddfc4f9f7bf97b803d6284842d0b14962c5e25e4e5d0a`.
+Public checksum sidecar (91 bytes) SHA-256:
+`34211a4ce00c8f2a2c57f09ac48ca94a415f0661298c7fc1ed46d5a4815524c3`.
+
+A fresh download of the public ZIP and its checksum sidecar passed the
+checksum check, and both file hashes match the GitHub asset digests.
+Extracted host and widget report 0.3.17 / 20, with minimum macOS 14.0, and
+are arm64 executables. Strict deep Developer ID signature (`codesign --verify
+--deep --strict`), team `3BMF4LM6TM`, hardened runtime, stapled ticket, and
+Gatekeeper acceptance passed; Gatekeeper assessed the source as Notarized
+Developer ID. The app-bundle smoke ran against the public bundle in an isolated
+temporary root, which was then unregistered from Launch Services and deleted;
+smoke passed. Public verification does not establish native macOS 14,
+overnight/reset, authentication renewal or sustained unattended recovery
+acceptance.
+
+v0.3.17 ships the design-review fixes (PR #92), the app icon and the gauge glyph (PR #93)
+and the brand page (PR #94). Quota reading, the timing of Claude checks and stored data did not
+change. Automatic Claude checks stay opt-in.
+
+Homebrew: `taejunoh/homebrew-tap` commit `27b2a31` ("needlbar 0.3.17")
+updates the Cask to the measured public ZIP SHA-256 above. `brew style`,
+strict online `brew audit --cask` and `brew fetch --cask --force` passed, and
+the fetched cache file's SHA-256 matched. The Cask was not installed.
+
+Local install: the build previously installed at `/Applications/Needlbar.app` (a local PR #93 build)
+was backed up under `needlbar-runtime/backups/pre-v0317-public.P3hMWc` and replaced
+with the public v0.3.17 bundle. The running host and widget extension map the
+installed executables (inode checked), and their code directory hashes match
+the public bundle's. One widget registration remains, at the canonical path
+`/Applications/Needlbar.app/Contents/PlugIns/NeedlbarWidgetExtension.appex`. The startup
+quota refresh completed with outcome success 18 seconds after launch.
+
+Both runs passed on attempt 1. `release-evidence.rb` stopped on the non-ASCII release notes in a
+shell without a UTF-8 locale; it now reads its input as UTF-8 whatever the locale.
+
+Still open: the hand checks listed in the preparation entry below; Anthropic's answer to the
+2026-11-25 inquiry; native macOS 14 acceptance; the Codex move off `auth.json`.
+
 ## 2026-12-15 v0.3.17 release preparation (not released)
 
 - **Version.** 0.3.17 build 20 in both Info.plist files, because build 19 is public.
