@@ -22,6 +22,12 @@ enum SystemZoneFixtures {
         var localIPs = ["192.168.0.12", "fe80::1c2a:44ff:fe10:9b3e"]
         var publicIP: String? = "203.0.113.7"
         var memoryTotal: UInt64? = 32 * 1_073_741_824
+        var memoryFree: UInt64? = 12_348_030_976
+        var memorySwap: UInt64? = 1_288_490_189
+        var noNetworkReading = false
+        /// The stale flags apply to the samples from this index on, so the history before it is
+        /// fresh and a stale row still has a line to dim.
+        var staleFromIndex = 0
     }
 
     static let coreLoads: [Double] = [44, 36, 31, 27, 38, 22, 26, 18, 14, 11, 9, 7, 6, 5]
@@ -31,7 +37,7 @@ enum SystemZoneFixtures {
         let wave = (sin(Double(index) * 1.7) + 1) / 2
         let last = index == 59
         func availability(_ stale: Bool) -> MetricAvailability {
-            stale ? .stale(lastSuccessfulAt: date.addingTimeInterval(-90)) : .fresh(capturedAt: date)
+            stale && index >= variant.staleFromIndex ? .stale(lastSuccessfulAt: date.addingTimeInterval(-90)) : .fresh(capturedAt: date)
         }
         var states: [MonitorModuleID: MetricAvailability] = [
             .cpu: availability(variant.cpuStale), .memory: availability(variant.memoryStale),
@@ -43,7 +49,7 @@ enum SystemZoneFixtures {
             capturedAt: date,
             cpu: .init(totalUsage: MetricPercentage(21), perCoreUsage: coreLoads.compactMap { MetricPercentage($0) }),
             memory: .init(
-                usedBytes: 22_011_707_392, freeBytes: 12_348_030_976, swapUsedBytes: 1_288_490_189,
+                usedBytes: 22_011_707_392, freeBytes: variant.memoryFree, swapUsedBytes: variant.memorySwap,
                 pressure: variant.pressure, totalBytes: variant.memoryTotal),
             disks: [
                 .init(
@@ -53,8 +59,8 @@ enum SystemZoneFixtures {
                     totalBytes: 994_400_000_000)
             ],
             network: .init(
-                uploadBytesPerSecond: last ? 18_000 : UInt64(6_000 + 30_000 * wave),
-                downloadBytesPerSecond: last ? 142_000 : UInt64(30_000 + 260_000 * wave),
+                uploadBytesPerSecond: variant.noNetworkReading ? nil : (last ? 18_000 : UInt64(6_000 + 30_000 * wave)),
+                downloadBytesPerSecond: variant.noNetworkReading ? nil : (last ? 142_000 : UInt64(30_000 + 260_000 * wave)),
                 localIPAddresses: variant.localIPs, publicIPAddress: variant.publicIP),
             battery: variant.noBattery
                 ? .init(level: nil, powerState: nil, health: nil)

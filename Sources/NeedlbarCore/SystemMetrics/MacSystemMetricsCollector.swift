@@ -391,11 +391,17 @@ public actor MacSystemMetricsCollector: SystemMetricsCollecting {
     )
     guard battery != 0 else { return nil }
     defer { IOObjectRelease(battery) }
-    // The whole property table, because on macOS 27.2 the capacities moved into `BatteryData`.
-    var table: Unmanaged<CFMutableDictionary>?
-    guard IORegistryEntryCreateCFProperties(battery, &table, kCFAllocatorDefault, 0) == KERN_SUCCESS,
-      let properties = table?.takeRetainedValue() as? [String: Any]
-    else { return nil }
+    // Only the keys health needs, and `BatteryData` where macOS 27.2 moved them: not the whole
+    // property table, which is copied on every refresh. Each value is a retained CF object that
+    // `takeRetainedValue` hands to ARC, so it is released on every path.
+    var properties: [String: Any] = [:]
+    for key in ["NominalChargeCapacity", "AppleRawMaxCapacity", "DesignCapacity", "BatteryData"] {
+      if let value = IORegistryEntryCreateCFProperty(battery, key as CFString, kCFAllocatorDefault, 0)?
+        .takeRetainedValue()
+      {
+        properties[key] = value
+      }
+    }
     let capacities = SystemMetricConversions.batteryCapacities(from: properties)
     return SystemMetricConversions.batteryHealth(
       fullChargeCapacity: capacities.fullCharge,

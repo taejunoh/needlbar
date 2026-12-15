@@ -108,6 +108,22 @@ final class AccessibilityHostedView {
         return NSRect(x: inView.minX, y: top, width: inView.width, height: inView.height)
     }
 
+    /// The tooltip that hovering the mouse at (`x`, `y`) would show, with `y` measured from the top
+    /// of the hosted view, or `nil` when there is none there. SwiftUI's `.help` registers no
+    /// `NSView.toolTip`; AppKit asks the hosting view's dynamic tooltip manager what is under the
+    /// pointer, and this asks the same question. That manager is private API: if it is missing the
+    /// answer is also `nil`, so a test that expects a tooltip fails rather than passes.
+    func toolTip(x: CGFloat, y: CGFloat) -> String? {
+        guard let manager = host.value(forKey: "_dynamicToolTipManager") as? NSObject else { return nil }
+        let selector = NSSelectorFromString("dynamicToolTipStringAtPoint:trackingRect:")
+        guard manager.responds(to: selector) else { return nil }
+        typealias Query = @convention(c) (AnyObject, Selector, NSPoint, UnsafeMutablePointer<NSRect>?) -> Unmanaged<NSString>?
+        let query = unsafeBitCast(manager.method(for: selector), to: Query.self)
+        var rect = NSRect.zero
+        let point = NSPoint(x: x, y: host.isFlipped ? y : host.bounds.height - y)
+        return query(manager, selector, point, &rect)?.takeUnretainedValue() as String?
+    }
+
     /// The hosted view drawn at `scale` pixels per point, to look at what a view puts on screen
     /// rather than at what it says to VoiceOver.
     func bitmap(scale: CGFloat = 2) -> DrawnBitmap? {
@@ -183,6 +199,28 @@ struct DrawnBitmap {
             }
         }
         return columns
+    }
+
+    /// How strongly the strongest pixel in `rect` differs from the surface behind it, 0 to 1: the
+    /// drawn strength of a text or a line, which a dimmed one shows as a smaller number. The
+    /// surface is the pixel at `background` (points from the top left), or the right end of the
+    /// rectangle's middle row.
+    func strongestInk(in rect: NSRect, background: NSPoint? = nil) -> CGFloat {
+        let x0 = max(0, Int(rect.minX * scale)), x1 = min(rep.pixelsWide, Int(rect.maxX * scale))
+        let y0 = max(0, Int(rect.minY * scale)), y1 = min(rep.pixelsHigh, Int(rect.maxY * scale))
+        guard x1 > x0, y1 > y0 else { return 0 }
+        let reference = background.map { (Int($0.x * scale), Int($0.y * scale)) } ?? (x1 - 1, (y0 + y1) / 2)
+        guard let base = rep.colorAt(x: reference.0, y: reference.1)?.usingColorSpace(.deviceRGB) else { return 0 }
+        var strongest: CGFloat = 0
+        for x in x0 ..< x1 {
+            for y in y0 ..< y1 {
+                guard let colour = rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
+                strongest = max(
+                    strongest, abs(colour.redComponent - base.redComponent),
+                    abs(colour.greenComponent - base.greenComponent), abs(colour.blueComponent - base.blueComponent))
+            }
+        }
+        return strongest
     }
 
     /// The right end of the first run of ink that is followed by a gap of at least `gap` points.

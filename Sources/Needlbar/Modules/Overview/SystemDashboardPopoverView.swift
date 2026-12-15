@@ -56,7 +56,6 @@ public struct SystemDashboardPopoverView: View {
     @ObservedObject private var layout: SystemDashboardPopoverLayout
     @State private var billingState: DashboardAPIBillingLinkState
     @State private var claudeUsageState: DashboardClaudeUsageLinkState
-    @State private var additionalAddressesExpanded = false
     private let isMeasuring: Bool
     private let onShowSettings: () -> Void
     private let onShowAnalytics: () -> Void
@@ -68,6 +67,7 @@ public struct SystemDashboardPopoverView: View {
     private let onClaudeUsageStateChanged: (DashboardClaudeUsageLinkState) -> Void
     private let onClaudeCheckNow: () -> Void
     private let onClaudeAutomaticChecksTurnOn: () -> Void
+    /// Called after Quota details or the additional addresses opened or closed, so the panel resizes.
     private let onQuotaDetailsExpansionChanged: () -> Void
 
     public init(
@@ -298,16 +298,11 @@ public struct SystemDashboardPopoverView: View {
                     ) {
                         if isStale { SystemStaleMark() } else { CapacityBar(percent: memory.usedPercent) }
                     }
-                    SystemDetailLine {
-                        Text(verbatim: memory.detail).lineLimit(1)
-                    } right: {
-                        if let tone = StatusTone.memoryPressure(memory.pressureWord) {
-                            StatusText(memory.pressureText, tone: tone)
-                                .font(DesignStyle.label.weight(.medium))
-                                .fixedSize()
-                        } else {
-                            Text(verbatim: memory.pressureText).fixedSize()
-                        }
+                    // Free and swap, then the pressure word, which never gives way. Short of room the
+                    // amounts lose their decimals; nothing ends in an ellipsis.
+                    ViewThatFits(in: .horizontal) {
+                        ramDetailLine(memory, memory.detail)
+                        ramDetailLine(memory, memory.detailWhole)
                     }
                     .padding(.top, DesignTokens.Spacing.hairline)
                 }
@@ -384,6 +379,20 @@ public struct SystemDashboardPopoverView: View {
         }
     }
 
+    private func ramDetailLine(_ memory: SystemDashboardPresentation.Memory, _ detail: String) -> some View {
+        SystemDetailLine {
+            Text(verbatim: detail).fixedSize()
+        } right: {
+            if let tone = StatusTone.memoryPressure(memory.pressureWord) {
+                StatusText(memory.pressureText, tone: tone)
+                    .font(DesignStyle.label.weight(.medium))
+                    .fixedSize()
+            } else {
+                Text(verbatim: memory.pressureText).fixedSize()
+            }
+        }
+    }
+
     /// Under the Network row, each only when its own switch is on in Settings: the local address,
     /// the other local addresses (a disclosure) and the public address. A line is 16 high, 4 below
     /// the one before.
@@ -424,8 +433,9 @@ public struct SystemDashboardPopoverView: View {
         VStack(alignment: .leading, spacing: 0) {
             DisclosureGroup(
                 isExpanded: Binding(
-                    get: { additionalAddressesExpanded },
-                    set: { additionalAddressesExpanded = $0 }
+                    get: { layout.additionalAddressesExpanded },
+                    // A closure, not the method itself: Swift 6.0 (Xcode 16.2) crashes compiling that.
+                    set: { setAdditionalAddressesExpanded($0) }
                 )
             ) {
                 EmptyView()
@@ -439,10 +449,10 @@ public struct SystemDashboardPopoverView: View {
                 Color.clear
                     .frame(height: DesignTokens.Size.minimumClickTargetHeight)
                     .contentShape(Rectangle())
-                    .onTapGesture { additionalAddressesExpanded.toggle() }
+                    .onTapGesture { setAdditionalAddressesExpanded(!layout.additionalAddressesExpanded) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if additionalAddressesExpanded {
+            if layout.additionalAddressesExpanded {
                 ForEach(model.presentation.network.additionalLocalAddresses, id: \.self) { address in
                     let value = DashboardMetricValue(address, truncation: .middle)
                     HStack(spacing: 0) {
@@ -801,6 +811,10 @@ public struct SystemDashboardPopoverView: View {
 
     private func setQuotaDetailsExpanded(_ expanded: Bool) {
         if layout.setQuotaDetailsExpanded(expanded) { onQuotaDetailsExpansionChanged() }
+    }
+
+    private func setAdditionalAddressesExpanded(_ expanded: Bool) {
+        if layout.setAdditionalAddressesExpanded(expanded) { onQuotaDetailsExpansionChanged() }
     }
 
     private func performClaudeUsageAction() {

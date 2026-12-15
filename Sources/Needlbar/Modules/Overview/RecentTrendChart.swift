@@ -25,8 +25,11 @@ struct RecentTrendChart: View {
 
     var body: some View {
         Canvas { context, size in
+            // No data at all stays blank. Data that is all zero is a flat line on the baseline: the
+            // scale is then 1, so zero sits at the bottom.
             let values = samples.flatMap { [$0.0, $0.1] }.compactMap { $0 }
-            guard let maximum = values.max(), maximum > 0, samples.count > 1 else { return }
+            guard let largest = values.max() else { return }
+            let maximum = largest > 0 ? largest : 1
             // Series 2 first, so series 1 and its fill sit on top.
             drawSeries(samples.map(\.1), style: .second, maximum: maximum, size: size, context: &context)
             drawSeries(samples.map(\.0), style: .first, maximum: maximum, size: size, context: &context)
@@ -67,6 +70,7 @@ struct RecentTrendChart: View {
         let color = style.series.color(in: context.environment)
         var line = Path()
         var area = Path()
+        var dots = Path()
         // The lines stay inside the plot by their own thickness: a peak at the top edge is drawn
         // whole, not cut in half.
         let inset = Self.verticalInset(height: size.height)
@@ -74,6 +78,13 @@ struct RecentTrendChart: View {
         for run in Self.segments(values, maximum: maximum, size: plot).map({ run in
             run.map { CGPoint(x: $0.x, y: $0.y + inset) }
         }) {
+            // One sample between gaps has no line to draw: it is a dot, kept inside the plot.
+            if run.count == 1 {
+                let radius = style.lineWidth
+                let x = min(max(run[0].x, radius), max(radius, size.width - radius))
+                dots.addEllipse(in: CGRect(x: x - radius, y: run[0].y - radius, width: 2 * radius, height: 2 * radius))
+                continue
+            }
             line.move(to: run[0])
             for point in run.dropFirst() { line.addLine(to: point) }
             // A single sample has no line to fill under.
@@ -87,5 +98,6 @@ struct RecentTrendChart: View {
             context.fill(area, with: .color(color.opacity(areaOpacity)))
         }
         context.stroke(line, with: .color(color), lineWidth: style.lineWidth)
+        context.fill(dots, with: .color(color))
     }
 }

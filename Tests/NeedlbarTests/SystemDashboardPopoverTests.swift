@@ -17,7 +17,7 @@ import NeedlbarWidgetSupport
     #expect(configuration.visibleModules == Set([.cpu, .memory, .ai]))
     #expect(presentation.moduleIDs == [.ai, .cpu, .memory])
     #expect(presentation.cpu.usage == "24%")
-    #expect(presentation.memory.used == "7.5 GiB")
+    #expect(presentation.memory.usedOfTotal == "7.5 GiB used of 9.3 GiB")
 }
 
 @Test @MainActor func dashboardBillingLinkIsVisibleOnlyWhenOptedInAndMeasured() throws {
@@ -125,7 +125,8 @@ import NeedlbarWidgetSupport
 
     #expect(presentation.network.upload == "1.0 KB/s")
     #expect(presentation.network.download == "2.0 KB/s")
-    #expect(presentation.network.localIPAddresses == ["192.0.2.10"])
+    #expect(presentation.network.primaryLocalAddress == "192.0.2.10")
+    #expect(presentation.network.additionalLocalAddresses.isEmpty)
     #expect(presentation.network.publicIPAddress == nil)
 }
 

@@ -210,6 +210,33 @@ struct DesignStyleTests {
         #expect(atTheLine < 150, "rows 2 to 4 are \(atTheLine)")
     }
 
+    @Test func allZeroDataDrawsABaselineAndNoDataStaysBlank() throws {
+        // A plot 40 high with 3 pt of inset: the baseline is at row 37.
+        let zeros = try Self.chart(Array(repeating: (0, 0), count: 5))
+        let baseline = try Self.darkest(zeros, x: 50, rows: 35...38)
+        #expect(baseline < 150, "the baseline's darkest pixel is \(baseline)")
+        // Nothing but the plot elsewhere in the column.
+        #expect(try Self.darkest(zeros, x: 50, rows: 4...30) > 230)
+        // No sample at all: the plot, and no line.
+        let blank = try Self.chart(Array(repeating: (nil, nil), count: 5))
+        #expect(try Self.darkest(blank, x: 50, rows: 0...39) > 230, "an empty plot is blank")
+        #expect(try Self.darkest(try Self.chart([]), x: 50, rows: 0...39) > 230)
+    }
+
+    @Test func aSingleSampleBetweenGapsDrawsADot() throws {
+        // Index 2 of 5 is at x = 50; its neighbours are gaps, so no line joins it to anything.
+        let samples: [(Double?, Double?)] = [(nil, nil), (nil, nil), (10, nil), (nil, nil), (nil, nil)]
+        let bitmap = try Self.chart(samples)
+        // At the top of the scale: the dot is centred 3 pt in, 3 pt across.
+        let dot = try Self.darkest(bitmap, x: 50, rows: 2...4)
+        #expect(dot < 150, "the dot's darkest pixel is \(dot)")
+        // Not a line: two columns away the plot is untouched.
+        #expect(try Self.darkest(bitmap, x: 58, rows: 0...39) > 230)
+        // A second series' dot is drawn too, in its grey.
+        let second = try Self.chart([(nil, nil), (nil, nil), (nil, 10), (nil, nil), (nil, nil)])
+        #expect(try Self.darkest(second, x: 50, rows: 2...4) < 200)
+    }
+
     @Test func theTwoSeriesDifferInFormAsWellAsColour() {
         let first = TrendSeriesStyle.first
         let second = TrendSeriesStyle.second

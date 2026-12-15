@@ -2,13 +2,15 @@ import NeedlbarWidgetSupport
 import SwiftUI
 
 // The system zone's pieces (spec 2026-12-15, section 4.3). A row is a 22 pt line 1 in three
-// columns, 72 + 64 + 12 + 140 = 288, and whatever sits below it. The popover view puts the rows
-// together and gives each one a single VoiceOver element.
+// columns, 72 + 64 + 12 and a right region that takes what is left: 140 in the 288 pt content, and
+// about 123 where always-visible scroll bars leave 271. Whatever sits below line 1 follows. The
+// popover view puts the rows together and gives each one a single VoiceOver element.
 
 enum SystemRowMetrics {
     static let labelWidth: CGFloat = 72
     static let valueWidth: CGFloat = 64
     static let gap: CGFloat = 12
+    /// The right region's width at the 288 pt content width. It shrinks with the content.
     static let rightWidth: CGFloat = 140
     static let lineHeight: CGFloat = 22
     static let detailLineHeight: CGFloat = 14
@@ -45,8 +47,12 @@ struct SystemRowLine<Right: View>: View {
                 .conditionalHelp(valueHelp)
                 .frame(width: SystemRowMetrics.valueWidth, alignment: .leading)
             Spacer().frame(width: SystemRowMetrics.gap)
-            right()
-                .frame(width: SystemRowMetrics.rightWidth, alignment: .trailing)
+            // The right region takes what is left and never pushes the columns: what it holds
+            // is an overlay, so a text wider than the region (the battery line) spills into the
+            // gap on its left instead of widening the row.
+            Color.clear
+                .frame(maxWidth: .infinity)
+                .overlay(alignment: .trailing) { right() }
         }
         .frame(height: SystemRowMetrics.lineHeight)
     }
@@ -72,25 +78,29 @@ struct CapacityBar: View {
     var body: some View {
         Capsule()
             .fill(DesignStyle.track)
-            .frame(width: SystemRowMetrics.rightWidth, height: DesignTokens.Size.bar)
+            .frame(height: DesignTokens.Size.bar)
+            .frame(maxWidth: .infinity)
             .overlay(alignment: .leading) {
-                if let percent, percent > 0 {
-                    Capsule()
-                        .fill(DesignStyle.data)
-                        .frame(width: SystemRowMetrics.rightWidth * CGFloat(min(1, percent / 100)))
+                GeometryReader { proxy in
+                    if let percent, percent > 0 {
+                        Capsule()
+                            .fill(DesignStyle.data)
+                            .frame(width: proxy.size.width * CGFloat(min(1, percent / 100)))
+                    }
                 }
             }
             .accessibilityHidden(true)
     }
 }
 
-/// A second line under a system row: a left text and a right text in `label` secondary, 14 high.
+/// A second line under a system row: a left text and a right text in `label` secondary, 14 high,
+/// with at least 8 pt between them. The two have no other spacing, so the gap is the spacer's alone.
 struct SystemDetailLine<Left: View, Right: View>: View {
     @ViewBuilder let left: () -> Left
     @ViewBuilder let right: () -> Right
 
     var body: some View {
-        HStack(spacing: DesignTokens.Spacing.medium) {
+        HStack(spacing: 0) {
             left()
             Spacer(minLength: DesignTokens.Spacing.medium)
             right()
@@ -124,7 +134,8 @@ struct SystemBand: View {
             }
             .frame(width: SystemRowMetrics.labelWidth + SystemRowMetrics.valueWidth, alignment: .leading)
             RecentTrendChart(samples: samples)
-                .frame(width: SystemRowMetrics.rightWidth, height: SystemRowMetrics.bandHeight)
+                .frame(maxWidth: .infinity)
+                .frame(height: SystemRowMetrics.bandHeight)
                 .opacity(isStale ? DesignTokens.lastKnownOpacity(increasedContrast: increasedContrast) : 1)
         }
         .frame(height: SystemRowMetrics.bandHeight)

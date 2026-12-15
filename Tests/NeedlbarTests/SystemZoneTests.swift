@@ -126,6 +126,60 @@ struct SystemZonePresentationTests {
         #expect(!Self.presentation().cpu.accessibilityValue.hasPrefix("Stale"))
     }
 
+    // MARK: No reading, rounding
+
+    @Test func aNetworkWithNoReadingAtAllSaysUnavailable() {
+        var variant = SystemZoneFixtures.Variant()
+        variant.noNetworkReading = true
+        #expect(Self.presentation(variant).network.accessibilityValue == "Unavailable")
+        variant.networkStale = true
+        #expect(Self.presentation(variant).network.accessibilityValue == "Stale, Unavailable")
+        // One of the two rates is still a reading.
+        #expect(Self.presentation().network.accessibilityValue.hasPrefix("Download"))
+    }
+
+    @Test func aRateMovesToTheNextUnitWhenItsRoundedValueReachesTheDivisor() {
+        func download(_ rate: UInt64) -> String {
+            let now = Date(timeIntervalSince1970: 100_000)
+            let system = SystemMetricsSnapshot(
+                capturedAt: now, cpu: .init(totalUsage: nil, perCoreUsage: []),
+                memory: .init(usedBytes: nil, freeBytes: nil, swapUsedBytes: nil, pressure: nil),
+                disks: [], network: .init(
+                    uploadBytesPerSecond: 0, downloadBytesPerSecond: rate, localIPAddresses: [], publicIPAddress: nil),
+                battery: .init(level: nil, powerState: nil, health: nil), availability: [:])
+            return SystemDashboardPresentation(
+                snapshot: CombinedUsageSnapshot(system: system, providers: [], capturedAt: now, systemAvailability: [:]),
+                configuration: SystemZoneFixtures.configuration(providers: [], modules: [.network]), now: now
+            ).network.download
+        }
+        #expect(download(999_949) == "999.9 KB/s")
+        #expect(download(999_950) == "1.0 MB/s")
+        #expect(download(999_999) == "1.0 MB/s")
+        #expect(download(999_949_999) == "999.9 MB/s")
+        #expect(download(999_950_000) == "1.0 GB/s")
+        #expect(download(999) == "999 B/s")
+        #expect(download(1_000) == "1.0 KB/s")
+        for rate in stride(from: UInt64(999_900), through: 1_000_100, by: 7) {
+            #expect(!download(rate).hasPrefix("1000"), "\(rate) reads \(download(rate))")
+        }
+    }
+
+    @Test func theBinaryAmountsRoundUpALikeUnitToo() {
+        var variant = SystemZoneFixtures.Variant()
+        // 1023.96 MiB of free memory reads 1.0 GiB, not 1024.0 MiB; the whole-number text reads "1 GiB"
+        // from 1023.5 MiB.
+        variant.memoryFree = UInt64(1_023.96 * 1_048_576)
+        variant.memorySwap = UInt64(1_023.6 * 1_048_576)
+        let memory = Self.presentation(variant).memory
+        #expect(memory.detail == "1.0 GiB free · Swap 1023.6 MiB")
+        #expect(memory.detailWhole == "1 GiB free · Swap 1 GiB")
+        var wholeStays = SystemZoneFixtures.Variant()
+        wholeStays.memoryFree = UInt64(888.8 * 1_048_576)
+        wholeStays.memorySwap = UInt64(888.8 * 1_048_576)
+        #expect(Self.presentation(wholeStays).memory.detail == "888.8 MiB free · Swap 888.8 MiB")
+        #expect(Self.presentation(wholeStays).memory.detailWhole == "889 MiB free · Swap 889 MiB")
+    }
+
     // MARK: IP addresses
 
     @Test func addressesAppearOnlyWhenTheirOwnSwitchIsOn() {
@@ -303,65 +357,6 @@ struct SystemZoneLayoutTests {
             for label in ["Local IP", "Public IP", "Additional addresses"] {
                 #expect(!hosted.items.contains { $0.label == label }, "\(label)")
             }
-        }
-    }
-
-    @Test func theValueCarriesUsedOfTotalAsItsTooltip() throws {
-        let view = SystemRowLine(label: "RAM", value: "64%", valueHelp: "20.5 GiB used of 32.0 GiB") { EmptyView() }
-        try AccessibilityHostedView(view, width: 288) { hosted in
-            #expect(hosted.items.contains { $0.help == "20.5 GiB used of 32.0 GiB" }, "\(hosted.items)")
-        }
-    }
-
-    @Test func theColumnsHoldTheirContentAtTheLongestStrings() throws {
-        // The longest right-hand texts the zone can show, at full size.
-        var variant = Fixtures.Variant()
-        variant.pressure = "critical"
-        variant.powerState = .onBattery
-        variant.health = 100
-        let model = try Fixtures.model(variant)
-        try hostedPanel(model) { hosted in
-            let drawn = try #require(hosted.bitmap())
-            for title in ["CPU", "RAM", "Disk", "Battery"] {
-                let frame = try #require(hosted.frame(role: "AXStaticText", label: title), "\(title)")
-                let row = hosted.viewRect(forAccessibilityFrame: frame)
-                // Line 1 sits 8 below the row's top: label at x 16, value at x 88, right region 164 to 304.
-                let line = NSRect(x: 0, y: row.minY, width: 320, height: 22)
-                let label = drawn.inkColumns(in: NSRect(x: 0, y: line.minY, width: 88, height: 22))
-                let labelFirst = try #require(label.first, "\(title) label has no ink"), labelLast = try #require(label.last)
-                #expect(labelFirst >= 15.5 && labelLast < 88, "\(title) label \(labelFirst)...\(labelLast)")
-                let value = drawn.inkColumns(in: NSRect(x: 88, y: line.minY, width: 76, height: 22))
-                #expect(try #require(value.last, "\(title) value has no ink") < 152, "\(title) value ends at \(value.last ?? -1)")
-                let right = drawn.inkColumns(in: NSRect(x: 164, y: line.minY, width: 156, height: 22))
-                #expect(try #require(right.last, "\(title) right region has no ink") <= 304.5, "\(title) right region ends at \(right.last ?? -1)")
-            }
-            // The battery text starts inside its region, right of the value column.
-            let battery = hosted.viewRect(forAccessibilityFrame: try #require(hosted.frame(role: "AXStaticText", label: "Battery")))
-            let text = drawn.inkColumns(in: NSRect(x: 152, y: battery.minY, width: 168, height: 22))
-            let textFirst = try #require(text.first, "the battery text has no ink"), textLast = try #require(text.last)
-            #expect(textFirst >= 160, "the battery text starts at \(textFirst)")
-            #expect(textLast > 296 && textLast <= 304.5, "and ends at \(textLast)")
-            // The pressure word and the free-and-swap text share line 2 without touching.
-            let ram = hosted.viewRect(forAccessibilityFrame: try #require(hosted.frame(role: "AXStaticText", label: "RAM")))
-            let detail = NSRect(x: 0, y: ram.minY + 8 + 22 + 2, width: 320, height: 14)
-            let runEnd = try #require(drawn.firstRunEnd(in: detail, gap: 8), "no left text")
-            let columns = drawn.inkColumns(in: detail)
-            let pressureStart = try #require(columns.first { $0 > runEnd + 8 })
-            #expect(pressureStart - runEnd >= 8, "the left text ends at \(runEnd), pressure starts at \(pressureStart)")
-            #expect((columns.last ?? 0) <= 304.5)
-        }
-    }
-
-    @Test func aStaleRowShowsTheWarningInsteadOfTheBars() throws {
-        var variant = Fixtures.Variant()
-        variant.cpuStale = true
-        try hostedPanel(try Fixtures.model(variant, providers: [], modules: [.cpu])) { hosted in
-            let drawn = try #require(hosted.bitmap())
-            let cpu = hosted.viewRect(forAccessibilityFrame: try #require(hosted.frame(role: "AXStaticText", label: "CPU")))
-            let right = drawn.inkColumns(in: NSRect(x: 164, y: cpu.minY, width: 156, height: 22))
-            // "Stale" and its symbol are about 50 pt wide at the right edge; 14 bars would start at 164.
-            let first = try #require(right.first, "the stale mark has no ink")
-            #expect(first > 230, "ink starts at \(first)")
         }
     }
 }

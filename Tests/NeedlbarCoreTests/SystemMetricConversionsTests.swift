@@ -150,6 +150,30 @@ import Testing
   #expect(SystemMetricConversions.batteryCapacities(from: [:]).fullCharge == nil)
 }
 
+@Test func aFullChargeCapacityOfZeroCountsAsMissing() {
+  // Nominal 0 falls through to the raw capacity, wherever each is.
+  let zeroNominal: [String: Any] = [
+    "NominalChargeCapacity": 0, "AppleRawMaxCapacity": 5_469, "DesignCapacity": 6_249,
+  ]
+  #expect(SystemMetricConversions.batteryCapacities(from: zeroNominal).fullCharge == 5_469)
+  let zeroNestedNominal: [String: Any] = [
+    "BatteryData": ["NominalChargeCapacity": 0, "AppleRawMaxCapacity": 5_469, "DesignCapacity": 6_249] as [String: Any]
+  ]
+  #expect(SystemMetricConversions.batteryCapacities(from: zeroNestedNominal).fullCharge == 5_469)
+  // A zero at the top level does not hide the same key inside BatteryData.
+  let zeroTop: [String: Any] = [
+    "NominalChargeCapacity": 0,
+    "BatteryData": ["NominalChargeCapacity": 5_610] as [String: Any],
+  ]
+  #expect(SystemMetricConversions.batteryCapacities(from: zeroTop).fullCharge == 5_610)
+  // Both at zero: nothing, so no health.
+  let allZero: [String: Any] = ["NominalChargeCapacity": 0, "AppleRawMaxCapacity": 0, "DesignCapacity": 6_249]
+  let capacities = SystemMetricConversions.batteryCapacities(from: allZero)
+  #expect(capacities.fullCharge == nil)
+  #expect(SystemMetricConversions.batteryHealth(
+    fullChargeCapacity: capacities.fullCharge, designCapacity: capacities.design) == nil)
+}
+
 @Test func aDesignCapacityOfZeroGivesNoHealth() {
   let capacities = SystemMetricConversions.batteryCapacities(from: [
     "NominalChargeCapacity": 5_610, "DesignCapacity": 0,

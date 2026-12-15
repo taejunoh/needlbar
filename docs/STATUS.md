@@ -22,13 +22,23 @@ completes the dashboard half of the redesign; PRs 1 to 3 go out together.
 - Battery health: `SystemMetricConversions.batteryCapacities(from:)` reads each key at the top level, then in
   `BatteryData`, and takes `NominalChargeCapacity` before `AppleRawMaxCapacity`. On the Mac this was
   measured on (macOS 27.2.1) that is 5621 / 6249, 90%; the top-level keys are absent there.
-- The sparkline keeps its lines 3 pt (2 pt under 20 pt high) inside the plot, so a peak is not half cut off.
+- The sparkline keeps its lines 3 pt (2 pt under 20 pt high) inside the plot, so a peak is not half cut off;
+  data that is all zero draws a baseline, one sample between gaps draws a dot, no data stays blank.
+- Review fixes: the system rows' right region and sparkline take the width that is left (140 at 288, about
+  123 with always-visible scroll bars, where the content is 271), so rows start at x 16 either way; the RAM
+  line never ends in an ellipsis (spacing 0, and whole-number amounts when the full text does not fit);
+  "Additional addresses" is part of `SystemDashboardPopoverLayout` and resizes the panel like Quota details;
+  a rate or amount moves to the next unit when its rounded value reaches the divisor ("1.0 MB/s", never
+  "1000.0 KB/s"); Network with no reading says "Unavailable"; battery capacities read only the keys they
+  need and treat a full-charge capacity of 0 as missing. Presentation fields no view reads are deleted.
 - Tests changed on purpose: `everyDashboardSectionTitleIsAHeadingAndTheCoresAreOneImage` became
   `theDashboardHasTwoZoneHeadingsAndEachSystemRowIsOneElement`. New: `SystemZoneTests` (presentation texts and
   spoken values, row and panel heights, stale, no battery, pressure, address lines, column ink),
-  `batteryCapacities` cases, the sparkline inset.
+  `batteryCapacities` cases, the sparkline inset and its edge cases, `SystemZoneDrawnTests` (columns at both
+  content widths, the RAM line at its longest, hover tooltips, the stale mark on all five rows, the
+  dimming of value and sparkline by pixel, the panel growing with the addresses, the single per-core image).
 - Test counts on macOS 27.2 with Ruby 4.0 first on PATH: `make test` exit 0; Swift Testing 85 tests in 4
-  suites (widget support), 782 in 65 (app), 508 in 23 (core), 39 in 1 (status line), 5 in 0.
+  suites (widget support), 794 in 66 (app), 509 in 23 (core), 39 in 1 (status line), 5 in 0.
 - Not done (hand checks): every module on at 1440 x 900 with the Dock showing, with no scrolling; IP rows and
   ⌘C; Health equal to System Settings; dark, Increase Contrast and Reduce Transparency on the real panel;
   VoiceOver through the system rows; the click on "Additional addresses" (the AX press is tested, the 24 pt

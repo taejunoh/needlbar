@@ -18,14 +18,6 @@ public enum DashboardFreshness: Equatable, Sendable {
             self = .unavailable
         }
     }
-
-    public var label: String {
-        switch self {
-        case .fresh: "Fresh"
-        case .stale: "Stale"
-        case .unavailable: "Unavailable"
-        }
-    }
 }
 
 public struct SystemDashboardHistory: Equatable, Sendable {
@@ -119,7 +111,6 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
     public struct CPU: Equatable, Sendable {
         public let usage: String
         public let usagePercent: Double?
-        public let perCoreUsage: [String]
         public let perCorePercents: [Double]
         public let freshness: DashboardFreshness
         /// What VoiceOver says for the row: "21 percent. 14 cores, average 21%, highest 44%".
@@ -127,11 +118,6 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
     }
 
     public struct Memory: Equatable, Sendable {
-        public let used: String
-        public let available: String
-        public let free: String
-        public let swap: String
-        public let pressure: String
         public let usedPercent: Double?
         public let freshness: DashboardFreshness
         /// "20.5 GiB used of 32.0 GiB": the value's tooltip and part of its VoiceOver value. Nil
@@ -139,6 +125,8 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         public let usedOfTotal: String?
         /// Under the RAM line, left: "11.5 GiB free · Swap 1.2 GiB".
         public let detail: String
+        /// The same with whole numbers, for when the line is too narrow: "12 GiB free · Swap 1 GiB".
+        public let detailWhole: String
         /// Under the RAM line, right: "Pressure normal". Warning and critical are a status line.
         public let pressureText: String
         /// "normal", "warning" or "critical"; nil for any other word or none.
@@ -148,7 +136,6 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
 
     public struct Disk: Equatable, Sendable {
         public let name: String
-        public let used: String
         public let free: String
         public let read: String
         public let write: String
@@ -162,7 +149,6 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
     public struct Network: Equatable, Sendable {
         public let upload: String
         public let download: String
-        public let localIPAddresses: [String]
         public let primaryLocalAddress: String?
         public let additionalLocalAddresses: [String]
         public let publicIPAddress: String?
@@ -172,10 +158,6 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
 
     public struct Battery: Equatable, Sendable {
         public let level: String
-        public let status: String
-        public let health: String
-        public let levelPercent: Double?
-        public let healthPercent: Double?
         public let freshness: DashboardFreshness
         /// No battery, or no reading: the row shows "—" and "Unavailable".
         public let isUnavailable: Bool
@@ -279,7 +261,6 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         cpu = CPU(
             usage: Self.percentage(system?.cpu.totalUsage),
             usagePercent: cpuUsage,
-            perCoreUsage: system?.cpu.perCoreUsage.map(Self.percentage) ?? [],
             perCorePercents: perCore,
             freshness: cpuFreshness,
             accessibilityValue: Self.stalePrefixed(
@@ -296,18 +277,16 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         let memoryPercent = Self.ratioPercent(used: memoryUsed, available: memoryAvailable)
         let memoryFreshness = DashboardFreshness(snapshot.systemAvailability[.memory])
         let memoryUsedOfTotal = Self.usedOfTotal(
-            used: memoryUsed, free: memoryAvailable, total: system?.memory.totalBytes, format: Self.binaryBytes)
+            used: memoryUsed, free: memoryAvailable, total: system?.memory.totalBytes,
+            format: { Self.binaryBytes($0) })
         let pressureWord = system?.memory.pressure.flatMap { ["normal", "warning", "critical"].contains($0) ? $0 : nil }
         memory = Memory(
-            used: Self.binaryBytes(memoryUsed),
-            available: Self.binaryBytes(memoryAvailable),
-            free: Self.binaryBytes(memoryAvailable),
-            swap: Self.binaryBytes(system?.memory.swapUsedBytes),
-            pressure: system?.memory.pressure ?? "—",
             usedPercent: memoryPercent,
             freshness: memoryFreshness,
             usedOfTotal: memoryUsedOfTotal,
             detail: "\(Self.binaryBytes(memoryAvailable)) free · Swap \(Self.binaryBytes(system?.memory.swapUsedBytes))",
+            detailWhole: "\(Self.binaryBytes(memoryAvailable, fractionDigits: 0)) free · Swap "
+                + Self.binaryBytes(system?.memory.swapUsedBytes, fractionDigits: 0),
             pressureText: "Pressure \(pressureWord ?? "—")",
             pressureWord: pressureWord,
             accessibilityValue: Self.stalePrefixed(
@@ -331,7 +310,6 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
             used: volume?.usedBytes, free: volume?.freeBytes, total: volume?.totalBytes, format: Self.decimalBytes)
         disk = Disk(
             name: volume?.name ?? "—",
-            used: Self.decimalBytes(volume?.usedBytes),
             free: Self.decimalBytes(volume?.freeBytes),
             read: Self.transfer(volume?.readBytesPerSecond),
             write: Self.transfer(volume?.writeBytesPerSecond),
@@ -362,12 +340,14 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         network = Network(
             upload: upload,
             download: download,
-            localIPAddresses: addresses,
             primaryLocalAddress: primary,
             additionalLocalAddresses: addresses.filter { $0 != primary },
             publicIPAddress: configuration.publicIPEnabled ? system?.network.publicIPAddress : nil,
             freshness: networkFreshness,
-            accessibilityValue: Self.stalePrefixed("Download \(download), upload \(upload)", networkFreshness)
+            accessibilityValue: Self.stalePrefixed(
+                system?.network.downloadBytesPerSecond == nil && system?.network.uploadBytesPerSecond == nil
+                    ? Self.unavailableText : "Download \(download), upload \(upload)",
+                networkFreshness)
         )
 
         let batteryLevel = system?.battery.level?.value
@@ -376,10 +356,6 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         let batteryHealth = Self.percentage(system?.battery.health)
         battery = Battery(
             level: Self.percentage(system?.battery.level),
-            status: batteryStatus,
-            health: batteryHealth,
-            levelPercent: batteryLevel,
-            healthPercent: system?.battery.health?.value,
             freshness: batteryFreshness,
             isUnavailable: batteryLevel == nil,
             detail: [batteryStatus == "—" ? nil : batteryStatus, "Health \(batteryHealth)"]
@@ -670,8 +646,8 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         return "\(Int(value.value.rounded()))%"
     }
 
-    private static func binaryBytes(_ value: UInt64?) -> String {
-        format(value, divisor: 1_024, units: ["B", "KiB", "MiB", "GiB", "TiB"])
+    private static func binaryBytes(_ value: UInt64?, fractionDigits: Int = 1) -> String {
+        format(value, divisor: 1_024, units: ["B", "KiB", "MiB", "GiB", "TiB"], fractionDigits: fractionDigits)
     }
 
     private static func decimalBytes(_ value: UInt64?) -> String {
@@ -682,15 +658,20 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         format(value, divisor: 1_000, units: ["B/s", "KB/s", "MB/s", "GB/s"])
     }
 
-    private static func format(_ value: UInt64?, divisor: Double, units: [String]) -> String {
+    /// The value in the largest unit that keeps it under the divisor *as shown*: 999.96 KB/s
+    /// rounds to 1000.0, so it moves up and reads "1.0 MB/s".
+    private static func format(
+        _ value: UInt64?, divisor: Double, units: [String], fractionDigits: Int = 1
+    ) -> String {
         guard let value else { return "—" }
+        let scale = pow(10, Double(fractionDigits))
         var amount = Double(value)
         var index = 0
-        while amount >= divisor && index < units.count - 1 {
+        while index < units.count - 1 && (amount * scale).rounded() / scale >= divisor {
             amount /= divisor
             index += 1
         }
-        return index == 0 ? "\(value) \(units[index])" : String(format: "%.1f %@", amount, units[index])
+        return index == 0 ? "\(value) \(units[index])" : String(format: "%.\(fractionDigits)f %@", amount, units[index])
     }
 
     private static func ratioPercent(used: UInt64?, available: UInt64?) -> Double? {
