@@ -16,6 +16,7 @@ directions not chosen are in that folder's README.
 6. CPU Idle goes away; RAM and Disk "used" amounts move to the tooltip and the VoiceOver value. "Free"
    stays on the row.
 7. Data uses one blue, with grey for a second series. Orange and red mean status only.
+8. The three points in section 10.
 
 ## 1. Rules
 
@@ -721,11 +722,10 @@ releases are independent and may be one. PR 1 could ship alone (colours and widg
 5. **Battery health** was measured on one Mac on macOS 27.2.1. Whether Intel Macs and macOS 14
    carry `NominalChargeCapacity` is unknown; the fallback keeps today's value there.
 
-## 10. Open points
+## 10. Settled with the approval (2026-12-15)
 
-1. **"Stale" beside Last known.** Section 1 removes it for a stale quota. The mockups show it this
-   way, but it reverses tested behaviour, so it is listed here for a yes.
-2. **Widget last-known opacity.** The widget dims at 0.45, the app at 0.55. This spec leaves the
-   widget at 0.45.
-3. **New copy:** "Quota is in Grok Spending"; window lines in Quota details in place of "Resets
-   <date>"; "Last known · checked 40m ago" for Codex.
+1. A last-known quota no longer shows the orange "Stale"; the dimmed figure and "Last known" say it.
+   A stale usage stream, sign-in and errors keep their marks.
+2. The widget's last-known opacity stays at 0.45.
+3. New copy as written: "Quota is in Grok Spending"; window lines in Quota details in place of
+   "Resets <date>"; "Last known · checked 40m ago" for Codex.
