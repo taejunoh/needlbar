@@ -34,7 +34,9 @@ for widget in "$app"/Contents/PlugIns/*.appex; do
   [[ -d "$widget" ]] || continue
   widget_info="$widget/Contents/Info.plist"
   [[ -f "$widget_info" ]] || fail "missing widget Info.plist: $widget_info"
-  if plutil -p "$widget_info" | grep -q 'CFBundleIcon'; then
+  # Captured first: `plutil | grep -q` under pipefail can report a match as a miss (SIGPIPE).
+  widget_dump="$(plutil -p "$widget_info")" || fail "cannot read widget Info.plist: $widget_info"
+  if grep -q 'CFBundleIcon' <<<"$widget_dump"; then
     fail "widget extension declares a CFBundleIcon key: $widget_info"
   fi
 done

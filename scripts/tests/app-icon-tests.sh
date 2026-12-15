@@ -50,7 +50,8 @@ $listed"
 for key in CFBundleIconFile CFBundleIconName; do
   [[ "$(/usr/libexec/PlistBuddy -c "Print :$key" "$ROOT/Resources/Info.plist")" == AppIcon ]] || fail "Info.plist $key is not AppIcon"
 done
-! plutil -p "$ROOT/WidgetExtension/NeedlbarWidgetExtension-Info.plist" | grep -q CFBundleIcon || fail 'widget extension Info.plist declares an icon key'
+widget_dump="$(plutil -p "$ROOT/WidgetExtension/NeedlbarWidgetExtension-Info.plist")" || fail 'cannot read the widget extension Info.plist'
+! grep -q CFBundleIcon <<<"$widget_dump" || fail 'widget extension Info.plist declares an icon key'
 
 # --- a one-byte change to a source file must fail the manifest ---
 
@@ -102,6 +103,13 @@ reset_case; /usr/libexec/PlistBuddy -c 'Delete :CFBundleIconFile' "$case_app/Con
 expect_verifier_failure 'missing CFBundleIconFile' 'CFBundleIconFile is missing' "$case_app"
 reset_case; /usr/libexec/PlistBuddy -c 'Add :CFBundleIconFile string AppIcon' "$case_app/Contents/PlugIns/NeedlbarWidgetExtension.appex/Contents/Info.plist"
 expect_verifier_failure 'icon key in the widget extension' 'widget extension declares a CFBundleIcon key' "$case_app"
+# Same case with a plutil that is still writing after the key has been printed. Piping it into
+# `grep -q` under pipefail would kill it with SIGPIPE and turn the match into a miss.
+slow_bin="$temp_root/slow-bin"
+mkdir "$slow_bin"
+printf '#!/bin/sh\n/usr/bin/plutil "$@" || exit\nsleep 0.2\n/usr/bin/plutil "$@"\n' > "$slow_bin/plutil"
+chmod 755 "$slow_bin/plutil"
+(PATH="$slow_bin:$PATH"; expect_verifier_failure 'icon key in the widget extension (slow plutil)' 'widget extension declares a CFBundleIcon key' "$case_app")
 
 # --- the smoke rendering probe ---
 
