@@ -104,7 +104,7 @@ enum InstallLocationNoticeCopy {
         let quitTitle: String
     }
 
-    static let notNow = "Not Now"
+    static let notNow = "Not now"
 
     static func content(for location: InstallLocation) -> Content? {
         switch location {
@@ -119,12 +119,12 @@ enum InstallLocationNoticeCopy {
             return Content(
                 title: "Move Needlbar to Applications",
                 body: "Needlbar works best from the Applications folder. From here, Spotlight and the widget may not find it. Quit, drag Needlbar into Applications, and open it from there.",
-                quitTitle: "Quit and Show in Finder")
+                quitTitle: "Quit and show in Finder")
         case .elsewhere(installedCopyExists: true):
             return Content(
                 title: "Another Needlbar is in Applications",
-                body: "Open the Needlbar in the Applications folder and delete this copy. Two copies can make the widget use the wrong one.",
-                quitTitle: "Quit and Show in Finder")
+                body: "Needlbar is also in your Applications folder. Quit, delete this copy, and open the one in Applications. Two copies can make the widget use the wrong one.",
+                quitTitle: "Quit and show in Finder")
         }
     }
 }

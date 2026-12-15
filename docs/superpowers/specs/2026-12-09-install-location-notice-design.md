@@ -131,3 +131,18 @@ do not see the notice. A Gatekeeper-approved copy (`00c1`) still translocates, s
 Known limit: a browser-quarantined copy moved into `/Applications` with `mv` (not Finder) can
 run translocated and get the "drag into Applications" wording. Rare, and not detectable without
 the private API; accepted.
+
+## Amendment (2026-12-15): copy
+
+The buttons use sentence case, like the rest of Needlbar's own windows, and the duplicate
+case's body now says which copy to delete. The button still reveals this copy, which is the
+one the text says to delete. No behaviour changes.
+
+| Case | Body | Buttons |
+|---|---|---|
+| `.elsewhere(true)` | Needlbar is also in your Applications folder. Quit, delete this copy, and open the one in Applications. Two copies can make the widget use the wrong one. | `Quit and show in Finder`, `Not now` |
+| `.elsewhere(false)` | unchanged | `Quit and show in Finder`, `Not now` |
+| `.translocated` | unchanged | `Quit Needlbar`, `Not now` |
+
+The titles, the other two bodies and the Settings line are unchanged. Return is still bound
+to `Not now`.

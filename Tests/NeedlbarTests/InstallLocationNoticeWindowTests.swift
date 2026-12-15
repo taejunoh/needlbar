@@ -16,20 +16,20 @@ struct InstallLocationNoticeWindowTests {
         let window = try #require(windows.window)
         let content = try #require(window.contentView)
         let buttons = Self.buttons(in: content)
-        #expect(buttons.map(\.title) == ["Quit and Show in Finder", "Not Now"])
-        #expect(buttons.filter { $0.keyEquivalent == "\r" }.map(\.title) == ["Not Now"], "Return must not quit")
-        let notNow = try #require(buttons.first { $0.title == "Not Now" })
+        #expect(buttons.map(\.title) == ["Quit and show in Finder", "Not now"])
+        #expect(buttons.filter { $0.keyEquivalent == "\r" }.map(\.title) == ["Not now"], "Return must not quit")
+        let notNow = try #require(buttons.first { $0.title == "Not now" })
         #expect(window.initialFirstResponder === notNow, "Space with keyboard navigation must not quit")
         let copy = try #require(InstallLocationNoticeCopy.content(for: .elsewhere(installedCopyExists: false)))
         #expect(Self.labels(in: content) == [copy.title, copy.body])
 
-        try #require(buttons.first { $0.title == "Quit and Show in Finder" }).performClick(nil)
+        try #require(buttons.first { $0.title == "Quit and show in Finder" }).performClick(nil)
         #expect(answers == [.quit], "closing for a quit is not counted as Not Now")
         #expect(windows.window == nil)
 
         windows.present(location: .elsewhere(installedCopyExists: false)) { answers.append($0) }
         let again = try #require(windows.window?.contentView)
-        try #require(Self.buttons(in: again).first { $0.title == "Not Now" }).performClick(nil)
+        try #require(Self.buttons(in: again).first { $0.title == "Not now" }).performClick(nil)
         #expect(answers == [.quit, .notNow])
     }
 
@@ -38,13 +38,13 @@ struct InstallLocationNoticeWindowTests {
         let windows = InstallLocationNoticeWindowController(show: { _ in })
         windows.present(location: .translocated) { _ in }
         let translocated = try #require(windows.window?.contentView)
-        #expect(Self.buttons(in: translocated).map(\.title) == ["Quit Needlbar", "Not Now"])
+        #expect(Self.buttons(in: translocated).map(\.title) == ["Quit Needlbar", "Not now"])
         windows.close()
 
         windows.present(location: .elsewhere(installedCopyExists: true)) { _ in }
         let duplicate = try #require(windows.window?.contentView)
         #expect(Self.labels(in: duplicate).first == "Another Needlbar is in Applications")
-        #expect(Self.buttons(in: duplicate).map(\.title) == ["Quit and Show in Finder", "Not Now"])
+        #expect(Self.buttons(in: duplicate).map(\.title) == ["Quit and show in Finder", "Not now"])
     }
 
     @Test func theWindowReportsAUserCloseAsNotNowAndAnAppCloseAsNothing() throws {

@@ -29,6 +29,8 @@ struct ClaudeUsageOnboardingTests {
     @Test func theCopyIsTheApprovedText() {
         #expect(ClaudeUsageOnboardingCopy.title == "Check Claude quota automatically?")
         #expect(ClaudeUsageOnboardingCopy.body == "Needlbar can run /usage in the Claude Code you installed, under your own sign-in: when Needlbar starts, when you open the dashboard and after a limit resets. Needlbar does not read your Claude sign-in. If you leave this off, it runs only when you click Check now. You can change this in Settings.")
+        #expect(ClaudeUsageOnboardingCopy.paragraphs.count == 3)
+        #expect(ClaudeUsageOnboardingCopy.windowBody == ClaudeUsageOnboardingCopy.paragraphs.joined(separator: "\n\n"))
         #expect(ClaudeUsageOnboardingCopy.turnOn == "Turn on")
         #expect(ClaudeUsageOnboardingCopy.notNow == "Not now")
     }
