@@ -178,10 +178,10 @@ Codex login is an explicit user action. After a successful CLI exit, `NeedlbarCo
 quota-only refresh for Codex. A failed verification preserves the last-known-good quota state and
 does not mark the background refresh fresh.
 
-Prepared for the next release, not in v0.3.14: Claude has no login path. `RefreshCoordinator` runs
+Since v0.3.15, Claude has no login path. `RefreshCoordinator` runs
 Claude on its own slot, off the cooperative pool, under `ClaudeUsageProbeSchedule`: on manual
 refresh at any time and, only while automatic runs are allowed, at app start, on being allowed again
-(`automaticResumed`), when a displayed reset passes and, prepared but not released, when the
+(`automaticResumed`), when a displayed reset passes and, since v0.3.16, when the
 dashboard is shown (`dashboardOpened`), at most once per 5 minutes from the start of the last run,
 with backoff; a refused open is dropped, not queued, and no run is timed. Automatic runs are
 allowed while the user's setting (`needlbar.claude.automaticUsageChecks.enabled`, off by default

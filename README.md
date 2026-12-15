@@ -53,21 +53,23 @@ The Cask has no `zap` stanza; uninstalling it does not remove Needlbar settings 
 
 ## New in v0.3.17
 
-- **An app icon.** Needlbar has its own icon in Spotlight, Finder and notifications, with versions
-  for the Dark, Tinted and Clear icon styles. The same gauge replaces the bar-chart symbol in the
+- **An app icon.** Needlbar has its own icon in Spotlight and Finder, with versions for the Dark,
+  Tinted and Clear icon styles on macOS 26 and later. The same gauge replaces the bar-chart symbol in the
   menu bar (shown when no module is enabled or none fits), the dashboard header and the Settings
   preview. See [the brand page](docs/brand.md).
 - **Claude checks show their state.** **Check now** reads **Checking…** while a check runs, the row
-  shows the age of the reading ("Quota remaining · 12m ago"), and after a failed check the reason and
-  the next step are on the row. See [Usage and quota monitoring](#usage-and-quota-monitoring).
+  shows the age of the reading ("Quota remaining · 12m ago"), and after a failed check with no
+  current reading the reason is on the row, with a next step when there is one. See [Usage and quota monitoring](#usage-and-quota-monitoring).
 - **Codex sign-in on the dashboard** shows its progress and says why it failed.
-- **Keyboard and Quit.** The dashboard takes the keyboard while it is open: Esc closes it, ⌘, opens
-  Settings, ⌘W closes the window and ⌘Q quits Needlbar. **Settings…**, **Analytics…** and
+- **Keyboard and Quit.** The dashboard takes the keyboard while it is open: Esc or ⌘W closes it,
+  ⌘, opens Settings and ⌘Q quits Needlbar. **Settings…**, **Analytics…** and
   **Quit Needlbar** are at the bottom.
-- **Readable warnings.** Warning and error text has enough contrast in light and dark mode and always
-  carries a symbol. The widget marks a quota under 20% **Low** and under 10% **Critical** in words,
-  and no longer colours Claude's bar orange at every level.
-- **Battery.** A Mac on power with a full battery says "Plugged in", not "On battery".
+- **Readable warnings.** Warning and error text has enough contrast in light and dark mode, and
+  nearly all of it carries a symbol. The widget marks Claude or Codex **Low** under 20% and
+  **Critical** under 10% in words, unless the reading is dimmed, and its bars are otherwise neutral
+  instead of orange and blue.
+- **Battery.** A Mac on power that is not charging, for example with a full battery, says
+  "Plugged in", not "On battery".
 
 ## New in v0.3.16
 
@@ -331,7 +333,7 @@ The last successful Claude and Codex quota reading is kept in a private local fi
 
 The menu bar, the Overview panel and the Claude row in Settings show one quota figure for each provider, the lowest limit that is still valid. While that figure is last known, the menu bar draws it dimmed, and its tooltip and VoiceOver label say so with the checked time, for example "Claude 64%, last known, checked 14:05". The panel row and Settings say **Last known** with the time, and the Codex row now does the same. A percent whose limit has reset since it was read is no longer shown: the figure moves to the next limit that is still valid, or to "—" when there is none, and the panel row and Settings say **Awaiting fresh reading**. A lower last-known limit is shown even beside a current higher one, because what remains can only fall until the reset. The widget is unchanged.
 
-The dashboard's Claude row is shorter while its metric is Remaining. With a current reading it has three lines: the figure, "Quota remaining" with the age of the reading (for example "Quota remaining · 12m ago", with the exact time as its tooltip) and the Fable percent at the right of the same line (for example "Fable 8%"), and the **Quota details** disclosure. **Check now**, a **View Claude usage** link and the optional Claude API **Check balance** link are inside **Quota details**, under the source, the checked time and Fable's reset. **Check now** is on the row instead while automatic checks are off (with "Automatic checks are off." and **Turn on**), after a check that failed, and when the row has no reading. While a check runs it reads **Checking…** and is disabled. After a check that failed, the reason and the recovery step are on the row itself, under the caption, or in its place when there is no reading. A reading that is only more than 20 minutes old does not bring it back, because opening the dashboard has already started a check. While the reading is not recent, or came from Claude Code's status line, the usage link is the **Usage** button beside the figure, as before, and is not repeated in the details. Fable takes a line of its own only when its state differs from the figure's (it carries a failure reason of its own, or only one of the two is last known) or when the caption is too long to share the line; in that last case its line shows only the percent, because the caption above already states the condition. A failed open of the usage page or the billing page shows its message under the link that failed. The Claude row for any other metric, the Codex and Cursor rows, Settings, the menu bar and the widget are unchanged.
+The dashboard's Claude row is shorter while its metric is Remaining. With a current reading it has three lines: the figure, "Quota remaining" with the age of the reading (for example "Quota remaining · 12m ago", with the exact time as its tooltip) and the Fable percent at the right of the same line (for example "Fable 8%"), and the **Quota details** disclosure. **Check now**, a **View Claude usage** link and the optional Claude API **Check balance** link are inside **Quota details**, under the source, the checked time and Fable's reset. **Check now** is on the row instead while automatic checks are off (with "Automatic checks are off." and **Turn on**), after a check that failed, and when the row has no reading. While a check runs it reads **Checking…** and is disabled. After a check that failed, if no reading is current, the reason is on the row itself, under the caption, or in its place when there is no reading. A recovery step follows when there is one (Claude Code not found, could not be checked, or reported no plan usage). A reading that is only more than 20 minutes old does not bring it back, because opening the dashboard has already started a check. While the reading is not recent, or came from Claude Code's status line, the usage link is the **Usage** button beside the figure, as before, and is not repeated in the details. Fable takes a line of its own only when its state differs from the figure's (it carries a failure reason of its own, or only one of the two is last known) or when the caption is too long to share the line; in that last case its line shows only the percent, because the caption above already states the condition. A failed open of the usage page or the billing page shows its message under the link that failed. That layout change did not touch the Claude row for any other metric, the Codex and Cursor rows, Settings, the menu bar or the widget. Since v0.3.17, **Checking…** also appears in Settings and on the Claude row for every metric, and the Codex row shows sign-in progress.
 
 Settings is a native Module Studio for module and provider visibility, ordering, display metrics, and existing actions. Claude exposes an explicit **View Claude usage** link to its provider-owned usage page; Codex retains its provider-owned browser sign-in action (`codex login`). Needlbar does not implement a second OAuth flow. Cursor has no Needlbar credential or connection workflow.
 
