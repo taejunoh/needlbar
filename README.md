@@ -31,6 +31,26 @@ brew install --cask taejunoh/tap/needlbar
 
 </div>
 
+## In the menu bar and on your desktop
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/menu-bar-dark.png" />
+  <img src="docs/images/readme/menu-bar-light.png" alt="Needlbar in the menu bar: CPU 21%, RAM 64% and 72% of Claude quota remaining" width="520" />
+</picture>
+
+*The menu bar shows up to three modules. Click it to open the dashboard.*
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/widget-dark.png" />
+  <img src="docs/images/readme/widget-light.png" alt="Needlbar widget: 72% of Claude quota and 61% of Codex quota remaining, reset times, and tokens and estimated cost for today" width="344" />
+</picture>
+
+*The widget keeps Claude and Codex quota on the desktop. Both images use sample data.*
+
+</div>
+
 ## What it is
 
 Needlbar is a native macOS menu-bar monitor for Claude Code, Codex, and Cursor (now Grok Build). It shows locally aggregated token usage, estimated cost, quota windows, and reset times.
