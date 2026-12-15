@@ -17,7 +17,19 @@ fail() {
 
 temp_root="$(mktemp -d "${TMPDIR:-/tmp}/needlbar-app-icon-test.XXXXXX")"
 temp_root="$(cd "$temp_root" && pwd)"
-trap 'rm -rf -- "$temp_root"' EXIT
+LSREGISTER="${LSREGISTER:-/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister}"
+# The rendering probe registers the fixture bundles with Launch Services; unregister them before
+# the directory goes away. A failure here is tolerated.
+cleanup() {
+  local app
+  for app in "$temp_root/Good.app" "$temp_root/Plain.app"; do
+    if [[ -d "$app" && -x "$LSREGISTER" ]]; then
+      "$LSREGISTER" -u "$app" >/dev/null 2>&1 || true
+    fi
+  done
+  rm -rf -- "$temp_root"
+}
+trap cleanup EXIT
 
 # --- the committed manifest ---
 
@@ -110,16 +122,24 @@ if render_probe "$plain_app" >/dev/null 2>&1; then
   fail 'the rendering probe accepted a bundle with no icon'
 fi
 
-# --- regenerate and compare, on Xcode 26 or later only ---
+# --- regenerate, on Xcode 26 or later only ---
+# The generator runs its own structure asserts. The icns is compared byte for byte only when this
+# actool is the version that produced the committed files; another version may legitimately differ.
 
-actool_major="$(xcrun actool --version --output-format xml1 2>/dev/null |
-  plutil -extract 'com\.apple\.actool\.version.short-bundle-version' raw -o - - 2>/dev/null | cut -d. -f1 || true)"
+actool_version_plist="$(xcrun actool --version --output-format xml1 2>/dev/null || true)"
+actool_short="$(plutil -extract 'com\.apple\.actool\.version.short-bundle-version' raw -o - - <<<"$actool_version_plist" 2>/dev/null || true)"
+actool_build="$(plutil -extract 'com\.apple\.actool\.version.bundle-version' raw -o - - <<<"$actool_version_plist" 2>/dev/null || true)"
+actool_major="${actool_short%%.*}"
 if [[ "$actool_major" =~ ^[0-9]+$ ]] && (( actool_major >= 26 )); then
   "$ROOT/scripts/generate-app-icon.sh" --output "$temp_root/regenerated" >/dev/null ||
     fail 'generate-app-icon.sh failed (its own structure checks included)'
-  cmp -s "$ROOT/Resources/AppIcon/AppIcon.icns" "$temp_root/regenerated/AppIcon.icns" ||
-    fail 'a fresh compile does not reproduce the committed AppIcon.icns; run scripts/generate-app-icon.sh'
-  echo 'app-icon: regeneration check ran'
+  if [[ "actool $actool_short (bundle-version $actool_build)" == "$(<"$ICON_DIR/actool-version.txt")" ]]; then
+    cmp -s "$ICON_DIR/AppIcon.icns" "$temp_root/regenerated/AppIcon.icns" ||
+      fail 'a fresh compile does not reproduce the committed AppIcon.icns; run scripts/generate-app-icon.sh'
+    echo 'app-icon: regeneration check ran (structure and byte-identical icns)'
+  else
+    echo "app-icon: regeneration ran structure checks only (actool $actool_short differs from $(<"$ICON_DIR/actool-version.txt"))"
+  fi
 else
   echo "app-icon: skipped the regeneration check (actool ${actool_major:-unknown}, needs 26 or later)"
 fi

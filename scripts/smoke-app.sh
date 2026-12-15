@@ -59,7 +59,7 @@ SWIFT
   read -r red green blue <<<"$probe_output"
   [[ -n "${blue:-}" ]] || fail "the icon probe printed no colour: $probe_output"
   awk -v r="$red" -v b="$blue" 'BEGIN { exit !(b > 0.6 && b - r > 0.4) }' ||
-    fail "rendered icon is not the cobalt tile at (50%, 85%): r=$red g=$green b=$blue"
+    fail "rendered icon is not the cobalt tile at (50%, 85%): r=$red g=$green b=$blue (a Mac set to the Dark, Tinted or Clear icon style can fail this; set Icon & widget style to Default and rerun)"
 }
 
 signal_handler() {

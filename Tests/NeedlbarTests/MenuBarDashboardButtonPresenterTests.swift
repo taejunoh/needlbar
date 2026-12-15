@@ -86,11 +86,14 @@ struct MenuBarDashboardButtonPresenterTests {
         let sources = root.appendingPathComponent("Sources")
         let enumerator = try #require(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
         var offenders: [String] = []
+        var scanned = 0
         for case let url as URL in enumerator where url.pathExtension == "swift" {
+            scanned += 1
             if try String(contentsOf: url, encoding: .utf8).contains("chart.bar.fill") {
                 offenders.append(url.lastPathComponent)
             }
         }
+        #expect(scanned > 0, "the source guard found no Swift files under \(sources.path)")
         #expect(offenders.isEmpty, "chart.bar.fill is back in: \(offenders)")
     }
 

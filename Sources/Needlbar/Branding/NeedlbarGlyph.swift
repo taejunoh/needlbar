@@ -57,9 +57,13 @@ enum NeedlbarGlyph {
     }
 
     /// A template image of the glyph for a status-item button, `side` points square.
+    ///
+    /// AppKit may run the drawing handler off the main thread. The closure is `@Sendable` so that it
+    /// does not inherit this function's main-actor isolation (a Swift 6 runtime check would trap),
+    /// and it captures only `side`.
     @MainActor
     static func templateImage(side: CGFloat = 18) -> NSImage {
-        let image = NSImage(size: NSSize(width: side, height: side), flipped: true) { _ in
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: true) { @Sendable _ in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
             context.setFillColor(NSColor.black.cgColor)
             context.addPath(NeedlbarGlyph.path(side: side))

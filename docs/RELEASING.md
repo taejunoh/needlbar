@@ -94,7 +94,12 @@ scratch root, run verify-bundle on it (save its `CDHASH_` lines to `$WORK/public
 that root's `scripts/smoke-app.sh`, then `"$LSREG" -u` the extracted app and delete the root. The
 smoke script resolves paths from its own location, so lay the root out as `<scratch root>/dist/`
 (the ZIP extracted there, giving `dist/Needlbar.app`) and `<scratch root>/scripts/` holding copies of
-`scripts/smoke-app.sh` and `scripts/verify-provider-brand-assets.sh`. Nothing else is needed.
+`scripts/smoke-app.sh`, `scripts/verify-provider-brand-assets.sh` and `scripts/verify-app-icon.sh`, plus
+`<scratch root>/Resources/AppIcon/` holding `Assets.car` and `AppIcon.icns` (the repository copies the
+icon check compares against). Nothing else is needed.
+
+verify-bundle and verify-app-icon compare the app against the icon files of the checkout they run
+from, so verify a release with the tools from that release's own commit (G), not a newer checkout.
 
 Done when: `release-evidence.rb` printed nine `KEY=` lines (it aborts on a draft, a prerelease or
 other assets), both digests and the size match, the body matches, verify-bundle and

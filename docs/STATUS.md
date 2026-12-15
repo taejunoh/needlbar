@@ -1,6 +1,6 @@
 # Needlbar Development Status
 
-## 2026-12-15 App icon and menu-bar glyph (branch claude/app-icon, not released)
+## 2026-12-14 App icon and menu-bar glyph (branch claude/app-icon, not released)
 
 - New app icon (D1, cobalt tile with a gauge arc and needle) from `Resources/AppIcon/AppIcon.icon`.
   `Assets.car` and `AppIcon.icns` are committed; `package-app.sh` and `package-acceptance-app.sh`

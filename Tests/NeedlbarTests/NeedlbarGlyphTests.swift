@@ -60,6 +60,37 @@ struct NeedlbarGlyphTests {
         }
     }
 
+    /// AppKit can call the drawing handler off the main thread; it must not trap on main-actor isolation.
+    @Test func templateImageRasterisesFromABackgroundQueue() async throws {
+        final class ImageBox: @unchecked Sendable {
+            let image: NSImage
+            init(_ image: NSImage) { self.image = image }
+        }
+        let box = ImageBox(NeedlbarGlyph.templateImage())
+        let alpha: UInt8 = await withCheckedContinuation { continuation in
+            DispatchQueue.global().async {
+                var rect = NSRect(x: 0, y: 0, width: 36, height: 36)
+                guard let cgImage = box.image.cgImage(forProposedRect: &rect, context: nil, hints: nil),
+                      let context = CGContext(
+                        data: nil, width: 36, height: 36, bitsPerComponent: 8, bytesPerRow: 0,
+                        space: CGColorSpaceCreateDeviceRGB(),
+                        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                      ),
+                      let data = context.data
+                else {
+                    continuation.resume(returning: 0)
+                    return
+                }
+                context.draw(cgImage, in: CGRect(x: 0, y: 0, width: 36, height: 36))
+                // The hub centre (9, 14) in design points, at 2x; CGContext rows run bottom-up.
+                let row = 36 - 1 - 28
+                let offset = row * context.bytesPerRow + 18 * 4 + 3
+                continuation.resume(returning: data.load(fromByteOffset: offset, as: UInt8.self))
+            }
+        }
+        #expect(alpha > 230, "hub centre should be filled when drawn off the main thread, alpha \(alpha)")
+    }
+
     @Test func pathFitsTheDesignBoxAndScales() {
         let box = NeedlbarGlyph.path().boundingBoxOfPath
         #expect(box.minX >= 0.9 && box.maxX <= 17.1)
