@@ -24,7 +24,7 @@ brew install --cask taejunoh/tap/needlbar
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/dashboard-ai-dark.png" />
-  <img src="docs/images/readme/dashboard-ai-light.png" alt="Needlbar dashboard with 72% of Claude quota and 61% of Codex quota remaining, today's Gemini tokens, CPU and RAM" width="312" />
+  <img src="docs/images/readme/dashboard-ai-light.png" alt="Needlbar dashboard with 72% of Claude quota and 61% of Codex quota remaining, today's Gemini tokens, CPU, RAM, disk and network" width="312" />
 </picture>
 
 *The dashboard with AI usage first, drawn with sample data. You choose the modules and their order.*
