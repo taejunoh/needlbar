@@ -116,7 +116,7 @@ struct DashboardSection<Content: View>: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .firstTextBaseline, spacing: 7) {
                 Image(systemName: icon)
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(DesignStyle.data)
                     .accessibilityHidden(true)
                 Text(title).font(.headline.weight(.semibold))
                 Spacer(minLength: 8)
@@ -237,9 +237,9 @@ struct PerCoreActivityBars: View {
                 GeometryReader { proxy in
                     ZStack(alignment: .bottom) {
                         RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .fill(Color.primary.opacity(0.10))
+                            .fill(DesignStyle.track)
                         RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .fill(Color.blue)
+                            .fill(DesignStyle.data)
                             .frame(height: proxy.size.height * max(0, min(1, value / 100)))
                     }
                 }

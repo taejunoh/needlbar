@@ -52,13 +52,13 @@ struct SettingsNetworkInformationView: View {
     private var rates: some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .firstTextBaseline, spacing: 28) {
-                rate(title: "Download", value: value.downloadBytesPerSecond, color: .blue)
-                rate(title: "Upload", value: value.uploadBytesPerSecond, color: .orange)
+                rate(title: "Download", value: value.downloadBytesPerSecond, color: DesignStyle.data)
+                rate(title: "Upload", value: value.uploadBytesPerSecond, color: DesignStyle.dataSecondary)
                 Spacer(minLength: 0)
             }
             VStack(alignment: .leading, spacing: 8) {
-                rate(title: "Download", value: value.downloadBytesPerSecond, color: .blue)
-                rate(title: "Upload", value: value.uploadBytesPerSecond, color: .orange)
+                rate(title: "Download", value: value.downloadBytesPerSecond, color: DesignStyle.data)
+                rate(title: "Upload", value: value.uploadBytesPerSecond, color: DesignStyle.dataSecondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

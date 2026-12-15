@@ -13,7 +13,7 @@ struct SettingsRAMInformationView: View {
                     Spacer(minLength: 0)
                     Text(value.usedPercent.map { "\(Int($0.rounded()))% used" } ?? "— used")
                         .font(.system(size: 22, weight: .semibold, design: .rounded))
-                        .monospacedDigit().foregroundStyle(.purple)
+                        .monospacedDigit().foregroundStyle(DesignStyle.data)
                         .accessibilityLabel("Memory used")
                         .accessibilityValue(value.usedPercent.map { "\(Int($0.rounded())) percent" } ?? "Unavailable")
                 }
@@ -25,8 +25,8 @@ struct SettingsRAMInformationView: View {
                 if let percent = value.usedPercent {
                     GeometryReader { geometry in
                         ZStack(alignment: .leading) {
-                            Capsule().fill(Color.secondary.opacity(0.15))
-                            Capsule().fill(Color.purple)
+                            Capsule().fill(DesignStyle.track)
+                            Capsule().fill(DesignStyle.data)
                                 .frame(width: geometry.size.width * percent / 100)
                         }
                     }.frame(height: 6)
@@ -74,7 +74,7 @@ struct SettingsRAMInformationView: View {
     }
 
     private var pressureColor: Color {
-        if value.pressure == "normal" { return .green }
+        if value.pressure == "normal" { return .secondary }
         return StatusTone.memoryPressure(value.pressure).map { Color.statusText($0) } ?? .secondary
     }
 

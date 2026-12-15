@@ -245,7 +245,7 @@ public struct SystemDashboardPopoverView: View {
         case .cpu:
             DashboardSection(title: "CPU", icon: "cpu", freshness: model.presentation.cpu.freshness) {
                 HStack(alignment: .center, spacing: 16) {
-                    MetricGauge(value: model.presentation.cpu.usagePercent, label: model.presentation.cpu.usage, accessibilityMetric: "CPU usage", tint: .blue)
+                    MetricGauge(value: model.presentation.cpu.usagePercent, label: model.presentation.cpu.usage, accessibilityMetric: "CPU usage", tint: DesignStyle.data)
                     DashboardMetricGrid {
                         DashboardMetricRow(label: "Usage", value: .init(model.presentation.cpu.usage))
                         DashboardMetricRow(label: "Idle", value: .init(model.presentation.cpu.usagePercent.map { Self.percent(100 - $0) } ?? "—"))
@@ -258,7 +258,7 @@ public struct SystemDashboardPopoverView: View {
         case .memory:
             DashboardSection(title: "RAM", icon: "memorychip", freshness: model.presentation.memory.freshness) {
                 HStack(alignment: .center, spacing: 16) {
-                    MetricGauge(value: model.presentation.memory.usedPercent, label: model.presentation.memory.usedPercent.map(Self.percent) ?? "—", accessibilityMetric: "RAM used", tint: .purple)
+                    MetricGauge(value: model.presentation.memory.usedPercent, label: model.presentation.memory.usedPercent.map(Self.percent) ?? "—", accessibilityMetric: "RAM used", tint: DesignStyle.data)
                     DashboardMetricGrid {
                         DashboardMetricRow(label: "Used", value: .init(model.presentation.memory.used))
                         DashboardMetricRow(label: "Available", value: .init(model.presentation.memory.available))
@@ -270,7 +270,7 @@ public struct SystemDashboardPopoverView: View {
         case .disk:
             DashboardSection(title: "Disk", icon: "internaldrive", freshness: model.presentation.disk.freshness) {
                 HStack(alignment: .center, spacing: 16) {
-                    MetricGauge(value: model.presentation.disk.usedPercent, label: model.presentation.disk.usedPercent.map(Self.percent) ?? "—", accessibilityMetric: "Disk used", tint: .cyan)
+                    MetricGauge(value: model.presentation.disk.usedPercent, label: model.presentation.disk.usedPercent.map(Self.percent) ?? "—", accessibilityMetric: "Disk used", tint: DesignStyle.data)
                     DashboardMetricGrid {
                         DashboardMetricRow(label: "Name", value: .init(model.presentation.disk.name, truncation: .tail))
                         DashboardMetricRow(label: "Used", value: .init(model.presentation.disk.used))
@@ -278,8 +278,8 @@ public struct SystemDashboardPopoverView: View {
                     }
                 }
                 DashboardTrendMetrics(
-                    firstTitle: "Read", firstValue: .init(model.presentation.disk.read), firstColor: .blue,
-                    secondTitle: "Write", secondValue: .init(model.presentation.disk.write), secondColor: .orange,
+                    firstTitle: "Read", firstValue: .init(model.presentation.disk.read), firstColor: DesignStyle.data,
+                    secondTitle: "Write", secondValue: .init(model.presentation.disk.write), secondColor: DesignStyle.dataSecondary,
                     samples: model.history.disk.map { ($0.readBytesPerSecond, $0.writeBytesPerSecond) },
                     accessibilityLabel: "System disk I/O, read \(model.presentation.disk.read), write \(model.presentation.disk.write)"
                 )
@@ -291,8 +291,8 @@ public struct SystemDashboardPopoverView: View {
                     DashboardMetricRow(label: "Upload", value: .init(model.presentation.network.upload))
                 }
                 DashboardTrendMetrics(
-                    firstTitle: "Download", firstValue: .init(model.presentation.network.download), firstColor: .blue,
-                    secondTitle: "Upload", secondValue: .init(model.presentation.network.upload), secondColor: .orange,
+                    firstTitle: "Download", firstValue: .init(model.presentation.network.download), firstColor: DesignStyle.data,
+                    secondTitle: "Upload", secondValue: .init(model.presentation.network.upload), secondColor: DesignStyle.dataSecondary,
                     samples: model.history.network.map { ($0.downloadBytesPerSecond, $0.uploadBytesPerSecond) },
                     accessibilityLabel: "Recent network transfer, download \(model.presentation.network.download), upload \(model.presentation.network.upload)"
                 )
@@ -301,7 +301,7 @@ public struct SystemDashboardPopoverView: View {
         case .battery:
             DashboardSection(title: "Battery", icon: "battery.75", freshness: model.presentation.battery.freshness) {
                 HStack(alignment: .center, spacing: 16) {
-                    MetricGauge(value: model.presentation.battery.levelPercent, label: model.presentation.battery.level, accessibilityMetric: "Battery level", tint: .green)
+                    MetricGauge(value: model.presentation.battery.levelPercent, label: model.presentation.battery.level, accessibilityMetric: "Battery level", tint: DesignStyle.data)
                     DashboardMetricGrid {
                         DashboardMetricRow(label: "Level", value: .init(model.presentation.battery.level))
                         DashboardMetricRow(label: "Status", value: .init(model.presentation.battery.status))
@@ -802,7 +802,7 @@ public struct SystemDashboardPopoverView: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 10) {
             NeedlbarGlyphShape()
-                .fill(.tint)
+                .fill(DesignStyle.data)
                 .frame(width: 20, height: 20)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
