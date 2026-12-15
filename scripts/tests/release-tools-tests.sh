@@ -59,6 +59,18 @@ expect_fail 'verify-bundle missing app' 'app bundle not found' env NEEDLBAR_VERS
 mkdir -p "$temp_root/Empty.app"
 expect_fail 'verify-bundle no widget' 'widget extension not found' env NEEDLBAR_VERSION=9.9.9 NEEDLBAR_BUILD=1 "$TOOLS/verify-bundle.sh" "$temp_root/Empty.app"
 
+# A bundle with matching versions but no icon files fails the icon check before any signature check.
+icon_app="$temp_root/NoIcon.app"
+mkdir -p "$icon_app/Contents/PlugIns/NeedlbarWidgetExtension.appex/Contents/MacOS" "$icon_app/Contents/MacOS"
+for plist in "$icon_app/Contents/Info.plist" "$icon_app/Contents/PlugIns/NeedlbarWidgetExtension.appex/Contents/Info.plist"; do
+  printf '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>9.9.9</string><key>CFBundleVersion</key><string>1</string><key>LSMinimumSystemVersion</key><string>14.0</string></dict></plist>' > "$plist"
+done
+printf 'int main(void) { return 0; }\n' | cc -arch arm64 -x c - -o "$temp_root/arm64-stub"
+for exe in "$icon_app/Contents/MacOS/Needlbar" "$icon_app/Contents/MacOS/NeedlbarClaudeStatusLine" "$icon_app/Contents/PlugIns/NeedlbarWidgetExtension.appex/Contents/MacOS/NeedlbarWidgetExtension"; do
+  install -m 755 "$temp_root/arm64-stub" "$exe"
+done
+expect_fail 'verify-bundle no icon' 'app icon check failed' env NEEDLBAR_VERSION=9.9.9 NEEDLBAR_BUILD=1 "$TOOLS/verify-bundle.sh" "$icon_app"
+
 # --- render.rb ---
 
 printf '%s\n' '# comment' 'ONE=first' '' 'TWO=a=b' > "$temp_root/evidence.env"

@@ -180,6 +180,10 @@ EOF
     PENDING_STATUS=""
     export SMOKE_APP_TEST_PID_FILE="$pid_file"
 
+    # The signal cases use a stub bundle without icons; icon checks have their own tests in
+    # app-icon-tests.sh.
+    ICON_VERIFIER=/usr/bin/true
+    check_app_icon_rendering() { :; }
     plutil() { :; }
     codesign() { :; }
     file() { printf '%s: arm64\n' "$1"; }

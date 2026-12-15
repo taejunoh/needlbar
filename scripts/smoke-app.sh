@@ -8,6 +8,7 @@ INFO_PLIST="$APP_PATH/Contents/Info.plist"
 EXECUTABLE="$APP_PATH/Contents/MacOS/Needlbar"
 STATUS_LINE_HELPER="$APP_PATH/Contents/MacOS/NeedlbarClaudeStatusLine"
 BRAND_VERIFIER="$ROOT/scripts/verify-provider-brand-assets.sh"
+ICON_VERIFIER="$ROOT/scripts/verify-app-icon.sh"
 BRAND_RESOURCE_BUNDLE="$APP_PATH/Contents/Resources/Needlbar_NeedlbarApp.bundle"
 PLUGINS_PATH="$APP_PATH/Contents/PlugIns"
 WIDGET_APP="$PLUGINS_PATH/NeedlbarWidgetExtension.appex"
@@ -23,6 +24,42 @@ PENDING_STATUS=""
 fail() {
   echo "smoke-app: $*" >&2
   exit 1
+}
+
+# Draw the icon Launch Services serves for the bundle at 64 px and require the cobalt tile colour
+# at (50%, 85%): b > 0.6 and b - r > 0.4. A bundle whose icon registration failed shows a generic
+# or grey plate there. The probe needs an absolute path; a relative one reads the generic icon.
+check_app_icon_rendering() {
+  local probe_dir probe_output red green blue
+  probe_dir="$(mktemp -d "${TMPDIR:-/tmp}/needlbar-icon-probe.XXXXXX")"
+  cat > "$probe_dir/probe.swift" <<'SWIFT'
+import AppKit
+
+guard CommandLine.arguments.count == 2 else { exit(2) }
+let side = 64
+guard let rep = NSBitmapImageRep(
+    bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4,
+    hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+), let context = NSGraphicsContext(bitmapImageRep: rep) else { exit(3) }
+rep.size = NSSize(width: side, height: side)
+NSGraphicsContext.saveGraphicsState()
+NSGraphicsContext.current = context
+NSWorkspace.shared.icon(forFile: CommandLine.arguments[1])
+    .draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+NSGraphicsContext.restoreGraphicsState()
+guard let colour = rep.colorAt(x: side / 2, y: side * 85 / 100)?.usingColorSpace(.sRGB) else { exit(4) }
+print(String(format: "%.3f %.3f %.3f", colour.redComponent, colour.greenComponent, colour.blueComponent))
+SWIFT
+  if ! probe_output="$(swift "$probe_dir/probe.swift" "$(cd "$APP_PATH" && pwd)" 2>"$probe_dir/probe.err")"; then
+    cat "$probe_dir/probe.err" >&2 || true
+    rm -rf -- "$probe_dir"
+    fail "the icon probe did not run"
+  fi
+  rm -rf -- "$probe_dir"
+  read -r red green blue <<<"$probe_output"
+  [[ -n "${blue:-}" ]] || fail "the icon probe printed no colour: $probe_output"
+  awk -v r="$red" -v b="$blue" 'BEGIN { exit !(b > 0.6 && b - r > 0.4) }' ||
+    fail "rendered icon is not the cobalt tile at (50%, 85%): r=$red g=$green b=$blue"
 }
 
 signal_handler() {
@@ -176,6 +213,9 @@ main() {
   "$BRAND_VERIFIER" "$BRAND_DIRECTORY"
 
   plutil -lint "$INFO_PLIST"
+  [[ -x "$ICON_VERIFIER" ]] || fail "missing app icon verifier: $ICON_VERIFIER"
+  icon_output="$("$ICON_VERIFIER" "$APP_PATH" 2>&1)" || { echo "$icon_output" >&2; fail "app icon check failed"; }
+  check_app_icon_rendering
   codesign --verify --deep --strict "$APP_PATH"
   file "$EXECUTABLE" | grep -q 'arm64'
   codesign --verify --strict "$STATUS_LINE_HELPER"
