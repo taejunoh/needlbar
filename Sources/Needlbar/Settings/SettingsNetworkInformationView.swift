@@ -52,26 +52,31 @@ struct SettingsNetworkInformationView: View {
     private var rates: some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .firstTextBaseline, spacing: 28) {
-                rate(title: "Download", value: value.downloadBytesPerSecond, color: DesignStyle.data)
-                rate(title: "Upload", value: value.uploadBytesPerSecond, color: DesignStyle.dataSecondary)
+                rate(title: "Download", value: value.downloadBytesPerSecond, series: .data)
+                rate(title: "Upload", value: value.uploadBytesPerSecond, series: .dataSecondary)
                 Spacer(minLength: 0)
             }
             VStack(alignment: .leading, spacing: 8) {
-                rate(title: "Download", value: value.downloadBytesPerSecond, color: DesignStyle.data)
-                rate(title: "Upload", value: value.uploadBytesPerSecond, color: DesignStyle.dataSecondary)
+                rate(title: "Download", value: value.downloadBytesPerSecond, series: .data)
+                rate(title: "Upload", value: value.uploadBytesPerSecond, series: .dataSecondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func rate(title: String, value: UInt64?, color: Color) -> some View {
+    private func rate(title: String, value: UInt64?, series: DesignStyle.Series) -> some View {
         let lastKnown: Bool
         if case .stale = self.value.status { lastKnown = true } else { lastKnown = false }
         return VStack(alignment: .leading, spacing: 2) {
-            Text(lastKnown ? "Last known \(title)" : title).font(.caption).foregroundStyle(.secondary)
+            HStack(spacing: 5) {
+                // The dot carries the series colour; the second series' rate is read in primary
+                // text, because a grey tuned for a 1 pt line is too faint for 19 pt text.
+                Circle().fill(series).frame(width: 6, height: 6).accessibilityHidden(true)
+                Text(lastKnown ? "Last known \(title)" : title).font(.caption).foregroundStyle(.secondary)
+            }
             Text(Self.rateText(value))
                 .font(.system(size: 19, weight: .semibold, design: .monospaced))
-                .foregroundStyle(color)
+                .foregroundStyle(series == .data ? AnyShapeStyle(DesignStyle.data) : AnyShapeStyle(.primary))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .accessibilityLabel(Self.rateAccessibilityText(title: title, value: value, status: self.value.status))

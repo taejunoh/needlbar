@@ -8,7 +8,9 @@ import Testing
 
 /// The colour rule of spec 2026-12-15 section 1: data has one fixed colour, a second series is a grey
 /// that also differs in form, and no hue other than status colours remains in the panel.
-@Suite struct DesignStyleTests {
+@Suite(.serialized, .mainActorHangGuard)
+@MainActor
+struct DesignStyleTests {
     private struct Resolved: Equatable {
         let red: Int, green: Int, blue: Int
         let alpha: Double
@@ -37,33 +39,170 @@ import Testing
         }
     }
 
-    @Test func theGreyColoursTakeTheirOpacityFromTheTokensInEveryAppearanceAndContrast() throws {
-        for entry in Self.appearances {
-            for increased in [false, true] {
-                let base = entry.dark ? 255 : 0
-                let secondary = try #require(Self.resolve(DesignStyle.dataSecondaryNSColor { increased }, entry.name))
-                let track = try #require(Self.resolve(DesignStyle.trackNSColor { increased }, entry.name))
-                let plot = try #require(Self.resolve(DesignStyle.plotNSColor { increased }, entry.name))
-                let label = "\(entry.name.rawValue), increased \(increased)"
-                for value in [secondary, track, plot] {
-                    #expect(value.red == base && value.green == base && value.blue == base, "\(label)")
+    // MARK: The greys follow the environment
+
+    private static func environment(dark: Bool, increased: Bool) -> EnvironmentValues {
+        var environment = EnvironmentValues()
+        environment.colorScheme = dark ? .dark : .light
+        environment.designContrastOverride = increased ? .increased : .standard
+        return environment
+    }
+
+    @Test func theGreysResolveFromTheEnvironmentsSchemeAndContrast() {
+        let roles: [(DesignStyle.Grey, (Bool, Bool) -> Double)] = [
+            (.dataSecondary, { DesignTokens.dataSecondaryOpacity(dark: $0, increasedContrast: $1) }),
+            (.track, { DesignTokens.trackOpacity(dark: $0, increasedContrast: $1) }),
+            (.plot, { DesignTokens.plotOpacity(increasedContrast: $1) }),
+        ]
+        for (role, expected) in roles {
+            for dark in [false, true] {
+                for increased in [false, true] {
+                    let environment = Self.environment(dark: dark, increased: increased)
+                    let resolved = role.color(in: environment).resolve(in: environment)
+                    let base: Float = dark ? 1 : 0
+                    let label = "\(role) dark \(dark) increased \(increased)"
+                    #expect(abs(resolved.red - base) < 0.01 && abs(resolved.green - base) < 0.01 && abs(resolved.blue - base) < 0.01, "\(label)")
+                    #expect(abs(Double(resolved.opacity) - expected(dark, increased)) < 0.005, "\(label)")
                 }
-                #expect(abs(secondary.alpha - DesignTokens.dataSecondaryOpacity(dark: entry.dark, increasedContrast: increased)) < 0.005, "\(label)")
-                #expect(abs(track.alpha - DesignTokens.trackOpacity(increasedContrast: increased)) < 0.005, "\(label)")
-                #expect(abs(plot.alpha - DesignTokens.plotOpacity(increasedContrast: increased)) < 0.005, "\(label)")
             }
         }
     }
 
-    @Test func theColoursOfTheDefaultsReadTheSystemSettingWithoutTrapping() throws {
-        for entry in Self.appearances {
-            #expect(Self.resolve(DesignStyle.trackNSColor(), entry.name) != nil)
+    @Test func theSeriesColoursComeFromTheSameTokens() {
+        for dark in [false, true] {
+            let environment = Self.environment(dark: dark, increased: false)
+            let rgb = DesignTokens.data(dark: dark)
+            let data = DesignStyle.Series.data.color(in: environment).resolve(in: environment)
+            #expect(abs(Double(data.red) - Double(rgb.red) / 255) < 0.01, "red, dark \(dark)")
+            #expect(abs(Double(data.green) - Double(rgb.green) / 255) < 0.01, "green, dark \(dark)")
+            #expect(abs(Double(data.blue) - Double(rgb.blue) / 255) < 0.01, "blue, dark \(dark)")
+            #expect(Double(data.opacity) == 1)
+            #expect(
+                DesignStyle.Series.dataSecondary.color(in: environment).resolve(in: environment).opacity
+                    == DesignStyle.Grey.dataSecondary.color(in: environment).resolve(in: environment).opacity)
         }
     }
 
     @Test func lastKnownOpacityFollowsTheEnvironmentsContrast() {
-        #expect(DesignStyle.lastKnownOpacity(.standard) == 0.55)
-        #expect(DesignStyle.lastKnownOpacity(.increased) == 0.70)
+        #expect(DesignStyle.lastKnownOpacity(in: Self.environment(dark: false, increased: false)) == 0.55)
+        #expect(DesignStyle.lastKnownOpacity(in: Self.environment(dark: true, increased: false)) == 0.55)
+        #expect(DesignStyle.lastKnownOpacity(in: Self.environment(dark: false, increased: true)) == 0.70)
+        #expect(DesignStyle.lastKnownOpacity(in: Self.environment(dark: true, increased: true)) == 0.70)
+    }
+
+    // MARK: Drawn pixels change with the contrast environment
+
+    /// A bitmap of `content` in an offscreen window, at 1x.
+    private static func render<Content: View>(_ content: Content, width: Int, height: Int) throws -> NSBitmapImageRep {
+        let hosting = NSHostingView(rootView: content.frame(width: CGFloat(width), height: CGFloat(height)))
+        let frame = NSRect(x: 0, y: 0, width: width, height: height)
+        hosting.frame = frame
+        let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = hosting
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        for _ in 0..<6 {
+            window.display()
+            hosting.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
+        let bitmap = try #require(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        hosting.cacheDisplay(in: hosting.bounds, to: bitmap)
+        return bitmap
+    }
+
+    private static func pixel(_ bitmap: NSBitmapImageRep, _ x: Int, _ y: Int) throws -> (r: Int, g: Int, b: Int) {
+        let colour = try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB))
+        return (Int((colour.redComponent * 255).rounded()), Int((colour.greenComponent * 255).rounded()),
+                Int((colour.blueComponent * 255).rounded()))
+    }
+
+    private static func track(dark: Bool, increased: Bool) throws -> Int {
+        let backdrop: Color = dark ? .black : .white
+        let view = ZStack {
+            backdrop
+            Rectangle().fill(DesignStyle.track)
+        }
+        .environment(\.colorScheme, dark ? .dark : .light)
+        .environment(\.designContrastOverride, increased ? .increased : .standard)
+        return try pixel(render(view, width: 40, height: 40), 20, 20).r
+    }
+
+    @Test func aShapeFilledWithTheTrackChangesWithTheContrastEnvironment() throws {
+        // Black at 10% over white is 230; at 20% it is 204.
+        let lightStandard = try Self.track(dark: false, increased: false)
+        let lightIncreased = try Self.track(dark: false, increased: true)
+        #expect(abs(lightStandard - 230) <= 3, "light standard \(lightStandard)")
+        #expect(abs(lightIncreased - 204) <= 3, "light increased \(lightIncreased)")
+        // White at 10% over black is 26 in both: dark keeps 10% so the cobalt bar stays above 3:1.
+        let darkStandard = try Self.track(dark: true, increased: false)
+        let darkIncreased = try Self.track(dark: true, increased: true)
+        #expect(abs(darkStandard - 26) <= 3, "dark standard \(darkStandard)")
+        #expect(abs(darkIncreased - 26) <= 3, "dark increased \(darkIncreased)")
+    }
+
+    private static let chartWidth = 100
+    private static let chartHeight = 40
+
+    private static func chart(
+        _ samples: [(Double?, Double?)], dark: Bool = false, increased: Bool = false
+    ) throws -> NSBitmapImageRep {
+        let backdrop: Color = dark ? .black : .white
+        let view = ZStack {
+            backdrop
+            RecentTrendChart(samples: samples)
+        }
+        .environment(\.colorScheme, dark ? .dark : .light)
+        .environment(\.designContrastOverride, increased ? .increased : .standard)
+        return try render(view, width: chartWidth, height: chartHeight)
+    }
+
+    /// The darkest red channel in a column over some rows: the centre of a thin line.
+    private static func darkest(_ bitmap: NSBitmapImageRep, x: Int, rows: ClosedRange<Int>) throws -> Int {
+        try rows.map { try pixel(bitmap, x, $0).r }.min() ?? 255
+    }
+
+    @Test func theChartsPlotAndSecondSeriesLineChangeWithTheContrastEnvironment() throws {
+        // Series 1 runs along the top edge and sets the scale; series 2 is a 1 pt line mid-plot.
+        let samples: [(Double?, Double?)] = Array(repeating: (10, 5), count: 5)
+        let standard = try Self.chart(samples)
+        let increased = try Self.chart(samples, increased: true)
+        let line = Self.chartHeight / 2
+        let standardLine = try Self.darkest(standard, x: 50, rows: (line - 3)...(line + 2))
+        let increasedLine = try Self.darkest(increased, x: 50, rows: (line - 3)...(line + 2))
+        #expect(increasedLine < standardLine - 8, "series 2 line: standard \(standardLine), increased \(increasedLine)")
+
+        // The plot background alone, from a chart whose only series is the unfilled second one.
+        let plotOnly: [(Double?, Double?)] = Array(repeating: (nil, 10), count: 5)
+        let plotStandard = try Self.pixel(Self.chart(plotOnly), 50, Self.chartHeight - 3).r
+        let plotIncreased = try Self.pixel(Self.chart(plotOnly, increased: true), 50, Self.chartHeight - 3).r
+        // Black at 4.5% over white is 243; at 8% it is 235.
+        #expect(abs(plotStandard - 243) <= 3, "plot standard \(plotStandard)")
+        #expect(abs(plotIncreased - 235) <= 3, "plot increased \(plotIncreased)")
+    }
+
+    @Test func onlyTheFirstSeriesFillsTheAreaUnderItsLine() throws {
+        let first = try Self.chart(Array(repeating: (10, nil), count: 5))
+        let second = try Self.chart(Array(repeating: (nil, 10), count: 5))
+        let bottom = Self.chartHeight - 3
+        let withFill = try Self.pixel(first, 50, bottom)
+        let withoutFill = try Self.pixel(second, 50, bottom)
+        // 12% of the cobalt over the plot makes the pixel blue-ish; the second series leaves the
+        // plot grey.
+        #expect(withFill.b - withFill.r >= 10, "series 1 fill pixel \(withFill)")
+        #expect(abs(withoutFill.b - withoutFill.r) <= 2, "series 2 pixel \(withoutFill)")
+    }
+
+    @Test func theTwoSeriesDifferInFormAsWellAsColour() {
+        let first = TrendSeriesStyle.first
+        let second = TrendSeriesStyle.second
+        #expect(first.series == .data && second.series == .dataSecondary)
+        #expect(first.lineWidth == 1.5 && second.lineWidth == 1)
+        #expect(first.areaOpacity == 0.12)
+        #expect(second.areaOpacity == nil)
     }
 
     // MARK: Contrast
@@ -87,8 +226,8 @@ import Testing
         for increased in [false, true] {
             let light = over(Self.lightBackdrop, base: 0, opacity: DesignTokens.dataSecondaryOpacity(dark: false, increasedContrast: increased))
             let dark = over(Self.darkBackdrop, base: 255, opacity: DesignTokens.dataSecondaryOpacity(dark: true, increasedContrast: increased))
-            #expect(StatusStyleTests.contrast(light, Self.lightBackdrop) >= 3 - 0.05, "light, increased \(increased)")
-            #expect(StatusStyleTests.contrast(dark, Self.darkBackdrop) >= 3 - 0.05, "dark, increased \(increased)")
+            #expect(StatusStyleTests.contrast(light, Self.lightBackdrop) >= 3.2, "light, increased \(increased)")
+            #expect(StatusStyleTests.contrast(dark, Self.darkBackdrop) >= 3.2, "dark, increased \(increased)")
         }
     }
 
@@ -110,39 +249,69 @@ import Testing
         return files
     }
 
-    @Test func noDataHueOtherThanTheDataColourRemainsOutsideAnalytics() throws {
-        let files = try Self.appSourceFiles()
-        #expect(files.count > 50, "the source walk found only \(files.count) files")
-        // `Color.blue`, an implicit `.blue`, and the AppKit system hues. An identifier before the dot
-        // (`rgb.green`, `srgb.blueComponent`) is a channel, not a colour.
-        let hue = try NSRegularExpression(
-            pattern: #"\bColor\.(blue|purple|cyan|green|orange)\b|(?<![A-Za-z0-9_\)\]])\.(blue|purple|cyan|green|orange)\b|\bsystem(Blue|Purple|Cyan|Green|Orange)\b"#)
-        var found: [String] = []
+    /// Hues that would make a bar read as a status or follow the system accent.
+    private static let huePattern =
+        #"\bColor\.(blue|purple|cyan|green|orange|red|yellow|teal|indigo|mint|pink|brown|accentColor)\b"#
+        + #"|(?<![A-Za-z0-9_\)\]])\.(blue|purple|cyan|green|orange|red|yellow|teal|indigo|mint|pink|brown|tint|accentColor)\b"#
+        + #"|\bsystem(Blue|Purple|Cyan|Green|Orange|Red|Yellow|Teal|Indigo|Mint|Pink|Brown)\b|\bcontrolAccentColor\b"#
+
+    /// The only places outside `Analytics` allowed to use one. Each must still match a line, so the
+    /// list cannot go stale. Genuine status colours are not here: they come from `StatusPalette`.
+    private static let allowedHueUses: [(file: String, line: String, why: String)] = [
+        ("Settings/SettingsStudioComponents.swift", "Color.accentColor",
+         "the Settings sidebar selection, where AppKit puts the accent"),
+        ("Modules/Overview/SevenDayUsageChart.swift", ".stroke(.tint",
+         "an unused chart in OverviewPopoverView, which nothing in the app shows"),
+    ]
+
+    private static func hueHits(in files: [(path: String, text: String)]) throws -> [(path: String, line: String, number: Int)] {
+        let hue = try NSRegularExpression(pattern: huePattern)
+        var hits: [(String, String, Int)] = []
         for (path, text) in files {
-            for (number, line) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+            for (index, line) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
                 // Comments may name a colour; only code counts.
                 let code = line.range(of: "//").map { String(line[..<$0.lowerBound]) } ?? String(line)
                 if hue.firstMatch(in: code, range: NSRange(code.startIndex..., in: code)) != nil {
-                    found.append("\(path):\(number + 1): \(line.trimmingCharacters(in: .whitespaces))")
+                    hits.append((path, code.trimmingCharacters(in: .whitespaces), index + 1))
                 }
             }
         }
-        #expect(found.isEmpty, "\(found.joined(separator: "\n"))")
+        return hits
     }
 
-    @Test func theHueCheckWouldCatchTheOldSites() throws {
-        let hue = try NSRegularExpression(
-            pattern: #"\bColor\.(blue|purple|cyan|green|orange)\b|(?<![A-Za-z0-9_\)\]])\.(blue|purple|cyan|green|orange)\b|\bsystem(Blue|Purple|Cyan|Green|Orange)\b"#)
+    @Test func noHueOrAccentRemainsOutsideAnalyticsExceptTheAllowedUses() throws {
+        let files = try Self.appSourceFiles()
+        #expect(files.count > 50, "the source walk found only \(files.count) files")
+        let hits = try Self.hueHits(in: files)
+        let unexpected = hits.filter { hit in
+            !Self.allowedHueUses.contains { $0.file == hit.path && hit.line.contains($0.line) }
+        }
+        #expect(unexpected.isEmpty, "\(unexpected.map { "\($0.path):\($0.number): \($0.line)" }.joined(separator: "\n"))")
+        for allowed in Self.allowedHueUses {
+            #expect(
+                hits.contains { $0.path == allowed.file && $0.line.contains(allowed.line) },
+                "allowlist entry no longer matches: \(allowed.file) \(allowed.line) (\(allowed.why))")
+        }
+    }
+
+    @Test func theHueCheckWouldCatchTheOldSitesAndTheAccent() throws {
+        let hue = try NSRegularExpression(pattern: Self.huePattern)
         func matches(_ line: String) -> Bool {
             hue.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil
         }
-        #expect(matches("tint: .blue)"))
-        #expect(matches(".fill(Color.blue)"))
-        #expect(matches("firstColor: .blue,"))
-        #expect(matches("return .green }"))
-        #expect(matches("NSColor.systemOrange"))
-        #expect(!matches("blue: CGFloat(rgb.blue) / 255,"))
-        #expect(!matches("green: CGFloat(rgb.green) / 255,"))
-        #expect(!matches("srgb.greenComponent"))
+        for line in [
+            "tint: .blue)", ".fill(Color.blue)", "return .green }", "NSColor.systemOrange",
+            ".foregroundStyle(.tint)", ".fill(.tint)", "Color.accentColor", ".tint(Color.red)",
+            ".foregroundStyle(.red)", "Color.yellow", "x: .teal", "Color.indigo", ".mint", "Color.pink",
+            "NSColor.controlAccentColor",
+        ] {
+            #expect(matches(line), "should flag: \(line)")
+        }
+        for line in [
+            "blue: CGFloat(rgb.blue) / 255,", "green: CGFloat(rgb.green) / 255,", "srgb.greenComponent",
+            "rgb.red", "let red = 1", "Color.statusText(.warning)", ".foregroundStyle(.secondary)",
+        ] {
+            #expect(!matches(line), "should not flag: \(line)")
+        }
     }
 }

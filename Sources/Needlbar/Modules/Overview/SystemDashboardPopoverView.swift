@@ -278,8 +278,8 @@ public struct SystemDashboardPopoverView: View {
                     }
                 }
                 DashboardTrendMetrics(
-                    firstTitle: "Read", firstValue: .init(model.presentation.disk.read), firstColor: DesignStyle.data,
-                    secondTitle: "Write", secondValue: .init(model.presentation.disk.write), secondColor: DesignStyle.dataSecondary,
+                    firstTitle: "Read", firstValue: .init(model.presentation.disk.read),
+                    secondTitle: "Write", secondValue: .init(model.presentation.disk.write),
                     samples: model.history.disk.map { ($0.readBytesPerSecond, $0.writeBytesPerSecond) },
                     accessibilityLabel: "System disk I/O, read \(model.presentation.disk.read), write \(model.presentation.disk.write)"
                 )
@@ -291,8 +291,8 @@ public struct SystemDashboardPopoverView: View {
                     DashboardMetricRow(label: "Upload", value: .init(model.presentation.network.upload))
                 }
                 DashboardTrendMetrics(
-                    firstTitle: "Download", firstValue: .init(model.presentation.network.download), firstColor: DesignStyle.data,
-                    secondTitle: "Upload", secondValue: .init(model.presentation.network.upload), secondColor: DesignStyle.dataSecondary,
+                    firstTitle: "Download", firstValue: .init(model.presentation.network.download),
+                    secondTitle: "Upload", secondValue: .init(model.presentation.network.upload),
                     samples: model.history.network.map { ($0.downloadBytesPerSecond, $0.uploadBytesPerSecond) },
                     accessibilityLabel: "Recent network transfer, download \(model.presentation.network.download), upload \(model.presentation.network.upload)"
                 )

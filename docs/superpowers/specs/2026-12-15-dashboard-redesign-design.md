@@ -112,7 +112,7 @@ target at least 24 high.
 |---|---|---|---|---|
 | `data` | `#2347D9` | `#7C97FF` | same | Brand cobalt. On the panel: 5.5:1 or better light, 4.3:1 or better dark |
 | `dataSecondary` | black 45% | white 40% | 60% | Second series only. 3.2:1 or better |
-| `track` | black 10% | white 10% | 20% | Empty part of a bar. Fill against track: 4.4:1 light, 3.1:1 dark |
+| `track` | black 10% | white 10% | black 20% in light, white 10% in dark | Empty part of a bar. Fill against track: 4.4:1 light, 3.1:1 dark. Dark keeps 10% under Increase Contrast: a 20% white track drops the cobalt bar to 2.28:1 |
 | `plot` | black 4.5% | white 4.5% | 8% | Sparkline background (existing value) |
 | `statusWarning` | `#8F4400` | `#FF9F0A` | same | Existing `WidgetStatusPalette.warning`. Text and bar fill |
 | `statusError` | `#A8231C` | `#FF9A90` | same | Existing `WidgetStatusPalette.error`. Text and bar fill |
@@ -526,7 +526,7 @@ releases are independent and may be one. PR 1 could ship alone (colours and widg
       public static let figure, value, title, body, label: TypeRole
       public static func data(dark: Bool) -> WidgetStatusRGB
       public static func dataSecondaryOpacity(dark: Bool, increasedContrast: Bool) -> Double
-      public static func trackOpacity(increasedContrast: Bool) -> Double
+      public static func trackOpacity(dark: Bool, increasedContrast: Bool) -> Double
       public static func lastKnownOpacity(increasedContrast: Bool) -> Double
       // spacing, radii and sizes as static constants
   }

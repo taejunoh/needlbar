@@ -38,8 +38,8 @@ struct SettingsRAMInformationView: View {
                     HStack(spacing: 24) { details }
                     VStack(alignment: .leading, spacing: 6) { details }
                 }
-                Text("Pressure: \(value.pressure?.capitalized ?? "Unknown")")
-                    .font(.subheadline.weight(.medium)).foregroundStyle(pressureColor)
+                pressureLine
+                    .font(.subheadline.weight(.medium))
                     .accessibilityLabel("Memory pressure")
                     .accessibilityValue("\(value.status.isStale ? "Last known, " : "")\(value.pressure?.capitalized ?? "Unknown")")
                 Text(freshnessText).font(.caption).foregroundStyle(.secondary)
@@ -73,9 +73,15 @@ struct SettingsRAMInformationView: View {
         return "\(value.stateLabel) · \(date.formatted(date: .abbreviated, time: .shortened))"
     }
 
-    private var pressureColor: Color {
-        if value.pressure == "normal" { return .secondary }
-        return StatusTone.memoryPressure(value.pressure).map { Color.statusText($0) } ?? .secondary
+    /// Warning and critical pressure are a status line, so they carry a symbol and a word as well as
+    /// a colour; normal and unknown are plain secondary text.
+    @ViewBuilder private var pressureLine: some View {
+        let text = "Pressure: \(value.pressure?.capitalized ?? "Unknown")"
+        if let tone = StatusTone.memoryPressure(value.pressure) {
+            StatusText(text, tone: tone)
+        } else {
+            Text(text).foregroundStyle(.secondary)
+        }
     }
 
     private func bytesText(_ bytes: UInt64?) -> String {

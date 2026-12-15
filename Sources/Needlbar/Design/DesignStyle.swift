@@ -2,78 +2,88 @@ import AppKit
 import NeedlbarWidgetSupport
 import SwiftUI
 
-/// SwiftUI `Color` and `Font` for the design tokens (spec 2026-12-15, section 2). The numbers
-/// live in `DesignTokens`, which the widget compiles too; this file only turns them into
+/// SwiftUI `Color`, `ShapeStyle` and `Font` for the design tokens (spec 2026-12-15, section 2). The
+/// numbers live in `DesignTokens`, which the widget compiles too; this file only turns them into
 /// something SwiftUI draws.
 ///
-/// Colours are dynamic `NSColor`s that follow the appearance and the system's Increase Contrast
-/// setting, because a bare `Color` passed into a `Canvas` or a chart cannot read the SwiftUI
-/// environment. They are fixed values, not the system accent, so an orange or red accent cannot
-/// make a bar read as a warning.
+/// The greys (second series, track, plot) are `ShapeStyle`s that resolve from the environment's
+/// `colorScheme` and `colorSchemeContrast`, so a view and a `Canvas` (through
+/// `context.environment`) follow the setting in the same pass that SwiftUI uses for everything
+/// else. Nothing here reads `NSWorkspace`. The colours are fixed values, not the system accent,
+/// so an orange or red accent cannot make a bar read as a warning.
 enum DesignStyle {
-    /// Whether the system's Increase Contrast setting is on. AppKit re-resolves a dynamic colour
-    /// when the setting changes.
-    static func systemIncreasedContrast() -> Bool {
-        NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
-    }
-
-    private static func isDark(_ appearance: NSAppearance) -> Bool {
-        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-    }
-
     // MARK: Colour
 
     /// Brand cobalt. The one colour for data: quota bars, capacity bars, the first series.
     static let data = Color(nsColor: dataNSColor())
-    /// The second series only, in the same chart as `data`.
-    static let dataSecondary = Color(nsColor: dataSecondaryNSColor())
-    /// The empty part of a bar.
-    static let track = Color(nsColor: trackNSColor())
-    /// The sparkline background.
-    static let plot = Color(nsColor: plotNSColor())
 
     static func dataNSColor() -> NSColor {
         NSColor(name: nil) { appearance in
-            let rgb = DesignTokens.data(dark: isDark(appearance))
+            let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            let rgb = DesignTokens.data(dark: dark)
             return NSColor(
                 srgbRed: CGFloat(rgb.red) / 255, green: CGFloat(rgb.green) / 255, blue: CGFloat(rgb.blue) / 255,
                 alpha: 1)
         }
     }
 
-    /// Black in light and white in dark, at `opacity`. `increasedContrast` is read each time the
-    /// colour resolves, so a test can set it and the app reads the system setting.
-    private static func grey(
-        increasedContrast: @escaping @Sendable () -> Bool,
-        opacity: @escaping @Sendable (_ dark: Bool, _ increasedContrast: Bool) -> Double
-    ) -> NSColor {
-        NSColor(name: nil) { appearance in
-            let dark = isDark(appearance)
-            return NSColor(white: dark ? 1 : 0, alpha: CGFloat(opacity(dark, increasedContrast())))
+    /// The empty part of a bar.
+    static let track = Grey.track
+    /// The sparkline background.
+    static let plot = Grey.plot
+    /// The second series only, in the same chart as `data`.
+    static let dataSecondary = Grey.dataSecondary
+
+    /// A grey that is black in light and white in dark, at the token's opacity for the
+    /// environment. A `ShapeStyle`, so it resolves where it is drawn.
+    enum Grey: ShapeStyle, Equatable {
+        case dataSecondary
+        case track
+        case plot
+
+        func opacity(dark: Bool, increasedContrast: Bool) -> Double {
+            switch self {
+            case .dataSecondary: DesignTokens.dataSecondaryOpacity(dark: dark, increasedContrast: increasedContrast)
+            case .track: DesignTokens.trackOpacity(dark: dark, increasedContrast: increasedContrast)
+            case .plot: DesignTokens.plotOpacity(increasedContrast: increasedContrast)
+            }
+        }
+
+        func color(in environment: EnvironmentValues) -> Color {
+            let dark = environment.colorScheme == .dark
+            let alpha = opacity(dark: dark, increasedContrast: environment.designIncreasedContrast)
+            return Color(white: dark ? 1 : 0, opacity: alpha)
+        }
+
+        func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
+            color(in: environment)
         }
     }
 
-    static func dataSecondaryNSColor(increasedContrast: @escaping @Sendable () -> Bool = systemIncreasedContrast) -> NSColor {
-        grey(increasedContrast: increasedContrast) { dark, increased in
-            DesignTokens.dataSecondaryOpacity(dark: dark, increasedContrast: increased)
-        }
-    }
+    /// The colour of a chart series. Used for the legend dot, the line and the fill, so they cannot
+    /// disagree.
+    enum Series: ShapeStyle, Equatable {
+        case data
+        case dataSecondary
 
-    static func trackNSColor(increasedContrast: @escaping @Sendable () -> Bool = systemIncreasedContrast) -> NSColor {
-        grey(increasedContrast: increasedContrast) { _, increased in
-            DesignTokens.trackOpacity(increasedContrast: increased)
+        func color(in environment: EnvironmentValues) -> Color {
+            switch self {
+            case .data:
+                let rgb = DesignTokens.data(dark: environment.colorScheme == .dark)
+                return Color(.sRGB, red: Double(rgb.red) / 255, green: Double(rgb.green) / 255, blue: Double(rgb.blue) / 255)
+            case .dataSecondary:
+                return Grey.dataSecondary.color(in: environment)
+            }
         }
-    }
 
-    static func plotNSColor(increasedContrast: @escaping @Sendable () -> Bool = systemIncreasedContrast) -> NSColor {
-        grey(increasedContrast: increasedContrast) { _, increased in
-            DesignTokens.plotOpacity(increasedContrast: increased)
+        func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
+            color(in: environment)
         }
     }
 
     /// The opacity of a last-known figure and bar.
-    static func lastKnownOpacity(_ contrast: ColorSchemeContrast) -> Double {
-        DesignTokens.lastKnownOpacity(increasedContrast: contrast == .increased)
+    static func lastKnownOpacity(in environment: EnvironmentValues) -> Double {
+        DesignTokens.lastKnownOpacity(increasedContrast: environment.designIncreasedContrast)
     }
 
     // MARK: Type
@@ -102,4 +112,26 @@ enum DesignStyle {
     static let label = Font.system(size: DesignTokens.label.size, weight: weight(DesignTokens.label.weight))
     /// An inline value inside a caption or legend: 11 pt, semibold, tabular.
     static let labelValue = Font.system(size: DesignTokens.label.size, weight: .semibold).monospacedDigit()
+}
+
+// MARK: Environment
+
+private struct DesignContrastOverrideKey: EnvironmentKey {
+    static let defaultValue: ColorSchemeContrast? = nil
+}
+
+extension EnvironmentValues {
+    /// A way to set the contrast that SwiftUI's own `colorSchemeContrast` does not offer: it is
+    /// read-only, so a test or a preview cannot change it. The app never sets this; with `nil`
+    /// the system setting decides.
+    var designContrastOverride: ColorSchemeContrast? {
+        get { self[DesignContrastOverrideKey.self] }
+        set { self[DesignContrastOverrideKey.self] = newValue }
+    }
+
+    /// Whether Increase Contrast is on for the views below: the override if there is one,
+    /// otherwise `colorSchemeContrast`.
+    var designIncreasedContrast: Bool {
+        (designContrastOverride ?? colorSchemeContrast) == .increased
+    }
 }

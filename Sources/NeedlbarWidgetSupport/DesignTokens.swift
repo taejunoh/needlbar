@@ -47,9 +47,10 @@ public enum DesignTokens {
         return dark ? 0.40 : 0.45
     }
 
-    /// The empty part of a bar, black in light and white in dark.
-    public static func trackOpacity(increasedContrast: Bool) -> Double {
-        increasedContrast ? 0.20 : 0.10
+    /// The empty part of a bar, black in light and white in dark. Increase Contrast raises it only
+    /// in light: in dark a 20% white track drops the cobalt fill to 2.28:1 against it.
+    public static func trackOpacity(dark: Bool, increasedContrast: Bool) -> Double {
+        increasedContrast && !dark ? 0.20 : 0.10
     }
 
     /// The sparkline background, black in light and white in dark.

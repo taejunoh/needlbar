@@ -51,8 +51,8 @@ struct SettingsDiskInformationView: View {
     }
 
     @ViewBuilder private var rates: some View {
-        rate("Read", bytes: value.readBytesPerSecond, color: DesignStyle.data)
-        rate("Write", bytes: value.writeBytesPerSecond, color: DesignStyle.dataSecondary)
+        rate("Read", bytes: value.readBytesPerSecond, series: .data)
+        rate("Write", bytes: value.writeBytesPerSecond, series: .dataSecondary)
     }
 
     private var lastKnownPrefix: String { value.status.isStale ? "Last known, " : "" }
@@ -67,10 +67,10 @@ struct SettingsDiskInformationView: View {
         .accessibilityValue(bytes.map { "\(dynamic ? lastKnownPrefix : "")\(Self.bytesText($0))" } ?? "Unavailable")
     }
 
-    private func rate(_ title: String, bytes: UInt64?, color: Color) -> some View {
+    private func rate(_ title: String, bytes: UInt64?, series: DesignStyle.Series) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
             // A dot in the series colour keeps the caption itself in a readable secondary.
-            Circle().fill(color).frame(width: 6, height: 6).accessibilityHidden(true)
+            Circle().fill(series).frame(width: 6, height: 6).accessibilityHidden(true)
             Text(title).font(.caption).foregroundStyle(.secondary)
             Text(Self.rateText(bytes)).font(.system(.subheadline, design: .monospaced).weight(.medium))
         }
