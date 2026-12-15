@@ -13,8 +13,6 @@ public protocol StatusItemHandle: AnyObject {
     var availableWidth: Double { get }
     func presentDashboard(_ result: MenuBarDashboardRenderResult)
     func presentationAnchor() -> StatusItemPresentationAnchor?
-    /// Shows the item as pressed while its panel is open. Visual only.
-    func setPanelOpen(_ open: Bool)
 }
 
 public extension StatusItemHandle {
@@ -32,7 +30,6 @@ public extension StatusItemHandle {
         set {}
     }
     var availableWidth: Double { 400 }
-    func setPanelOpen(_ open: Bool) {}
     func presentDashboard(_ result: MenuBarDashboardRenderResult) {
         title = result.title
         tooltip = result.hoverHelp ?? ""
@@ -118,8 +115,6 @@ public final class MenuBarController: NSObject {
     private var loginStatesObservation: AnyCancellable?
     private var statusItem: (any StatusItemHandle)?
     private var deepLinkStatusItem: (any StatusItemHandle)?
-    /// The item whose panel is open, so it can be shown pressed and released again.
-    private var panelStatusItem: (any StatusItemHandle)?
     private var cachedCombinedSnapshot: CombinedUsageSnapshot
     private var configurationObserver: NSObjectProtocol?
     private var providerObservationTask: Task<Void, Never>?
@@ -520,8 +515,6 @@ public final class MenuBarController: NSObject {
             dismissPanelAndCleanUp()
             return
         }
-        panelStatusItem = item
-        item.setPanelOpen(true)
         activeMenuModule = module
         displayedDashboardLayout = layout
         displayedDashboardAnchor = anchor
@@ -554,8 +547,6 @@ public final class MenuBarController: NSObject {
     }
 
     private func panelDidDismiss() {
-        panelStatusItem?.setPanelOpen(false)
-        panelStatusItem = nil
         panelPresentationGeneration &+= 1
         snapshotRequestGeneration &+= 1
         cancelGlobalMouseDownMonitoring()
@@ -729,7 +720,6 @@ public final class AppKitStatusItemFactory: StatusItemFactory {
 private final class AppKitStatusItemHandle: NSObject, StatusItemHandle {
     let statusItem: NSStatusItem
     private var dashboardPresenter: MenuBarDashboardButtonPresenter?
-    private var isPanelOpen = false
     var action: (@MainActor () -> Void)? {
         didSet {
             statusItem.button?.target = self
@@ -783,21 +773,6 @@ private final class AppKitStatusItemHandle: NSObject, StatusItemHandle {
             )
         }
         dashboardPresenter?.present(result)
-    }
-
-    func setPanelOpen(_ open: Bool) {
-        NSObject.cancelPreviousPerformRequests(
-            withTarget: self, selector: #selector(reassertHighlight), object: nil)
-        isPanelOpen = open
-        statusItem.button?.highlight(open)
-        // A click still being tracked ends by clearing the highlight. The default run-loop
-        // mode runs again only after that tracking loop, so the highlight is put back then.
-        if open { perform(#selector(reassertHighlight), with: nil, afterDelay: 0, inModes: [.default]) }
-    }
-
-    @objc private func reassertHighlight() {
-        guard isPanelOpen else { return }
-        statusItem.button?.highlight(true)
     }
 
     var availableWidth: Double {

@@ -1430,122 +1430,6 @@ struct MenuBarControllerTests {
         #expect(presenter.dismissCount == 1)
         #expect(monitor.cancelCount == 1)
     }
-
-    // MARK: - The item is shown pressed while its panel is open (spec 2026-12-15 P1c)
-
-    @Test func openingThePanelHighlightsTheItemAndEveryCloseReleasesIt() async throws {
-        // The panel closes by its own dismissal (Esc, Settings, Quit and the like).
-        do {
-            let factory = FakeStatusItemFactory()
-            let presenter = FakeMenuPanelPresenter()
-            let controller = makeMenuBarController(
-                configuration: ModuleConfiguration(defaults: freshMenuBarDefaults()),
-                snapshotStore: ProviderSnapshotStore(), loginCoordinator: testLoginCoordinator(),
-                statusItemFactory: factory, panelPresenter: presenter)
-            controller.openOverview()
-            let item = try #require(factory.created.first)
-            #expect(item.panelOpenCalls == [true])
-            presenter.dismiss()
-            #expect(item.panelOpenCalls == [true, false])
-        }
-        // The panel is closed by a click on the item itself.
-        do {
-            let factory = FakeStatusItemFactory()
-            let presenter = FakeMenuPanelPresenter()
-            let controller = makeMenuBarController(
-                configuration: ModuleConfiguration(defaults: freshMenuBarDefaults()),
-                snapshotStore: ProviderSnapshotStore(), loginCoordinator: testLoginCoordinator(),
-                statusItemFactory: factory, panelPresenter: presenter)
-            await controller.refresh()
-            let item = try #require(factory.created.first)
-            item.performAction()
-            #expect(await eventually { item.panelOpenCalls == [true] })
-            item.performAction()
-            #expect(await eventually { item.panelOpenCalls == [true, false] })
-        }
-        // The controller stops observing while the panel is open.
-        do {
-            let factory = FakeStatusItemFactory()
-            let controller = makeMenuBarController(
-                configuration: ModuleConfiguration(defaults: freshMenuBarDefaults()),
-                snapshotStore: ProviderSnapshotStore(), loginCoordinator: testLoginCoordinator(),
-                statusItemFactory: factory, panelPresenter: FakeMenuPanelPresenter())
-            controller.openOverview()
-            let item = try #require(factory.created.first)
-            controller.stopObserving()
-            #expect(item.panelOpenCalls == [true, false])
-        }
-        // A press elsewhere, seen by the global monitor.
-        do {
-            let factory = FakeStatusItemFactory()
-            let monitor = FakeGlobalMouseDownMonitor()
-            let controller = makeMenuBarController(
-                configuration: ModuleConfiguration(defaults: freshMenuBarDefaults()),
-                snapshotStore: ProviderSnapshotStore(), loginCoordinator: testLoginCoordinator(),
-                statusItemFactory: factory, globalMouseDownMonitor: monitor, panelPresenter: FakeMenuPanelPresenter())
-            controller.openOverview()
-            let item = try #require(factory.created.first)
-            await monitor.sendMouseDown()
-            #expect(item.panelOpenCalls == [true, false])
-        }
-    }
-
-    @Test func aFailedPresentationNeverHighlightsTheItem() async throws {
-        let factory = FakeStatusItemFactory()
-        let presenter = FakeMenuPanelPresenter(presentResult: false)
-        let controller = makeMenuBarController(
-            configuration: ModuleConfiguration(defaults: freshMenuBarDefaults()),
-            snapshotStore: ProviderSnapshotStore(), loginCoordinator: testLoginCoordinator(),
-            statusItemFactory: factory, panelPresenter: presenter)
-        await controller.refresh()
-        let item = try #require(factory.created.first)
-        item.performAction()
-        #expect(await eventually { presenter.presentCount == 1 })
-        for _ in 0..<10 { await Task.yield() }
-        #expect(item.panelOpenCalls.isEmpty)
-    }
-
-    @Test func theClickThatClosedThePanelDoesNotTouchTheHighlightAgain() async throws {
-        let factory = FakeStatusItemFactory()
-        let monitor = FakeGlobalMouseDownMonitor()
-        let presenter = FakeMenuPanelPresenter()
-        let controller = makeMenuBarController(
-            configuration: ModuleConfiguration(defaults: freshMenuBarDefaults()),
-            snapshotStore: ProviderSnapshotStore(), loginCoordinator: testLoginCoordinator(),
-            statusItemFactory: factory, globalMouseDownMonitor: monitor, panelPresenter: presenter)
-        let clock = FakeUptime()
-        controller.uptime = { clock.now }
-        await controller.refresh()
-        let item = try #require(factory.created.first)
-        item.performAction()
-        #expect(await eventually { presenter.presentCount == 1 })
-
-        // The press closes the panel; the item's action of the same click arrives inside the window.
-        await monitor.sendMouseDown(location: Self.pressAgainstTheTopEdge)
-        item.performAction()
-        for _ in 0..<10 { await Task.yield() }
-        #expect(presenter.presentCount == 1)
-        #expect(item.panelOpenCalls == [true, false])
-    }
-
-    @Test func theTemporaryLinkItemIsReleasedBeforeItIsRemoved() throws {
-        let factory = FakeStatusItemFactory()
-        let presenter = FakeMenuPanelPresenter()
-        let configuration = ModuleConfiguration(defaults: freshMenuBarDefaults())
-        configuration.overview = ModuleSettings(isEnabled: false, metric: .quotaRemaining)
-        let controller = makeMenuBarController(
-            configuration: configuration,
-            snapshotStore: ProviderSnapshotStore(), loginCoordinator: testLoginCoordinator(),
-            statusItemFactory: factory, panelPresenter: presenter)
-        controller.openOverview()
-        let temporary = try #require(factory.created.first)
-        #expect(temporary.panelOpenCalls == [true])
-        #expect(factory.removed.isEmpty)
-        presenter.dismiss()
-        #expect(temporary.panelOpenCalls == [true, false])
-        #expect(factory.removed.count == 1)
-        #expect(factory.panelOpenCallsAtRemoval == [[true, false]])
-    }
 }
 
 private func freshMenuBarDefaults() -> UserDefaults {
@@ -1696,8 +1580,6 @@ private func eventually(_ condition: @MainActor () -> Bool) async -> Bool {
 private final class FakeStatusItemFactory: StatusItemFactory {
     var created: [FakeStatusItemHandle] = []
     var removed: [FakeStatusItemHandle] = []
-    /// What each removed item had been told about its panel by the time it was removed.
-    var panelOpenCallsAtRemoval: [[Bool]] = []
     var nextPresentationAnchor: StatusItemPresentationAnchor? = FakeStatusItemHandle.literalAnchor
 
     func makeStatusItem() -> any StatusItemHandle {
@@ -1707,9 +1589,7 @@ private final class FakeStatusItemFactory: StatusItemFactory {
     }
 
     func removeStatusItem(_ statusItem: any StatusItemHandle) {
-        let handle = statusItem as! FakeStatusItemHandle
-        removed.append(handle)
-        panelOpenCallsAtRemoval.append(handle.panelOpenCalls)
+        removed.append(statusItem as! FakeStatusItemHandle)
     }
 }
 
@@ -1725,7 +1605,6 @@ private final class FakeStatusItemHandle: StatusItemHandle {
     var accessibilityLabel = ""
     var usesIconFallback = false
     private(set) var dashboardResults: [MenuBarDashboardRenderResult] = []
-    private(set) var panelOpenCalls: [Bool] = []
     var action: (@MainActor () -> Void)? {
         didSet { actionAssignmentCount += 1 }
     }
@@ -1741,10 +1620,6 @@ private final class FakeStatusItemHandle: StatusItemHandle {
 
     func presentationAnchor() -> StatusItemPresentationAnchor? {
         anchorForPresentation
-    }
-
-    func setPanelOpen(_ open: Bool) {
-        panelOpenCalls.append(open)
     }
 
     func presentDashboard(_ result: MenuBarDashboardRenderResult) {
