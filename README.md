@@ -37,10 +37,10 @@ brew install --cask taejunoh/tap/needlbar
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/menu-bar-dark.png" />
-  <img src="docs/images/readme/menu-bar-light.png" alt="Needlbar in the menu bar: CPU 21%, RAM 64% and 72% of Claude quota remaining" width="520" />
+  <img src="docs/images/readme/menu-bar-light.png" alt="Two menu bar setups: CPU, RAM and Claude quota; network speed, disk use and Claude quota" width="520" />
 </picture>
 
-*The menu bar shows up to three modules. Click it to open the dashboard.*
+*The menu bar shows up to three modules of your choice: CPU, RAM, disk, network, battery or AI quota. Click it to open the dashboard.*
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/widget-dark.png" />
