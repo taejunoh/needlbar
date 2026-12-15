@@ -432,3 +432,38 @@ private func crowdedConfiguration(providers: Set<ProviderID>) -> SystemMonitorCo
     )
     #expect(crowded.hoverHelp == nil)
 }
+
+@Test func theTextFallbackKeepsAIAtEveryCountAndCountsTheRest() {
+    let value = MenuBarDashboardRenderer.render(
+        snapshot: fixtureCombinedSnapshot(),
+        configuration: crowdedConfiguration(providers: [.claude]),
+        availableWidth: 240,
+        now: fixtureNow
+    )
+
+    // Compact then expanded at each count: 3, 2 and 1 modules shown.
+    #expect(value.textCandidates.count == 6)
+    for (index, omitted) in [3, 3, 4, 4, 5, 5].enumerated() {
+        let candidate = value.textCandidates[index]
+        #expect(candidate.hasSuffix("+\(omitted)"), "\(candidate)")
+        #expect(candidate.contains(index % 2 == 0 ? "CL" : "Claude"), "\(candidate)")
+    }
+}
+
+@Test @MainActor func anAIColumnWithNoProviderIsNamedAmongTheModulesLeftOut() {
+    let value = MenuBarDashboardRenderer.render(
+        snapshot: fixtureCombinedSnapshot(),
+        configuration: crowdedConfiguration(providers: []),
+        availableWidth: 240,
+        now: fixtureNow
+    )
+    #expect(value.moduleIDs == [.cpu, .memory, .disk])
+
+    let button = NSButton(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+    button.isBordered = false
+    let presenter = MenuBarDashboardButtonPresenter(button: button, width: { 240 }, setLength: { _ in })
+    presenter.present(value)
+
+    #expect(button.image != nil)
+    #expect(button.toolTip == "Not shown: Network, Battery, AI usage")
+}

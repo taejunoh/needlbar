@@ -354,8 +354,11 @@ showed a fresh, an aged, a restored and a since-reset percent as the same figure
   `QuotaFigureTexts` (app target) turns the figure into the words the dashboard row and Settings
   share.
 - **Menu bar.** A last-known figure is drawn at 55% strength inside the template image, with no
-  change of width. The tooltip, which is also the VoiceOver label, reads like "Claude 64%, last
-  known, checked 14:05", or "Claude —, awaiting fresh reading" after every shown limit has reset.
+  change of width. The hover help reads like "Claude 64%, last known, checked 14:05", or
+  "Claude —, awaiting fresh reading" after every shown limit has reset. It is not the VoiceOver
+  label: the label is the separate full tooltip text, which lists every module (2026-12-15: the hover
+  help also gains a "Not shown: …" line naming what the two-line image leaves out, only when
+  something is left out).
   The rare plain-text title marks the figure with a trailing "?".
 - **Dashboard.** The Codex row says **Last known** in place of "Quota remaining", with **Last
   checked** and the time. Both rows gain an **Awaiting fresh reading** line under the caption, with

@@ -26,11 +26,14 @@ private func readProjectionBytes(at url: URL) throws -> Data {
 struct OverviewEntry: TimelineEntry {
     let date: Date
     let projection: WidgetProjection?
+    /// WidgetKit's redacted placeholder keeps the two-column shape; only a real missing
+    /// projection shows the empty state.
+    var isPlaceholder = false
 }
 
 struct OverviewProvider: TimelineProvider {
     func placeholder(in context: Context) -> OverviewEntry {
-        .init(date: .now, projection: nil)
+        .init(date: .now, projection: nil, isPlaceholder: true)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (OverviewEntry) -> Void) {
@@ -77,7 +80,8 @@ struct OverviewWidgetView: View {
 
     var body: some View {
         Group {
-            if let empty = WidgetPresentation.emptyState(entry.projection, now: entry.date) {
+            if !entry.isPlaceholder,
+               let empty = WidgetPresentation.emptyState(entry.projection, now: entry.date) {
                 emptyView(empty)
             } else {
                 overview

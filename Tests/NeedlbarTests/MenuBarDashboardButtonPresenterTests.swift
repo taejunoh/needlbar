@@ -326,6 +326,29 @@ struct MenuBarDashboardButtonPresenterTests {
         #expect(button.assignedToolTips == [nil, help])
     }
 
+    @Test func nothingHiddenMeansNoHiddenLineEvenWithAProviderTheAIColumnLeavesOut() throws {
+        let button = RecordingToolTipButton(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+        button.isBordered = false
+        let presenter = MenuBarDashboardButtonPresenter(button: button, width: { 240 }, setLength: { _ in })
+
+        presenter.present(shownResult(providerNames: ["Codex"]))
+
+        #expect(button.image != nil)
+        #expect(button.toolTip == nil)
+    }
+
+    @Test func nothingHiddenWithALastKnownQuotaShowsTheQuotaPhraseAlone() throws {
+        let button = RecordingToolTipButton(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+        button.isBordered = false
+        let presenter = MenuBarDashboardButtonPresenter(button: button, width: { 240 }, setLength: { _ in })
+        let help = "Claude 64%, last known, checked 2:05 PM"
+
+        presenter.present(shownResult(hoverHelp: help, providerNames: ["Codex"]))
+
+        #expect(button.image != nil)
+        #expect(button.toolTip == help)
+    }
+
     @Test func theHoverHelpTextJoinsTheQuotaPhraseAndTheHiddenNames() {
         #expect(MenuBarHoverHelp.text(quotaHelp: nil, hiddenModules: [], hiddenProviderNames: []) == nil)
         #expect(MenuBarHoverHelp.text(quotaHelp: "Claude 64%", hiddenModules: [], hiddenProviderNames: []) == "Claude 64%")
@@ -335,6 +358,29 @@ struct MenuBarDashboardButtonPresenterTests {
         #expect(MenuBarHoverHelp.text(
             quotaHelp: "Claude 64%", hiddenModules: [.disk], hiddenProviderNames: ["Codex"]
         ) == "Claude 64%\nNot shown: Disk, Codex")
+    }
+
+    /// CPU, RAM and AI, all three shown: nothing is left out of the image.
+    private func shownResult(
+        hoverHelp: String? = nil,
+        providerNames: [String] = []
+    ) -> MenuBarDashboardRenderResult {
+        let samples = ["100%", "—"]
+        return .init(
+            layout: .compact,
+            title: "CPU 24%",
+            moduleIDs: [.cpu, .memory, .ai],
+            tooltip: "CPU 24%",
+            hoverHelp: hoverHelp,
+            overflowProviderNames: providerNames,
+            segments: [
+                .init(.cpu, label: "CPU", primary: .init("24%", samples: samples)),
+                .init(.memory, label: "RAM", primary: .init("40%", samples: samples)),
+                .init(.ai, label: "Claude", primary: .init("64%", samples: samples),
+                      compactLabel: "CL", isKeptWhenCrowded: true),
+            ],
+            textCandidates: ["CPU 24%"]
+        )
     }
 
     /// CPU, RAM, Disk, Network and AI (kept when crowded): the image shows CPU, RAM and AI.

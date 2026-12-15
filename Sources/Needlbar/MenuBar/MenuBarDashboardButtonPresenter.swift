@@ -108,10 +108,14 @@ final class MenuBarDashboardButtonPresenter {
             setLength(length)
             button.layoutSubtreeIfNeeded()
             if validate(image), imageValidationOverride?(image) ?? true {
+                // The hidden line appears only when a module is hidden: with nothing hidden the
+                // help is the quota phrase alone, as before.
+                let hiddenModules = result.segments.map(\.moduleID).filter { !layout.moduleIDs.contains($0) }
                 applyHoverHelp(MenuBarHoverHelp.text(
                     quotaHelp: result.hoverHelp,
-                    hiddenModules: result.segments.map(\.moduleID).filter { !layout.moduleIDs.contains($0) },
-                    hiddenProviderNames: layout.moduleIDs.contains(.ai) ? result.overflowProviderNames : []
+                    hiddenModules: hiddenModules,
+                    hiddenProviderNames: !hiddenModules.isEmpty && layout.moduleIDs.contains(.ai)
+                        ? result.overflowProviderNames : []
                 ))
                 cachedKey = Key(result: result, geometry: normalized(readGeometry()))
                 return

@@ -139,7 +139,9 @@ titles or errors, **Quota unavailable** instead of zero, and the fixed tap URL.
   menu bar, and it still says **Low** or **Critical** when its percent is under 20 or 10, so
   the level does not rest on a dimmed colour. The spoken label reads
   `…, last known, checked <time>`. A reading past its reset, or one that stopped updating,
-  stays dimmed without a level word, as before. "Last checked" is no longer widget copy.
+  stays dimmed without a level word, as before. "Last checked" is no longer the visible caption of a
+  stale reading; VoiceOver still speaks "last checked" in the plan-usage state ("not updating,
+  sign in to Claude Code, last checked <time>").
 - **Empty state.** With no projection, or with both quota columns unavailable and no Today
   footer, the widget shows one block instead of the columns: the title **Nothing to show yet**
   and the line `Open Needlbar to check your AI quota.`, spoken as one element. One unavailable

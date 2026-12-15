@@ -269,9 +269,7 @@ public enum MenuBarDashboardRenderer {
                 primary: .init(percentage(snapshot.system?.battery.level), samples: percentSamples)
             )
         case .ai:
-            let providers = configuration.aiOrder.filter {
-                (configuration.ai[$0] ?? .defaults(for: $0)).menuBarVisible
-            }
+            let providers = visibleAIProviders(configuration)
             guard let provider = providers.first else {
                 return .init(id, label: "AI", primary: .init("—", samples: percentSamples))
             }
@@ -445,7 +443,7 @@ public enum MenuBarDashboardRenderer {
         style: QuotaStyle,
         time: QuotaTime
     ) -> String {
-        let providers = configuration.aiOrder.filter { (configuration.ai[$0] ?? .defaults(for: $0)).menuBarVisible }
+        let providers = visibleAIProviders(configuration)
         let values = providers.prefix(compact ? 1 : providers.count).compactMap { provider -> String? in
             let preference = configuration.ai[provider] ?? .defaults(for: provider)
             let providerSnapshot = snapshot.providers.first { $0.provider == provider }

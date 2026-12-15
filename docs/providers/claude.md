@@ -195,3 +195,5 @@ even when a status-line reading is newer, because the widget shows only `/usage`
 renames `usage_report`, runs would show this state instead of a changed format; the distinct origin
 keeps that visible in the log. The output of an API-key or usage-billed account has not been
 observed.
+
+With Codex also unavailable and nothing used today, the widget shows its empty state ("Nothing to show yet. Open Needlbar to check your AI quota.") instead of two empty columns (2026-12-15).
