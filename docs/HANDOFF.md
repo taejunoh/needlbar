@@ -14,6 +14,10 @@ v0.3.10 to v0.3.14.
 This is a documentation handoff, not a new product approval or a claim of
 fresh installation/runtime verification.
 
+**In preparation (2026-12-15):** v0.3.17 build 20, with PRs #92 to #94: the design-review fixes, the
+app icon and glyph, and the brand page. See the 2026-12-15 `docs/STATUS.md` entry. Next step:
+`docs/RELEASING.md`, step 2, once the preparation PR is merged.
+
 **Install location (2026-12-09):** the canonical local install is `/Applications/Needlbar.app`.
 It moved from `needlbar-runtime/latest/Needlbar.app` because Spotlight's Search Privacy list
 excludes `~/Developer`, so an app under it is not indexed and the widget plug-in is not found
