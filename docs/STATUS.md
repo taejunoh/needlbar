@@ -1,5 +1,57 @@
 # Needlbar Development Status
 
+## 2026-12-15 Native panel behaviour (branch claude/panel-polish, not released)
+
+Spec: PR 2 section 2 of the 2026-12 UI review. Nothing here is released or installed, and nothing
+below has been hand-checked yet.
+
+Items by P-number
+- P1 panel surface: one `.popover` material under one window-colour tint at 0.85 (was a
+  material plus a second material plus 0.94), the window shadow on, and a stretchable rounded
+  `maskImage` so the shadow follows the corners. `invalidateShadow()` after each `setFrame`
+  (not needed on macOS 27, kept for 14 and 15, which could not be measured). AppKit turns
+  `masksToBounds` on itself when the corner radius is set; the spec's "masksToBounds is false"
+  assertion was dropped for that reason.
+- P1c status item highlight while the panel is open (`setPanelOpen`, re-asserted in the default
+  run-loop mode). Gated: keep only if hand checks 6 and 7 pass; otherwise revert its commit
+  and record "status item highlight: no effect on the remotely hosted menu bar, deferred".
+- P2 menu bar: AI keeps its place when more than three modules are on (only when a provider is
+  shown on the menu bar), and the hover help adds "Not shown: <names>" only when a module is
+  hidden. Settings sentence updated. No saved or default order changes.
+- P3a click target on the Quota details and Additional addresses labels; P3b footer buttons
+  as 24 pt targets with hover and pressed backgrounds.
+- P4 widget: last-known reading dimmed with "Last known · <time>" and its level word kept; empty
+  state "Nothing to show yet" (not for WidgetKit's redacted placeholder).
+- P5 VoiceOver: section titles and Settings titles are headings; the per-core bars are one
+  "CPU cores" image with a summary value.
+- P6 window copy: install notice duplicate-case wording and sentence-case buttons; onboarding
+  text split into three paragraphs with the same words.
+
+Tests: `make test` exit 0 on this branch (Swift: 704 tests in 59 suites, plus the widget,
+package, notarize, release-tools, clean-dist and app-icon scripts). `make widget-extension-test`
+exit 0. Run on macOS 27.2 only; the macOS 15 runner and macOS 14 have not run it. The
+AXHeading and AXImage role assertions were measured on macOS 27 only.
+
+Hand checks still to do (spec "Hand checks on the installed app", needs the user's OK)
+1. Panel: shadow on all four sides, round at the corners, no square notch, one hairline edge, in
+   light and dark; status and caption text readable over a white window (dark mode) and over a
+   black window (light mode); Quota details open and close leaves no shadow behind; Esc, item
+   click, outside click, Cmd-W, Cmd-comma and Cmd-Q still work and keyboard focus returns to the
+   previous app; Reduce Transparency and Increase Contrast stay legible.
+2. Highlight (the gate): the item is highlighted while the panel is open, including after a slow
+   press and release, and clears after Esc, an outside click, a click on the item, Cmd-W,
+   Settings, and a click in another app.
+3. Menu bar: a fourth and fifth module with AI last keeps AI and "+N"; the "Not shown" tip appears
+   once and does not follow the pointer through three refreshes, also while a quota figure is
+   last known; with every provider hidden the first three modules show.
+4. Click targets and VoiceOver: label and empty row toggle once, chevron once, for Quota details
+   and Additional addresses; footer hover, pressed and Tab focus; headings navigation and the
+   CPU cores stop.
+5. Widget: more than 20 minutes after a Claude check the figure and bar are dimmed with
+   "Last known · <time>" and the Low or Critical mark stays; check once in the tinted style.
+Not checkable on this Mac, covered by tests only: the widget empty state, the install notice and
+the onboarding window.
+
 ## 2026-12-15 v0.3.17 public artifact verified
 
 The independent tagged Release run `49536683425` (push of tag `v0.3.17`)
