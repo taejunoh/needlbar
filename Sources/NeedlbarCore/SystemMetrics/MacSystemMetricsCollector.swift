@@ -391,15 +391,15 @@ public actor MacSystemMetricsCollector: SystemMetricsCollecting {
     )
     guard battery != 0 else { return nil }
     defer { IOObjectRelease(battery) }
-    let fullCharge = IORegistryEntryCreateCFProperty(
-      battery, "AppleRawMaxCapacity" as CFString, kCFAllocatorDefault, 0
-    )?.takeRetainedValue() as? NSNumber
-    let design = IORegistryEntryCreateCFProperty(
-      battery, "DesignCapacity" as CFString, kCFAllocatorDefault, 0
-    )?.takeRetainedValue() as? NSNumber
+    // The whole property table, because on macOS 27.2 the capacities moved into `BatteryData`.
+    var table: Unmanaged<CFMutableDictionary>?
+    guard IORegistryEntryCreateCFProperties(battery, &table, kCFAllocatorDefault, 0) == KERN_SUCCESS,
+      let properties = table?.takeRetainedValue() as? [String: Any]
+    else { return nil }
+    let capacities = SystemMetricConversions.batteryCapacities(from: properties)
     return SystemMetricConversions.batteryHealth(
-      fullChargeCapacity: fullCharge?.uint64Value,
-      designCapacity: design?.uint64Value
+      fullChargeCapacity: capacities.fullCharge,
+      designCapacity: capacities.design
     )
   }
 

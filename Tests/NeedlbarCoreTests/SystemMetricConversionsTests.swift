@@ -85,6 +85,80 @@ import Testing
   #expect(SystemMetricConversions.batteryHealth(fullChargeCapacity: 1_200, designCapacity: 1_000)?.value == 100)
 }
 
+// MARK: Battery capacities (spec 2026-12-15, section 8.3)
+
+@Test func batteryCapacitiesReadTheOldTopLevelLayout() {
+  let capacities = SystemMetricConversions.batteryCapacities(from: [
+    "AppleRawMaxCapacity": 5_814,
+    "DesignCapacity": 6_249,
+  ])
+  #expect(capacities.fullCharge == 5_814)
+  #expect(capacities.design == 6_249)
+}
+
+@Test func batteryCapacitiesReadTheNestedLayoutAndPreferNominalChargeCapacity() {
+  // The values measured on macOS 27.2.1: nominal gives 5610 / 6249 = 90%, raw gives 87%.
+  let nested: [String: Any] = [
+    "BatteryData": [
+      "AppleRawMaxCapacity": 5_469,
+      "DesignCapacity": 6_249,
+      "NominalChargeCapacity": 5_610,
+    ] as [String: Any]
+  ]
+  let capacities = SystemMetricConversions.batteryCapacities(from: nested)
+  #expect(capacities.fullCharge == 5_610)
+  #expect(capacities.design == 6_249)
+  let health = SystemMetricConversions.batteryHealth(
+    fullChargeCapacity: capacities.fullCharge, designCapacity: capacities.design)
+  #expect(health.map { Int($0.value.rounded()) } == 90)
+}
+
+@Test func batteryCapacitiesFallBackToTheRawCapacityWithoutNominal() {
+  let nested: [String: Any] = [
+    "BatteryData": ["AppleRawMaxCapacity": 5_469, "DesignCapacity": 6_249] as [String: Any]
+  ]
+  let capacities = SystemMetricConversions.batteryCapacities(from: nested)
+  #expect(capacities.fullCharge == 5_469)
+  #expect(capacities.design == 6_249)
+}
+
+@Test func batteryCapacitiesReadEachKeyAtTheTopLevelBeforeTheNestedTable() {
+  // A key found at the top level wins over the same key inside BatteryData, and a key missing
+  // there is still found inside it: design at the top, the rest nested.
+  let mixed: [String: Any] = [
+    "DesignCapacity": 6_000,
+    "NominalChargeCapacity": NSNumber(value: 5_400),
+    "BatteryData": [
+      "DesignCapacity": 6_249, "NominalChargeCapacity": 5_610, "AppleRawMaxCapacity": 5_469,
+    ] as [String: Any],
+  ]
+  let capacities = SystemMetricConversions.batteryCapacities(from: mixed)
+  #expect(capacities.fullCharge == 5_400)
+  #expect(capacities.design == 6_000)
+
+  let nestedNominalOnly: [String: Any] = [
+    "AppleRawMaxCapacity": 5_469,
+    "BatteryData": ["NominalChargeCapacity": 5_610] as [String: Any],
+  ]
+  #expect(SystemMetricConversions.batteryCapacities(from: nestedNominalOnly).fullCharge == 5_610)
+}
+
+@Test func batteryCapacitiesFindNothingWhenTheTableHasNoCapacities() {
+  let capacities = SystemMetricConversions.batteryCapacities(from: ["CurrentCapacity": 100])
+  #expect(capacities.fullCharge == nil)
+  #expect(capacities.design == nil)
+  #expect(SystemMetricConversions.batteryCapacities(from: [:]).fullCharge == nil)
+}
+
+@Test func aDesignCapacityOfZeroGivesNoHealth() {
+  let capacities = SystemMetricConversions.batteryCapacities(from: [
+    "NominalChargeCapacity": 5_610, "DesignCapacity": 0,
+  ])
+  #expect(capacities.design == 0)
+  #expect(SystemMetricConversions.batteryHealth(
+    fullChargeCapacity: capacities.fullCharge, designCapacity: capacities.design) == nil)
+}
+
 @Test func localAddressesPutThePrimaryInterfaceAndIPv4First() {
   let ordered = SystemMetricConversions.orderedLocalAddresses(
     [
