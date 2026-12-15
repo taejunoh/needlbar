@@ -5,7 +5,7 @@ import Testing
 // Where the app runs from: the classifier, the once-per-location rule, the copy
 // and the controller, driven through a fake presenter. No window is built here and
 // nothing touches the real filesystem or terminates the test process.
-@Suite("InstallLocation", .serialized, .timeLimit(.minutes(1)))
+@Suite("InstallLocation", .serialized, .mainActorHangGuard)
 @MainActor
 struct InstallLocationTests {
     private static let home = URL(fileURLWithPath: "/Users/tester")

@@ -7,7 +7,7 @@ import Testing
 
 // What Gemini looks like on screen: usage only, with nothing to sign in to, no quota and
 // no link. Design: 2026-12-03-gemini-provider-design.md. Everything is synthetic.
-@Suite(.serialized, .timeLimit(.minutes(1)))
+@Suite(.serialized, .mainActorHangGuard)
 @MainActor
 struct GeminiRowTests {
     private static let now = Date(timeIntervalSince1970: 1_800_000_000)

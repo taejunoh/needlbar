@@ -242,7 +242,7 @@ extension AccessibilityHostedView {
     }
 }
 
-@Suite(.serialized, .timeLimit(.minutes(1)))
+@Suite(.serialized, .mainActorHangGuard)
 @MainActor
 struct ClaudeCaptionViewTests {
     typealias Fixtures = ClaudeRowPlacementTests

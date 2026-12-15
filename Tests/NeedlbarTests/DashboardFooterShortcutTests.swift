@@ -5,7 +5,7 @@ import Testing
 
 /// The footer's keys, sent to the hosted dashboard as real ⌘-key events: ⌘, opens
 /// Settings and ⌘Q quits, and neither key does the other's job.
-@Suite(.serialized, .timeLimit(.minutes(1)))
+@Suite(.serialized, .mainActorHangGuard)
 @MainActor
 struct DashboardFooterShortcutTests {
     private final class Counts {
