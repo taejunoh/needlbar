@@ -1,7 +1,7 @@
 # Dashboard and Settings redesign ("Instrument rows")
 
-Date: 2026-12-15. Status: direction approved; this document awaits approval. Approval authorizes an
-implementation plan only. Nothing is built yet. Code references are to main at `1e29739`.
+Date: 2026-12-15. Status: approved, built in the order of section 8. Code references are to
+main at `1e29739`.
 Mockups: `docs/design/2026-12-dashboard-directions/mockups.html` (A1 to A6, S1 to S3). The two
 directions not chosen are in that folder's README.
 
