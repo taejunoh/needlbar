@@ -104,6 +104,10 @@ public struct WidgetQuotaColumn: Equatable, Sendable {
     /// `nil` means no colour.
     public let level: WidgetRemainingLevel?
     public let isDimmed: Bool
+    /// Whether the column says its level in words. `false` for a reading that cannot
+    /// say how much is left now (past its reset, or no longer updating); a last-known
+    /// reading is dimmed but still shows it.
+    public let showsLevel: Bool
     public let detail: String
     /// A shorter caption for when `detail` does not fit at full size. `nil` when the
     /// caption has no shorter form.
@@ -113,10 +117,10 @@ public struct WidgetQuotaColumn: Equatable, Sendable {
     public let accessibilityLabel: String
 
     /// `Low` or `Critical`, so the level never rests on colour alone. `nil` when the level
-    /// is normal, there is no figure, or the reading is dimmed (a reading past its reset
-    /// must not say `Critical`).
+    /// is normal, there is no figure, or the column does not show a level (a reading past
+    /// its reset must not say `Critical`).
     public var levelText: String? {
-        guard !isDimmed else { return nil }
+        guard showsLevel else { return nil }
         switch level {
         case .low: return "Low"
         case .critical: return "Critical"
@@ -130,6 +134,7 @@ public struct WidgetQuotaColumn: Equatable, Sendable {
         fraction: Double?,
         level: WidgetRemainingLevel?,
         isDimmed: Bool,
+        showsLevel: Bool = true,
         detail: String,
         compactDetail: String? = nil,
         fable: WidgetFableText? = nil,
@@ -140,6 +145,7 @@ public struct WidgetQuotaColumn: Equatable, Sendable {
         self.fraction = fraction
         self.level = level
         self.isDimmed = isDimmed
+        self.showsLevel = showsLevel
         self.detail = detail
         self.compactDetail = compactDetail
         self.fable = fable
@@ -150,6 +156,13 @@ public struct WidgetQuotaColumn: Equatable, Sendable {
 public struct WidgetTodayFooter: Equatable, Sendable {
     public let tokens: String
     public let cost: String
+}
+
+/// What the widget draws in place of its columns when it has nothing to show.
+public struct WidgetEmptyState: Equatable, Sendable {
+    public let title: String
+    public let message: String
+    public let accessibilityLabel: String
 }
 
 public enum WidgetPresentation {
@@ -295,6 +308,7 @@ public enum WidgetPresentation {
         let spokenDetail: String
         var compactDetail: String?
         var isDimmed = false
+        var showsLevel = true
         switch quotaStatus(row, now: now) {
         case .unavailable:
             return unavailableColumn(title: title)
@@ -311,11 +325,13 @@ public enum WidgetPresentation {
         case .stale(let value, let checkedAt):
             headline = value
             let time = lastCheckedTime(checkedAt, now: now, calendar: calendar, locale: locale)
-            detail = "Last checked \(time)"
-            spokenDetail = "last checked \(time)"
+            isDimmed = true
+            detail = "Last known · \(time)"
+            spokenDetail = "last known, checked \(time)"
         case .planUsageUnavailable(let value, let checkedAt):
             headline = value
             isDimmed = true
+            showsLevel = false
             let time = lastCheckedTime(checkedAt, now: now, calendar: calendar, locale: locale)
             detail = "Sign in to Claude Code · \(time)"
             compactDetail = "Sign in to Claude Code"
@@ -323,6 +339,7 @@ public enum WidgetPresentation {
         case .awaitingFreshReading(let value):
             headline = value
             isDimmed = true
+            showsLevel = false
             detail = "Awaiting fresh reading"
             spokenDetail = "awaiting fresh reading"
         }
@@ -335,9 +352,9 @@ public enum WidgetPresentation {
         let fable = provider == .claude ? fableReadout(row?.fable, now: now) : nil
         let level = remainingLevel(percent: percent)
         let spokenLevel: String
-        switch (isDimmed, level) {
-        case (false, .low): spokenLevel = ", low"
-        case (false, .critical): spokenLevel = ", critical"
+        switch (showsLevel, level) {
+        case (true, .low): spokenLevel = ", low"
+        case (true, .critical): spokenLevel = ", critical"
         default: spokenLevel = ""
         }
         return WidgetQuotaColumn(
@@ -346,12 +363,35 @@ public enum WidgetPresentation {
             fraction: min(max(headline.remainingPercent, 0), 100) / 100,
             level: level,
             isDimmed: isDimmed,
+            showsLevel: showsLevel,
             detail: detail,
             compactDetail: compactDetail,
             fable: fable?.text,
             accessibilityLabel: "\(title), \(percent) percent remaining\(spokenLevel), \(spokenDetail)"
                 + (fable.map { ", \($0.spoken)" } ?? "")
         )
+    }
+
+    /// The widget's empty state, or `nil` when it has something to show. Empty means no
+    /// projection, or both quota columns unavailable and no usage footer. One unavailable
+    /// column beside a live one, or a footer with usage, keeps the normal layout.
+    public static func emptyState(_ projection: WidgetProjection?, now: Date) -> WidgetEmptyState? {
+        let title = "Nothing to show yet"
+        let message = "Open Needlbar to check your AI quota."
+        let state = WidgetEmptyState(
+            title: title,
+            message: message,
+            accessibilityLabel: "Needlbar. \(title). \(message)"
+        )
+        guard let projection else { return state }
+        func isUnavailable(_ provider: WidgetProvider) -> Bool {
+            let row = projection.quotaRows.first { $0.provider == provider }
+            if case .unavailable = quotaStatus(row, now: now) { return true }
+            return false
+        }
+        guard isUnavailable(.claude), isUnavailable(.codex),
+              todayFooter(projection, now: now) == nil else { return nil }
+        return state
     }
 
     /// The Fable text and its spoken form. They depend only on Fable's own value and reset;

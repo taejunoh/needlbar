@@ -323,7 +323,7 @@ reading within milliseconds.
   unknown provider or window, and a time in the future are dropped.
 - **Shown.** Claude: **Last known** in the popover, dashboard and Settings, even for a reading a
   minute old. Codex: the **Stale** label until its startup check (*superseded 2026-11-30:*
-  **Last known** with its checked time beside it; see the next section). Widget: "Last checked", then
+  **Last known** with its checked time beside it; see the next section). Widget: the reading dimmed as "Last known" with its checked time, then
   "Awaiting fresh reading" after the reset, and "Sign in to Claude Code" after a signed-out check.
   Export: state `stale`. Alerts ignore it. The Claude schedule treats a restored reset like any
   shown reset, and while automatic checks are off nothing runs. No age limit (user decision,

@@ -76,6 +76,30 @@ struct OverviewWidgetView: View {
     }
 
     var body: some View {
+        Group {
+            if let empty = WidgetPresentation.emptyState(entry.projection, now: entry.date) {
+                emptyView(empty)
+            } else {
+                overview
+            }
+        }
+        .widgetURL(URL(string: "needlbar://overview"))
+    }
+
+    private func emptyView(_ empty: WidgetEmptyState) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(empty.title)
+                .font(.headline)
+            Text(empty.message)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(empty.accessibilityLabel)
+    }
+
+    private var overview: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 14) {
                 QuotaColumnView(column: column(.claude))
@@ -94,7 +118,6 @@ struct OverviewWidgetView: View {
                 .accessibilityElement(children: .combine)
             }
         }
-        .widgetURL(URL(string: "needlbar://overview"))
     }
 }
 

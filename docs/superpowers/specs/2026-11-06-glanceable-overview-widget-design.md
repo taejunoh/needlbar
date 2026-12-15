@@ -131,3 +131,16 @@ gains a dated note: the title's freshness indicator and the fixed Cursor row are
 today summary shows no completeness word, and stale rows show **Last checked** instead of a
 separate freshness line. Its other rules stand: the headline selection, fixed labels, no raw
 titles or errors, **Quota unavailable** instead of zero, and the fixed tap URL.
+
+## 9. Amendment (2026-12-15)
+
+- **Stale row.** The Stale row in §4 becomes: large figure `percent, dimmed, level word kept`,
+  small line `Last known · <time>`. A last-known reading is dimmed like the Claude figure in the
+  menu bar, and it still says **Low** or **Critical** when its percent is under 20 or 10, so
+  the level does not rest on a dimmed colour. The spoken label reads
+  `…, last known, checked <time>`. A reading past its reset, or one that stopped updating,
+  stays dimmed without a level word, as before. "Last checked" is no longer widget copy.
+- **Empty state.** With no projection, or with both quota columns unavailable and no Today
+  footer, the widget shows one block instead of the columns: the title **Nothing to show yet**
+  and the line `Open Needlbar to check your AI quota.`, spoken as one element. One unavailable
+  column beside a live one keeps the layout above. A click still opens the app.
