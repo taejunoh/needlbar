@@ -1,6 +1,21 @@
 # Needlbar Development Status
 
-## 2026-12-14 App icon and menu-bar glyph (branch claude/app-icon, not released)
+## 2026-12-15 v0.3.17 release preparation (not released)
+
+- **Version.** 0.3.17 build 20 in both Info.plist files, because build 19 is public.
+  `.github/workflows/release.yml` selects `docs/releases/v0.3.17.md`, and the release metadata
+  contract test is now `test_v0317_release_metadata_contract`; the v0.3.16 one runs on a fixture.
+- **Scope.** What merged since v0.3.16: the design-review fixes (PR #92), the app icon and glyph
+  (PR #93), the brand page (PR #94), and release tooling that does not ship in the app (PRs #90, #91).
+- **Notes and docs.** The release notes are for upgraders from v0.3.16. The README has a
+  **New in v0.3.17** section, and the README and `docs/providers/claude.md` now say that the age and
+  the failure reason are on the Claude row. Download links stay on v0.3.16 until the public-record change.
+- **Not checked by hand:** Dark, Tinted and Clear icon styles as macOS draws them, the icon in
+  notifications and the widget gallery, the menu-bar glyph with all modules hidden, the widget's Low
+  and Critical marks, VoiceOver and Reduce Motion.
+- Nothing was tagged or released by this change.
+
+## 2026-12-14 App icon and menu-bar glyph (merged, PR #93)
 
 - New app icon (D1, cobalt tile with a gauge arc and needle) from `Resources/AppIcon/AppIcon.icon`.
   `Assets.car` and `AppIcon.icns` are committed; `package-app.sh` and `package-acceptance-app.sh`
@@ -14,7 +29,7 @@
   gallery, and the menu bar with all modules hidden.
 - Brand meaning, colours, usage rules and the decision record are in `docs/brand.md`.
 
-## 2026-12-14 Design review fixes (branch claude/design-review-fixes, not released)
+## 2026-12-14 Design review fixes (merged, PR #92)
 
 - **F1** Warning and error text use fixed accessible colours with a symbol (`StatusText`); error is only for a failed user action.
 - **F2** The widget marks low and critical quota with a word and symbol, drops provider accents, and speaks the level right after the percent.

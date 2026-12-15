@@ -89,8 +89,9 @@ reading wins regardless of source, and no source invents a value.
   reading**, with the window's name in front when the other window still shows. A reading taken at
   or after its reset time is kept. Fable keeps its own value and is never the figure.
 - **The dashboard row (since 2026-12-01):** while Claude's metric is Remaining and
-  the reading is current, the row is three lines: the figure, "Quota remaining" with "Fable" and
-  its percent at the right, and **Quota details**. Inside the details, under the source, the
+  the reading is current, the row is three lines: the figure, "Quota remaining" with the reading's
+  age (since v0.3.17, for example "· 12m ago") and with "Fable" and its percent at the right, and
+  **Quota details**. Inside the details, under the source, the
   checked time and Fable's reset, are **Check now**, a **View Claude usage** link and the optional
   Claude API link. **Check now** is on the row instead while automatic checks are off, while the
   last run left a failure reason, and while there is no reading; a reading that has only aged past
@@ -99,6 +100,10 @@ reading wins regardless of source, and no source invents a value.
   otherwise, so there are never two (with the details closed and a current reading, none is visible). Fable takes a line of its own, in its earlier form,
   when it carries a reason of its own or when only one of Fable and the figure is last known, and
   also when the caption is too long to share the line. The row for any other metric is unchanged.
+  Since v0.3.17, **Check now** reads **Checking…** and is disabled while a run is in flight, and the
+  failure reason and its recovery line are on the row: under the caption with a reading, or as the
+  caption without one. With no reading and no reason the caption is "Awaiting fresh reading",
+  "Not checked yet" or "No current reading".
 - **After a restart (since 2026-11-30):** the last successful reading is kept in a
   private local file and shown at once as **Last known** with its original checked time, however
   recent it is, until the next run succeeds. It has no maximum age. A newer status-line reading
