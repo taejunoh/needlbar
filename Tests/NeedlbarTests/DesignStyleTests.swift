@@ -196,6 +196,20 @@ struct DesignStyleTests {
         #expect(abs(withoutFill.b - withoutFill.r) <= 2, "series 2 pixel \(withoutFill)")
     }
 
+    @Test func aPeakAtTheTopEdgeIsDrawnWholeInsideThePlot() throws {
+        // A 40 pt plot keeps its lines 3 pt in from the top and bottom, so the 1.5 pt line of a
+        // sample at the maximum is not cut in half by the edge.
+        #expect(RecentTrendChart.verticalInset(height: 40) == 3)
+        #expect(RecentTrendChart.verticalInset(height: 28) == 3)
+        #expect(RecentTrendChart.verticalInset(height: 14) == 2)
+        let bitmap = try Self.chart(Array(repeating: (10, nil), count: 5))
+        let aboveTheLine = try Self.darkest(bitmap, x: 50, rows: 0...1)
+        let atTheLine = try Self.darkest(bitmap, x: 50, rows: 2...4)
+        // The plot is nearly white (243); the cobalt line has a low red channel.
+        #expect(aboveTheLine > 230, "rows 0 to 1 are \(aboveTheLine)")
+        #expect(atTheLine < 150, "rows 2 to 4 are \(atTheLine)")
+    }
+
     @Test func theTwoSeriesDifferInFormAsWellAsColour() {
         let first = TrendSeriesStyle.first
         let second = TrendSeriesStyle.second

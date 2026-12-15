@@ -836,7 +836,7 @@ import NeedlbarWidgetSupport
     }
 }
 
-@Test @MainActor func everyDashboardSectionTitleIsAHeadingAndTheCoresAreOneImage() throws {
+@Test @MainActor func theDashboardHasTwoZoneHeadingsAndEachSystemRowIsOneElement() throws {
     var configuration = SystemMonitorConfiguration()
     configuration.visibleModules = Set(MonitorModuleID.allCases)
     let perCore = [10.0, 20, 30, 40].map { MetricPercentage($0)! }
@@ -844,14 +844,17 @@ import NeedlbarWidgetSupport
         snapshot: dashboardFixtureSnapshot(perCoreUsage: perCore), configuration: configuration)
     let view = SystemDashboardPopoverView(model: model, layout: SystemDashboardPopoverLayout(height: 2_000))
     try AccessibilityHostedView(view) { hosted in
+        // "Needlbar", then the two headings that have no visible label (spec section 7).
         let headings = hosted.items.filter { $0.role == "AXHeading" }.map(\.label)
-        for title in ["Needlbar", "CPU", "RAM", "Disk", "Network", "Battery", "AI usage"] {
-            #expect(headings.contains(title), "\(title) is not a heading: \(headings)")
+        #expect(headings == ["Needlbar", "AI quota", "System"], "\(headings)")
+        // One element per system row, carrying the summary the old cores image carried.
+        for title in ["CPU", "RAM", "Disk", "Network", "Battery"] {
+            let rows = hosted.items.filter { $0.label == title }
+            #expect(rows.count == 1, "\(title): \(rows)")
         }
-        let cores = hosted.items.filter { $0.label == "CPU cores" }
-        #expect(cores.count == 1, "\(cores)")
-        #expect(cores.first?.role == "AXImage", "\(cores)")
-        #expect(cores.first?.value == PerCoreActivitySummary.value([10, 20, 30, 40]), "\(cores)")
+        let cpu = try #require(hosted.items.first { $0.label == "CPU" })
+        #expect(cpu.value == "24 percent. \(PerCoreActivitySummary.value([10, 20, 30, 40]))", "\(cpu)")
+        #expect(!hosted.items.contains { $0.label == "CPU cores" })
         #expect(!hosted.items.contains { $0.label.hasPrefix("CPU core ") })
     }
 }

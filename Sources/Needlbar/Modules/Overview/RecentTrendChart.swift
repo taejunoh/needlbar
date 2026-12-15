@@ -55,6 +55,9 @@ struct RecentTrendChart: View {
         return runs
     }
 
+    /// 3 pt above and below the lines of a plot 20 pt high or more, 2 pt in a shorter one.
+    nonisolated static func verticalInset(height: CGFloat) -> CGFloat { height < 20 ? 2 : 3 }
+
     private func drawSeries(
         _ values: [Double?], style: TrendSeriesStyle, maximum: Double, size: CGSize,
         context: inout GraphicsContext
@@ -64,7 +67,13 @@ struct RecentTrendChart: View {
         let color = style.series.color(in: context.environment)
         var line = Path()
         var area = Path()
-        for run in Self.segments(values, maximum: maximum, size: size) {
+        // The lines stay inside the plot by their own thickness: a peak at the top edge is drawn
+        // whole, not cut in half.
+        let inset = Self.verticalInset(height: size.height)
+        let plot = CGSize(width: size.width, height: max(1, size.height - 2 * inset))
+        for run in Self.segments(values, maximum: maximum, size: plot).map({ run in
+            run.map { CGPoint(x: $0.x, y: $0.y + inset) }
+        }) {
             line.move(to: run[0])
             for point in run.dropFirst() { line.addLine(to: point) }
             // A single sample has no line to fill under.

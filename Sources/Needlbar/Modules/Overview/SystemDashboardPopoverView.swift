@@ -213,88 +213,169 @@ public struct SystemDashboardPopoverView: View {
                 aiZone
                 if !model.presentation.systemModuleIDs.isEmpty { Divider() }
             }
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(model.presentation.systemModuleIDs, id: \.self) { module in
-                    dashboardSection(module)
-                    if module != model.presentation.systemModuleIDs.last {
-                        Divider().padding(.leading, 18)
-                    }
-                }
-            }
-            .padding(.vertical, model.presentation.systemModuleIDs.isEmpty ? 0 : 4)
+            systemZone
         }
         // Rows below Quota details move with it, so no change here animates: the
         // window resizes at once and an animated body would lag behind it.
         .transaction { $0.animation = nil }
     }
 
+    // MARK: System zone (spec 2026-12-15, section 4.3)
+
     @ViewBuilder
-    private func dashboardSection(_ module: MonitorModuleID) -> some View {
-        switch module {
-        case .cpu:
-            DashboardSection(title: "CPU", icon: "cpu", freshness: model.presentation.cpu.freshness) {
-                HStack(alignment: .center, spacing: 16) {
-                    MetricGauge(value: model.presentation.cpu.usagePercent, label: model.presentation.cpu.usage, accessibilityMetric: "CPU usage", tint: DesignStyle.data)
-                    DashboardMetricGrid {
-                        DashboardMetricRow(label: "Usage", value: .init(model.presentation.cpu.usage))
-                        DashboardMetricRow(label: "Idle", value: .init(model.presentation.cpu.usagePercent.map { Self.percent(100 - $0) } ?? "—"))
+    private var systemZone: some View {
+        let modules = model.presentation.systemModuleIDs
+        if !modules.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                // The zone has no visible label; VoiceOver still gets its heading.
+                Color.clear
+                    .frame(height: 0)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("System")
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(modules, id: \.self) { module in
+                    systemRow(module)
+                    if module != modules.last {
+                        Divider().padding(.horizontal, DesignTokens.Spacing.extraLarge)
                     }
                 }
-                if !model.presentation.cpu.perCorePercents.isEmpty {
-                    PerCoreActivityBars(values: model.presentation.cpu.perCorePercents)
+            }
+            .padding(.vertical, DesignTokens.Spacing.small)
+        }
+    }
+
+    /// The row's one VoiceOver stop: its label and a value that carries what the row shows and the
+    /// amounts that only a tooltip shows.
+    private func systemRowContent<Content: View>(
+        label: String, value: String, @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            content()
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityLabel(label)
+        .accessibilityValue(value)
+    }
+
+    private func systemRowFrame<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 0) { content() }
+            .padding(.horizontal, DesignTokens.Spacing.extraLarge)
+            .padding(.vertical, DesignTokens.Spacing.rowVertical)
+    }
+
+    private func percentText(_ value: Double?) -> String { value.map(Self.percent) ?? "—" }
+
+    @ViewBuilder
+    private func systemRow(_ module: MonitorModuleID) -> some View {
+        switch module {
+        case .cpu:
+            let cpu = model.presentation.cpu
+            let isStale = cpu.freshness == .stale
+            systemRowFrame {
+                systemRowContent(label: "CPU", value: cpu.accessibilityValue) {
+                    SystemRowLine(
+                        label: "CPU", value: cpu.usage, isPlaceholder: cpu.usagePercent == nil, isStale: isStale
+                    ) {
+                        if isStale {
+                            SystemStaleMark()
+                        } else if !cpu.perCorePercents.isEmpty {
+                            PerCoreActivityBars(
+                                values: cpu.perCorePercents, height: SystemRowMetrics.coreBarHeight,
+                                spacing: DesignTokens.Spacing.hairline, cornerRadius: 2)
+                        }
+                    }
                 }
             }
         case .memory:
-            DashboardSection(title: "RAM", icon: "memorychip", freshness: model.presentation.memory.freshness) {
-                HStack(alignment: .center, spacing: 16) {
-                    MetricGauge(value: model.presentation.memory.usedPercent, label: model.presentation.memory.usedPercent.map(Self.percent) ?? "—", accessibilityMetric: "RAM used", tint: DesignStyle.data)
-                    DashboardMetricGrid {
-                        DashboardMetricRow(label: "Used", value: .init(model.presentation.memory.used))
-                        DashboardMetricRow(label: "Available", value: .init(model.presentation.memory.available))
-                        DashboardMetricRow(label: "Swap", value: .init(model.presentation.memory.swap))
-                        DashboardMetricRow(label: "Pressure", value: .init(model.presentation.memory.pressure))
+            let memory = model.presentation.memory
+            let isStale = memory.freshness == .stale
+            systemRowFrame {
+                systemRowContent(label: "RAM", value: memory.accessibilityValue) {
+                    SystemRowLine(
+                        label: "RAM", value: percentText(memory.usedPercent), isPlaceholder: memory.usedPercent == nil,
+                        isStale: isStale, valueHelp: memory.usedOfTotal
+                    ) {
+                        if isStale { SystemStaleMark() } else { CapacityBar(percent: memory.usedPercent) }
                     }
+                    SystemDetailLine {
+                        Text(verbatim: memory.detail).lineLimit(1)
+                    } right: {
+                        if let tone = StatusTone.memoryPressure(memory.pressureWord) {
+                            StatusText(memory.pressureText, tone: tone)
+                                .font(DesignStyle.label.weight(.medium))
+                                .fixedSize()
+                        } else {
+                            Text(verbatim: memory.pressureText).fixedSize()
+                        }
+                    }
+                    .padding(.top, DesignTokens.Spacing.hairline)
                 }
             }
         case .disk:
-            DashboardSection(title: "Disk", icon: "internaldrive", freshness: model.presentation.disk.freshness) {
-                HStack(alignment: .center, spacing: 16) {
-                    MetricGauge(value: model.presentation.disk.usedPercent, label: model.presentation.disk.usedPercent.map(Self.percent) ?? "—", accessibilityMetric: "Disk used", tint: DesignStyle.data)
-                    DashboardMetricGrid {
-                        DashboardMetricRow(label: "Name", value: .init(model.presentation.disk.name, truncation: .tail))
-                        DashboardMetricRow(label: "Used", value: .init(model.presentation.disk.used))
-                        DashboardMetricRow(label: "Available", value: .init(model.presentation.disk.free))
+            let disk = model.presentation.disk
+            let isStale = disk.freshness == .stale
+            systemRowFrame {
+                systemRowContent(label: "Disk", value: disk.accessibilityValue) {
+                    SystemRowLine(
+                        label: "Disk", value: percentText(disk.usedPercent), isPlaceholder: disk.usedPercent == nil,
+                        isStale: isStale, valueHelp: disk.usedOfTotal
+                    ) {
+                        if isStale { SystemStaleMark() } else { CapacityBar(percent: disk.usedPercent) }
                     }
+                    SystemDetailLine {
+                        HStack(spacing: 0) {
+                            DashboardTruncatingText(value: .init(disk.name, truncation: .middle))
+                            if disk.free != "—" { Text(verbatim: " · \(disk.free) free").fixedSize() }
+                        }
+                    } right: {
+                        EmptyView()
+                    }
+                    .padding(.top, DesignTokens.Spacing.hairline)
+                    SystemBand(
+                        first: .init(name: "Read", rate: disk.read, series: TrendSeriesStyle.first.series),
+                        second: .init(name: "Write", rate: disk.write, series: TrendSeriesStyle.second.series),
+                        samples: model.history.disk.map { ($0.readBytesPerSecond, $0.writeBytesPerSecond) },
+                        isStale: isStale
+                    )
+                    .padding(.top, DesignTokens.Spacing.small)
                 }
-                DashboardTrendMetrics(
-                    firstTitle: "Read", firstValue: .init(model.presentation.disk.read),
-                    secondTitle: "Write", secondValue: .init(model.presentation.disk.write),
-                    samples: model.history.disk.map { ($0.readBytesPerSecond, $0.writeBytesPerSecond) },
-                    accessibilityLabel: "System disk I/O, read \(model.presentation.disk.read), write \(model.presentation.disk.write)"
-                )
             }
         case .network:
-            DashboardSection(title: "Network", icon: "network", freshness: model.presentation.network.freshness) {
-                DashboardMetricGrid {
-                    DashboardMetricRow(label: "Download", value: .init(model.presentation.network.download))
-                    DashboardMetricRow(label: "Upload", value: .init(model.presentation.network.upload))
+            let network = model.presentation.network
+            let isStale = network.freshness == .stale
+            systemRowFrame {
+                systemRowContent(label: "Network", value: network.accessibilityValue) {
+                    SystemRowLine(label: "Network", value: nil) {
+                        if isStale { SystemStaleMark() }
+                    }
+                    SystemBand(
+                        first: .init(name: "Download", rate: network.download, series: TrendSeriesStyle.first.series),
+                        second: .init(name: "Upload", rate: network.upload, series: TrendSeriesStyle.second.series),
+                        samples: model.history.network.map { ($0.downloadBytesPerSecond, $0.uploadBytesPerSecond) },
+                        isStale: isStale
+                    )
+                    .padding(.top, DesignTokens.Spacing.hairline)
                 }
-                DashboardTrendMetrics(
-                    firstTitle: "Download", firstValue: .init(model.presentation.network.download),
-                    secondTitle: "Upload", secondValue: .init(model.presentation.network.upload),
-                    samples: model.history.network.map { ($0.downloadBytesPerSecond, $0.uploadBytesPerSecond) },
-                    accessibilityLabel: "Recent network transfer, download \(model.presentation.network.download), upload \(model.presentation.network.upload)"
-                )
                 networkAddresses
             }
         case .battery:
-            DashboardSection(title: "Battery", icon: "battery.75", freshness: model.presentation.battery.freshness) {
-                HStack(alignment: .center, spacing: 16) {
-                    MetricGauge(value: model.presentation.battery.levelPercent, label: model.presentation.battery.level, accessibilityMetric: "Battery level", tint: DesignStyle.data)
-                    DashboardMetricGrid {
-                        DashboardMetricRow(label: "Level", value: .init(model.presentation.battery.level))
-                        DashboardMetricRow(label: "Status", value: .init(model.presentation.battery.status))
-                        DashboardMetricRow(label: "Health", value: .init(model.presentation.battery.health))
+            let battery = model.presentation.battery
+            let isStale = battery.freshness == .stale
+            systemRowFrame {
+                systemRowContent(label: "Battery", value: battery.accessibilityValue) {
+                    SystemRowLine(
+                        label: "Battery", value: battery.level, isPlaceholder: battery.isUnavailable, isStale: isStale
+                    ) {
+                        if isStale {
+                            SystemStaleMark()
+                        } else {
+                            Text(verbatim: battery.isUnavailable ? SystemDashboardPresentation.unavailableText : battery.detail)
+                                .font(DesignStyle.label)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .fixedSize()
+                        }
                     }
                 }
             }
@@ -303,33 +384,83 @@ public struct SystemDashboardPopoverView: View {
         }
     }
 
+    /// Under the Network row, each only when its own switch is on in Settings: the local address,
+    /// the other local addresses (a disclosure) and the public address. A line is 16 high, 4 below
+    /// the one before.
     @ViewBuilder
     private var networkAddresses: some View {
         if let address = model.presentation.network.primaryLocalAddress {
-            DashboardMetricRow(label: "Local IP", value: .init(address, truncation: .middle))
-                .padding(.top, 5)
+            addressLine("Local IP", address)
         }
         if !model.presentation.network.additionalLocalAddresses.isEmpty {
-            DisclosureGroup(isExpanded: $additionalAddressesExpanded) {
-                ForEach(model.presentation.network.additionalLocalAddresses, id: \.self) { address in
-                    DashboardMetricText(value: .init(address, truncation: .middle))
-                        .font(.caption.monospaced())
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .help(address)
-                        .accessibilityLabel("Additional local IP, \(address)")
-                }
-            } label: {
-                Text("Additional addresses")
-                    .disclosureLabelTap { additionalAddressesExpanded.toggle() }
-            }
-            .font(.caption)
-            .padding(.top, 4)
+            additionalAddresses
         }
         if let publicIP = model.presentation.network.publicIPAddress {
-            DashboardMetricRow(label: "Public IP", value: .init(publicIP, truncation: .middle))
-                .padding(.top, 3)
+            addressLine("Public IP", publicIP)
         }
+    }
+
+    private func addressLine(_ title: String, _ address: String) -> some View {
+        let value = DashboardMetricValue(address, truncation: .middle)
+        return HStack(spacing: DesignTokens.Spacing.medium) {
+            Text(title).foregroundStyle(.secondary).lineLimit(1).fixedSize()
+            Spacer(minLength: DesignTokens.Spacing.medium)
+            DashboardTruncatingText(value: value)
+                .textSelection(.enabled)
+        }
+        .font(DesignStyle.label)
+        .frame(height: SystemRowMetrics.ipLineHeight)
+        .padding(.top, DesignTokens.Spacing.small)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityLabel(title)
+        .accessibilityValue(value.accessibilityValue)
+    }
+
+    /// "› Additional addresses": the triangle opens it, and so does a 24 pt tall area over the
+    /// triangle and the label, while the line stays 16 high. Open, it lists one address per line,
+    /// monospaced and selectable.
+    private var additionalAddresses: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            DisclosureGroup(
+                isExpanded: Binding(
+                    get: { additionalAddressesExpanded },
+                    set: { additionalAddressesExpanded = $0 }
+                )
+            ) {
+                EmptyView()
+            } label: {
+                Text("Additional addresses").foregroundStyle(.secondary)
+            }
+            .font(DesignStyle.label)
+            .fixedSize()
+            .frame(height: SystemRowMetrics.ipLineHeight)
+            .overlay {
+                Color.clear
+                    .frame(height: DesignTokens.Size.minimumClickTargetHeight)
+                    .contentShape(Rectangle())
+                    .onTapGesture { additionalAddressesExpanded.toggle() }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if additionalAddressesExpanded {
+                ForEach(model.presentation.network.additionalLocalAddresses, id: \.self) { address in
+                    let value = DashboardMetricValue(address, truncation: .middle)
+                    HStack(spacing: 0) {
+                        DashboardTruncatingText(value: value)
+                            .font(DesignStyle.label.monospaced())
+                            .textSelection(.enabled)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(minHeight: SystemRowMetrics.detailLineHeight)
+                    .padding(.leading, DesignTokens.Spacing.extraLarge)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityAddTraits(.isStaticText)
+                    .accessibilityLabel("Additional local IP")
+                    .accessibilityValue(value.accessibilityValue)
+                }
+            }
+        }
+        .padding(.top, DesignTokens.Spacing.small)
     }
 
     // MARK: AI zone (spec 2026-12-15, section 4.2)
@@ -340,7 +471,7 @@ public struct SystemDashboardPopoverView: View {
             Color.clear
                 .frame(height: 0)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("AI usage")
+                .accessibilityLabel("AI quota")
                 .accessibilityAddTraits(.isHeader)
             if model.presentation.ai.isEmpty {
                 Text("No providers selected for the dashboard.")
@@ -678,26 +809,22 @@ public struct SystemDashboardPopoverView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 10) {
+        HStack(spacing: DesignTokens.Spacing.medium) {
             NeedlbarGlyphShape()
                 .fill(DesignStyle.data)
-                .frame(width: 20, height: 20)
+                .frame(width: DesignTokens.Size.headerGlyph, height: DesignTokens.Size.headerGlyph)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Needlbar").font(.headline.weight(.semibold))
-                    .accessibilityAddTraits(.isHeader)
-                Text("System dashboard")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            Text("Needlbar")
+                .font(DesignStyle.title)
+                .accessibilityAddTraits(.isHeader)
             Spacer()
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 8)
+        .padding(.horizontal, DesignTokens.Spacing.extraLarge)
+        .frame(height: Self.headerHeight)
     }
 
     private var footer: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 0) {
             Button("Settings…", action: onShowSettings)
                 .keyboardShortcut(",", modifiers: .command)
             Button("Analytics…", action: onShowAnalytics)
@@ -706,10 +833,13 @@ public struct SystemDashboardPopoverView: View {
                 .keyboardShortcut("q", modifiers: .command)
         }
         .buttonStyle(DashboardFooterButtonStyle())
-        .font(.caption)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 4)
+        .font(DesignStyle.label.weight(.medium))
+        .padding(.horizontal, DesignTokens.Spacing.medium)
+        .frame(height: Self.footerHeight)
     }
+
+    static let headerHeight: CGFloat = 36
+    static let footerHeight: CGFloat = 36
 
     nonisolated internal static func accessibilityActionTitle(for action: ProviderAuthenticationAction) -> String {
         switch action {
