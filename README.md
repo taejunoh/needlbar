@@ -1,6 +1,37 @@
+<div align="center">
+
 <img src="docs/images/brand/icon.png" alt="Needlbar app icon: a gauge with a needle on a blue tile" width="96" />
 
 # Needlbar
+
+**See how much AI coding quota you have left, from the macOS menu bar.**
+
+Claude and Codex quota, token use and estimated cost, next to your Mac's CPU, memory, disk, network and battery.
+
+<a href="https://github.com/taejunoh/needlbar/releases/latest/download/Needlbar-macos-arm64.zip"><img src="docs/images/readme/download.png" alt="Download for macOS" width="248" /></a>
+
+[![Latest release](https://img.shields.io/github/v/release/taejunoh/needlbar?label=release&color=2347D9)](https://github.com/taejunoh/needlbar/releases/latest) ![macOS 14 or later](https://img.shields.io/badge/macOS-14%2B-555B66) ![Apple Silicon](https://img.shields.io/badge/Apple-Silicon-555B66) [![MIT license](https://img.shields.io/badge/license-MIT-555B66)](LICENSE)
+
+</div>
+
+```bash
+brew install --cask taejunoh/tap/needlbar
+```
+
+<div align="center">
+
+[What's new](https://github.com/taejunoh/needlbar/releases/latest) · [Privacy](#privacy-and-local-first-boundaries) · [Report a bug](https://github.com/taejunoh/needlbar/issues/new?labels=bug) · [Request a feature](https://github.com/taejunoh/needlbar/issues/new?labels=enhancement)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/dashboard-ai-dark.png" />
+  <img src="docs/images/readme/dashboard-ai-light.png" alt="Needlbar dashboard with 72% of Claude quota and 61% of Codex quota remaining, today's Gemini tokens, CPU and RAM" width="312" />
+</picture>
+
+*The dashboard with AI usage first, drawn with sample data. You choose the modules and their order.*
+
+</div>
+
+## What it is
 
 Needlbar is a native macOS menu-bar monitor for Claude Code, Codex, and Cursor (now Grok Build). It shows locally aggregated token usage, estimated cost, quota windows, and reset times.
 
@@ -8,9 +39,27 @@ It puts system status (CPU, memory, disk, network, battery) and AI quota in one 
 
 Needlbar is local-first: it has no Needlbar account, backend, hosted sync, cloud analytics service, or telemetry.
 
-## Availability and download
+## Install
 
 Needlbar v0.3.17 is publicly available for macOS 14 or later on Apple Silicon.
+
+### Homebrew
+
+Install the same public release with Homebrew Cask:
+
+```bash
+brew install --cask taejunoh/tap/needlbar
+```
+
+Needlbar has no automatic updater. Update a Homebrew installation with:
+
+```bash
+brew upgrade --cask needlbar
+```
+
+The Cask has no `zap` stanza; uninstalling it does not remove Needlbar settings or other user data.
+
+### Download and verify the ZIP
 
 [Download Needlbar v0.3.17 for Apple Silicon](https://github.com/taejunoh/needlbar/releases/download/v0.3.17/Needlbar-macos-arm64.zip)
 
@@ -36,22 +85,6 @@ To install the public v0.3.17 release:
 Protected tagless validation is historical/pre-release evidence only and is not a public download.
 
 Native signed macOS 14 arm64 Widget Gallery/App Group and notification-permission acceptance still require external evidence; the local macOS 26 build is not that acceptance.
-
-### Homebrew
-
-Install the same public release with Homebrew Cask:
-
-```bash
-brew install --cask taejunoh/tap/needlbar
-```
-
-Needlbar has no automatic updater. Update a Homebrew installation with:
-
-```bash
-brew upgrade --cask needlbar
-```
-
-The Cask has no `zap` stanza; uninstalling it does not remove Needlbar settings or other user data.
 
 ## New in v0.3.17
 
