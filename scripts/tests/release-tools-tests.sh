@@ -99,6 +99,11 @@ evidence="$(ruby "$TOOLS/release-evidence.rb" "$temp_root/release.json" v9.9.9)"
 for expected in RELEASE_ID=11 PUBLISHED_AT=2030-01-02T03:04:05Z RELEASE_DATE=2030-01-02 ZIP_ASSET_ID=21 SHA_ASSET_ID=22 ZIP_BYTES=1000 SIDECAR_BYTES=91 ZIP_DIGEST=sha256:aa SIDECAR_DIGEST=sha256:bb; do
   grep -Fx -- "$expected" <<<"$evidence" >/dev/null || fail "release-evidence.rb did not print $expected"
 done
+# Release notes hold non-ASCII text; a shell without a UTF-8 locale must not stop the tool.
+ruby -rjson -e 'r = JSON.parse(File.read(ARGV[0])); r["body"] = "\u2318Q \u2026"; File.binwrite(ARGV[1], JSON.generate(r))' \
+  "$temp_root/release.json" "$temp_root/release-unicode.json"
+[[ "$(env -u LANG -u LC_CTYPE LC_ALL=C ruby "$TOOLS/release-evidence.rb" "$temp_root/release-unicode.json" v9.9.9)" == "$evidence" ]] ||
+  fail 'release-evidence.rb failed on non-ASCII notes in the C locale'
 expect_fail 'release-evidence no args' 'usage:' ruby "$TOOLS/release-evidence.rb"
 expect_fail 'release-evidence missing file' 'file not found' ruby "$TOOLS/release-evidence.rb" "$temp_root/none.json"
 expect_fail 'release-evidence wrong tag' 'expected "v1.0.0"' ruby "$TOOLS/release-evidence.rb" "$temp_root/release.json" v1.0.0

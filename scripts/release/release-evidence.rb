@@ -19,7 +19,7 @@ tag = ARGV[1] || ENV['NEEDLBAR_RELEASE_TAG']
 usage_abort("file not found: #{path}") unless File.file?(path)
 
 release = begin
-  JSON.parse(File.read(path))
+  JSON.parse(File.read(path, encoding: 'UTF-8'))
 rescue JSON::ParserError => e
   abort "release-evidence: #{path} is not valid JSON (#{e.message[0, 80]})"
 end
