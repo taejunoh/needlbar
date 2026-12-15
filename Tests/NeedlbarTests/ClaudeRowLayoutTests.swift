@@ -67,7 +67,8 @@ struct ClaudeRowLayoutTests {
     @Test func theQuotaDetailsDisclosureIsWiderThanItsTriangle() throws {
         try Self.hosted(try Fixtures.claude(now: Date()), expanded: false, apiBillingLink: true) { hosted, _, _ in
             let frame = try #require(hosted.frame(role: "AXDisclosureTriangle", label: "Quota details"))
-            #expect(frame.width >= 250, "the disclosure is \(frame.width) pt wide")
+            // The label is the target, not only the triangle (about 8 pt wide).
+            #expect(frame.width >= 70, "the disclosure is \(frame.width) pt wide")
         }
     }
 
@@ -157,13 +158,16 @@ struct ClaudeRowLayoutTests {
             #expect(link < message)
             #expect(message < api)
         }
-        // The link is on the headline: the message stays on the row, above the disclosure.
+        // The link is on the action line: the message stays on the row, under that line and so
+        // before the details.
         try Self.hosted(try Fixtures.claude(age: 3_600, now: now), expanded: true, linksOpen: false) { hosted, _, _ in
             try hosted.press(Self.usageLink)
             #expect(hosted.staticTexts.filter { $0 == Self.usageFailure }.count == 1, "\(hosted.staticTexts)")
             let message = try #require(Self.index(hosted) { $0.value == Self.usageFailure })
-            let disclosure = try #require(Self.index(hosted) { $0.role == "AXDisclosureTriangle" })
-            #expect(message < disclosure)
+            let link = try #require(Self.index(hosted) { $0.label == Self.usageLink })
+            let lastChecked = try #require(Self.index(hosted) { $0.value.hasPrefix("Last checked ") })
+            #expect(link < message)
+            #expect(message < lastChecked)
         }
     }
 
@@ -244,8 +248,8 @@ struct ClaudeRowLayoutTests {
                 #expect(fable.first?.role == "AXStaticText", "\(name)")
                 // No line of its own: that form is a plain "Fable" text.
                 #expect(!hosted.staticTexts.contains("Fable"), "\(name) \(hosted.staticTexts)")
-                // It sits on the caption line, above the disclosure.
-                let caption = try #require(Self.index(hosted) { $0.value.hasPrefix(row.compactQuotaLabel) })
+                // It sits on the caption line, after the row's summary and above the disclosure.
+                let caption = try #require(Self.index(hosted) { $0.label == "Claude" })
                 let shared = try #require(Self.index(hosted) { $0.label == "Fable" })
                 let disclosure = try #require(Self.index(hosted) { $0.role == "AXDisclosureTriangle" })
                 #expect(caption < shared, "\(name)")
@@ -275,19 +279,50 @@ struct ClaudeRowLayoutTests {
         let now = Date()
         let long = try Fixtures.claude(
             age: 3_600, status: .requiresAuthentication, usageStatus: .stale(lastSuccessfulAt: now), now: now)
-        try Self.hosted(long, expanded: false) { hosted, _, row in
-            #expect(row.statusText == "Usage stale · Quota sign-in required")
-            #expect(row.fable?.placement == .captionLine, "the model still asks for the caption line")
+        let row = try #require(Self.model(long).presentation.ai.first { $0.provider == .claude })
+        // The two abnormal streams are one mark after the name, not text on the caption line.
+        #expect(row.statusText == "Usage stale · Quota sign-in required")
+        #expect(row.mark == .status("Usage stale · Quota sign-in required"))
+        #expect(row.fable?.placement == .captionLine, "the model still asks for the caption line")
+        let line = QuotaCaptionLine(provider: row)
+        let status = try #require(row.fable?.compactStatusText)
+        // Room for both: Fable shares the caption line.
+        try AccessibilityHostedView(line, width: 288) { hosted in
+            #expect(hosted.items.contains { $0.label == "Fable" }, "\(hosted.items)")
+        }
+        // Room for neither form of the caption beside it: Fable has a line of its own, under the caption.
+        try AccessibilityHostedView(line, width: 150) { hosted in
             #expect(!hosted.items.contains { $0.label == "Fable" }, "\(hosted.items)")
             #expect(hosted.staticTexts.filter { $0 == "Fable" }.count == 1, "\(hosted.staticTexts)")
             // Its state is the caption's, so the dropped line repeats none of it.
-            let status = try #require(row.fable?.compactStatusText)
             #expect(!hosted.staticTexts.contains(status), "\(hosted.staticTexts)")
             #expect(!hosted.staticTexts.contains { $0.contains("Authentication required") }, "\(hosted.staticTexts)")
         }
         // The measuring host makes the same choice, so the panel is sized for it.
-        let aged = try Self.height(Self.model(try Fixtures.claude(age: 3_600, now: now)), expanded: false)
-        #expect(try Self.height(Self.model(long), expanded: false) > aged)
+        func height(_ width: CGFloat) -> CGFloat {
+            NSHostingView(rootView: line.frame(width: width, alignment: .leading)).fittingSize.height
+        }
+        #expect(height(150) > height(288))
+    }
+
+    @Test func theLongestCaptionAndFableShareOneLineAt288() throws {
+        let now = Date()
+        // "Session · resets in 12h · checked 19m ago": the longest caption a current reading builds.
+        let snapshot = ProviderSnapshot(
+            provider: .claude, usage: nil,
+            quota: QuotaSnapshot(windows: [
+                try QuotaWindow(id: "claude.session", title: "Session", usedPercent: 28, resetsAt: now.addingTimeInterval(12.5 * 3_600)),
+                try QuotaWindow(id: "claude.weekly", title: "Weekly", usedPercent: 19, resetsAt: now.addingTimeInterval(4 * 86_400)),
+                try QuotaWindow(id: QuotaWindow.claudeFableWeeklyID, title: "Fable weekly", usedPercent: 46, resetsAt: now.addingTimeInterval(3 * 86_400)),
+            ]),
+            usageStatus: .fresh, quotaStatus: .fresh, updatedAt: now.addingTimeInterval(-19 * 60),
+            quotaLastSuccessfulAt: now.addingTimeInterval(-19 * 60))
+        let row = try #require(Self.model(snapshot).presentation.ai.first { $0.provider == .claude })
+        #expect(row.rowCaption.hasPrefix("Session · resets in 12h · checked "), "\(row.rowCaption)")
+        try AccessibilityHostedView(QuotaCaptionLine(provider: row), width: 288) { hosted in
+            #expect(hosted.items.contains { $0.label == "Fable" }, "\(hosted.items)")
+            #expect(hosted.items.contains { $0.label == "Fable" && $0.role == "AXStaticText" })
+        }
     }
 
     @Test func theStatusBesideAFailureCaptionIsSetApartFromTheReason() throws {
@@ -298,15 +333,15 @@ struct ClaudeRowLayoutTests {
         try Self.hosted(snapshot, expanded: false) { hosted, _, row in
             let reason = try #require(row.compactQuotaLabelTone == nil ? nil : row.compactQuotaLabel)
             let status = try #require(row.statusText)
-            #expect(!row.statusShowsSymbolBesideCaption, "the caption's symbol leads the line")
-            let texts = hosted.staticTexts
-            let reasonAt = try #require(texts.firstIndex(of: reason), "\(texts)")
-            let statusAt = try #require(texts.firstIndex(of: status), "\(texts)")
-            #expect(reasonAt < statusAt, "\(texts)")
-            // The separator is hidden from VoiceOver, so it is not in the tree;
-            // reason and status stay two separate elements either side of it.
+            #expect(!row.statusShowsSymbolBesideCaption, "the caption's symbol leads its line")
+            // The status is the mark after the name; the reason is the caption on the line below.
+            #expect(row.mark == .status(status))
+            #expect(row.rowCaption == reason)
+            // VoiceOver hears the reason, then the status, as one summary: not twice, and not run together.
+            let summary = try #require(hosted.items.first { $0.label == "Claude" }, "\(hosted.items)")
+            #expect(summary.value == "\(reason), \(status)", "\(summary.value)")
             #expect(reason != status)
-            #expect(!texts.contains("·"), "the separator is decoration: \(texts)")
+            #expect(!hosted.staticTexts.contains("·"), "the separator is decoration: \(hosted.staticTexts)")
         }
     }
 

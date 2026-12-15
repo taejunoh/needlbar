@@ -82,6 +82,15 @@ final class AccessibilityHostedView {
         settle()
     }
 
+    /// Presses the first element with this role and label, as VoiceOver's "press" would: the
+    /// triangle of a disclosure, for one.
+    func press(role: String, label: String) throws {
+        let node = try #require(nodes.first { $0.item.role == role && $0.item.label == label })
+        let pressed = node.node.perform(NSSelectorFromString("accessibilityPerformPress")) != nil
+        #expect(pressed)
+        settle()
+    }
+
     /// The accessibility frame (screen coordinates) of the first element with this role and label.
     func frame(role: String, label: String) -> NSRect? {
         guard let match = nodes.first(where: { $0.item.role == role && $0.item.label == label }) else { return nil }

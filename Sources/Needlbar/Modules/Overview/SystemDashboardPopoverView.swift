@@ -1,5 +1,6 @@
 import AppKit
 import NeedlbarCore
+import NeedlbarWidgetSupport
 import SwiftUI
 
 enum ProviderTitleRowVerticalRule: Equatable {
@@ -226,14 +227,20 @@ public struct SystemDashboardPopoverView: View {
 
     private var dashboardSections: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(model.presentation.moduleIDs, id: \.self) { module in
-                dashboardSection(module)
-                if module != model.presentation.moduleIDs.last {
-                    Divider().padding(.leading, 18)
+            if model.presentation.showsAIZone {
+                aiZone
+                if !model.presentation.systemModuleIDs.isEmpty { Divider() }
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(model.presentation.systemModuleIDs, id: \.self) { module in
+                    dashboardSection(module)
+                    if module != model.presentation.systemModuleIDs.last {
+                        Divider().padding(.leading, 18)
+                    }
                 }
             }
+            .padding(.vertical, model.presentation.systemModuleIDs.isEmpty ? 0 : 4)
         }
-        .padding(.vertical, 4)
         // Rows below Quota details move with it, so no change here animates: the
         // window resizes at once and an animated body would lag behind it.
         .transaction { $0.animation = nil }
@@ -310,7 +317,7 @@ public struct SystemDashboardPopoverView: View {
                 }
             }
         case .ai:
-            aiSection
+            EmptyView()
         }
     }
 
@@ -343,73 +350,178 @@ public struct SystemDashboardPopoverView: View {
         }
     }
 
-    @ViewBuilder
-    private var aiSection: some View {
-        DashboardSection(title: "AI usage", icon: "sparkles", freshness: nil) {
+    // MARK: AI zone (spec 2026-12-15, section 4.2)
+
+    private var aiZone: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // The zone has no visible label; VoiceOver still gets its heading.
+            Color.clear
+                .frame(height: 0)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("AI usage")
+                .accessibilityAddTraits(.isHeader)
             if model.presentation.ai.isEmpty {
                 Text("No providers selected for the dashboard.")
-                    .font(.caption)
+                    .font(DesignStyle.label)
                     .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                    .padding(.horizontal, DesignTokens.Spacing.extraLarge)
             }
             ForEach(model.presentation.ai, id: \.provider) { provider in
                 providerRow(provider)
             }
         }
+        .padding(.vertical, DesignTokens.Spacing.small)
     }
 
     @ViewBuilder
     private func providerRow(_ provider: SystemDashboardPresentation.AIProvider) -> some View {
-        if provider.showsCompactClaudeQuota {
-            compactClaudeQuotaRow(provider)
+        if let figure = provider.figure {
+            quotaRow(provider, figure: figure)
         } else {
-            standardProviderRow(provider)
+            plainRow(provider)
         }
     }
 
-    /// On its own line, so "View Claude usage" keeps its place and its width.
-    /// While automatic checks are off, a neutral caption sits above it and
-    /// "Turn on" beside it. The compact Claude row shows these only while
-    /// `checkNowOnRow`; otherwise its "Check now" is inside Quota details.
-    @ViewBuilder
-    private func claudeCheckControls(_ provider: SystemDashboardPresentation.AIProvider) -> some View {
-        if let prompt = provider.automaticChecksPrompt {
-            Text(prompt.caption)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-        }
-        if let action = provider.checkNowAction {
-            HStack(spacing: 12) {
-                Button { onClaudeCheckNow() } label: { ClaudeCheckNowButtonLabel(action: action) }
-                    .buttonStyle(.borderless)
-                    .font(.caption)
-                    .disabled(action.isInFlight)
-                    .accessibilityLabel(action.currentTitle)
-                if let prompt = provider.automaticChecksPrompt {
-                    Button(prompt.actionTitle) { onClaudeAutomaticChecksTurnOn() }
-                        .buttonStyle(.borderless)
-                        .font(.caption)
-                        .accessibilityLabel(prompt.actionTitle)
+    // MARK: Pieces shared by both rows
+
+    private func providerName(_ provider: SystemDashboardPresentation.AIProvider) -> some View {
+        Text(provider.provider.displayName)
+            .font(DesignStyle.title)
+            .lineLimit(1)
+            .fixedSize()
+    }
+
+    /// Icon, name and the mark slot. The figure is added by the caller, right-aligned, and the
+    /// name sits on the figure's baseline.
+    private func titleLine<Figure: View>(
+        _ provider: SystemDashboardPresentation.AIProvider, height: CGFloat, @ViewBuilder figure: () -> Figure
+    ) -> some View {
+        HStack(alignment: .lastTextBaseline, spacing: DesignTokens.Spacing.medium) {
+            ProviderBrandIcon(provider: provider.provider, accessibility: .decorative)
+                .alignmentGuide(.lastTextBaseline) { $0.height - 4 }
+            providerName(provider)
+            if provider.mark != nil || provider.showsCheckingIndicator {
+                HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.medium) {
+                    if let mark = provider.mark { RowMarkView(mark: mark) }
+                    if provider.showsCheckingIndicator { RowCheckingIndicator() }
                 }
+                .font(DesignStyle.label.weight(.medium))
+            }
+            Spacer(minLength: DesignTokens.Spacing.medium)
+            figure()
+        }
+        .frame(minHeight: height)
+    }
+
+    /// The row's one VoiceOver stop for icon, name, mark, figure, bar and caption. Everything it
+    /// reads is hidden from VoiceOver, so nothing is said twice.
+    private func summaryElement(_ provider: SystemDashboardPresentation.AIProvider) -> some View {
+        Color.clear
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isStaticText)
+            .accessibilityLabel(provider.provider.displayName)
+            .accessibilityValue(provider.accessibilitySummary)
+    }
+
+    // MARK: Quota row (Claude and Codex while their metric is Remaining)
+
+    private func quotaRow(
+        _ provider: SystemDashboardPresentation.AIProvider, figure: QuotaRowFigure
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                titleLine(provider, height: 28) { QuotaFigureText(figure: figure) }
+                    .accessibilityHidden(true)
+                QuotaBar(figure: figure)
+                    .padding(.top, DesignTokens.Spacing.small)
+                QuotaCaptionLine(provider: provider)
+            }
+            .background { summaryElement(provider) }
+            reasonLines(provider)
+            actionLines(provider)
+            if provider.showsCompactClaudeQuota, layout.quotaDetailsExpanded {
+                quotaDetails(provider)
+            }
+        }
+        .padding(.horizontal, DesignTokens.Spacing.extraLarge)
+        .padding(.vertical, DesignTokens.Spacing.rowVertical)
+        .accessibilityElement(children: .contain)
+    }
+
+    /// Between the caption and the action line: the failure reason as a warning with its recovery
+    /// line, the other window still awaiting a reading, and the automatic-checks caption.
+    @ViewBuilder
+    private func reasonLines(_ provider: SystemDashboardPresentation.AIProvider) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // With a reading the caption cannot hold the reason, so it has a line of its own;
+            // without one the caption is the reason.
+            if provider.compactQuotaLabelTone == nil, let reason = provider.quotaFailureReasonText {
+                reasonLine { StatusText(reason, tone: .needsAttention) }
+            }
+            if let detail = provider.quotaFailureDetailText {
+                reasonLine { Text(detail).foregroundStyle(.secondary) }
+            }
+            // The plain "Awaiting fresh reading" is already the caption.
+            if let awaiting = provider.quotaAwaitingText, awaiting != provider.rowCaption {
+                reasonLine { Text(awaiting).foregroundStyle(.secondary) }
+            }
+            if let failure = provider.loginFailureText {
+                reasonLine { StatusText(failure, tone: .actionFailed) }
+            }
+            if let prompt = provider.automaticChecksPrompt {
+                reasonLine { Text(prompt.caption).foregroundStyle(.secondary) }
             }
         }
     }
 
-    private func compactClaudeQuotaRow(_ provider: SystemDashboardPresentation.AIProvider) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(
-                alignment: ProviderTitleRowAlignmentPolicy.swiftUIAlignment,
-                spacing: ProviderTitleRowAlignmentPolicy.horizontalSpacing
-            ) {
-                ProviderBrandIcon(provider: provider.provider, accessibility: .decorative)
-                Text(provider.provider.displayName)
-                    .fontWeight(.medium)
-                    .layoutPriority(1)
-                Spacer(minLength: 8)
-                DashboardMetricText(value: .init(provider.compactQuotaValue))
-                if let action = provider.action {
-                    let visibleTitle = Self.compactVisibleActionTitle(for: action)
-                    let identityTitle = Self.accessibilityActionTitle(for: action)
-                    Button(visibleTitle) {
+    private func reasonLine<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        content()
+            .font(DesignStyle.label)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: 14, alignment: .leading)
+            .padding(.top, DesignTokens.Spacing.small)
+    }
+
+    // MARK: Action line
+
+    private func providerActionTitle(
+        _ provider: SystemDashboardPresentation.AIProvider, _ action: ProviderAuthenticationAction
+    ) -> String {
+        if provider.provider == .claude { return Self.compactVisibleActionTitle(for: action) }
+        return provider.loginProgressTitle ?? Self.accessibilityActionTitle(for: action)
+    }
+
+    @ViewBuilder
+    private func actionLines(_ provider: SystemDashboardPresentation.AIProvider) -> some View {
+        let hasDisclosure = provider.showsCompactClaudeQuota
+        // The compact Claude row shows Check now only while `checkNowOnRow`; otherwise it is in
+        // Quota details. The plain Claude row has no details, so it always shows it.
+        let checkNow = provider.checkNowAction.flatMap { action in
+            (!provider.showsCompactClaudeQuota || provider.checkNowOnRow) ? action : nil
+        }
+        let providerAction = provider.action
+        // Claude's API link is in Quota details. Every other row has it on a line of its own.
+        let apiOnRow = provider.apiBillingAction.flatMap { action in
+            provider.showsCompactClaudeQuota ? nil : action
+        }
+        if hasDisclosure || checkNow != nil || providerAction != nil {
+            HStack(spacing: DesignTokens.Spacing.extraLarge) {
+                if hasDisclosure { quotaDetailsDisclosure }
+                if let checkNow {
+                    Button { onClaudeCheckNow() } label: { ClaudeCheckNowButtonLabel(action: checkNow) }
+                        .buttonStyle(.borderless)
+                        .disabled(checkNow.isInFlight)
+                        .accessibilityLabel(checkNow.currentTitle)
+                    if let prompt = provider.automaticChecksPrompt {
+                        Button(prompt.actionTitle) { onClaudeAutomaticChecksTurnOn() }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel(prompt.actionTitle)
+                    }
+                }
+                if let action = providerAction {
+                    let identityTitle = provider.loginProgressTitle ?? Self.accessibilityActionTitle(for: action)
+                    Button(providerActionTitle(provider, action)) {
                         if case .openClaudeUsage = action {
                             performClaudeUsageAction()
                         } else {
@@ -417,369 +529,222 @@ public struct SystemDashboardPopoverView: View {
                         }
                     }
                     .buttonStyle(.borderless)
-                    .font(.caption)
+                    .disabled(provider.loginProgressTitle != nil)
                     .help(identityTitle)
                     .accessibilityLabel(identityTitle)
                 }
             }
-
-            claudeFigureLines(provider)
-
-            if provider.checkNowOnRow {
-                claudeCheckControls(provider)
-            }
-
-            DisclosureGroup(
-                isExpanded: Binding(
-                    get: { layout.quotaDetailsExpanded },
-                    // A closure, not the method itself: Swift 6.0 (Xcode 16.2) crashes compiling that.
-                    set: { setQuotaDetailsExpanded($0) }
-                )
-            ) {
-                VStack(alignment: .leading, spacing: 6) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        if let source = provider.quotaSourceText {
-                            Text(source)
-                        }
-                        if provider.quotaIsLastKnown {
-                            Text(provider.quotaLastKnownRemaining.map { "Last known · \($0) remaining" } ?? "Last known")
-                        }
-                        if provider.quotaUnavailable {
-                            Text("Quota unavailable")
-                        }
-                        if let lastChecked = provider.quotaLastCheckedText {
-                            Text("\(provider.quotaObservationLabel) \(lastChecked)")
-                        }
-                        if let fable = provider.fable {
-                            Text(fable.resetCaption)
-                            if let checked = fable.lastCheckedText {
-                                Text("Fable checked \(checked)")
-                            }
-                        }
-                    }
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    claudeDetailActions(provider)
-                }
-                .padding(.top, 3)
-                // Room between the last detail line and the next provider's row.
-                .padding(.bottom, 6)
-            } label: {
-                // The hint belongs to the disclosure alone: on the group it would be
-                // spoken again by every line and control inside it.
-                Text("Quota details")
-                    .accessibilityHint("Shows when quota was checked, when it resets, and more actions.")
-                    .disclosureLabelTap { setQuotaDetailsExpanded(!layout.quotaDetailsExpanded) }
-            }
-            .font(.caption2)
+            .font(DesignStyle.label)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: 16, alignment: .leading)
+            .padding(.top, DesignTokens.Spacing.small)
         }
-        .accessibilityElement(children: .contain)
-    }
-
-    /// The lines between the headline and the controls: the caption, the awaiting
-    /// line, a failed open of the usage page, and Fable. Fable shares the caption
-    /// line while its state is the caption's and the two fit side by side;
-    /// otherwise it keeps a line of its own, below the others.
-    @ViewBuilder
-    private func claudeFigureLines(_ provider: SystemDashboardPresentation.AIProvider) -> some View {
-        if let fable = provider.fable, fable.placement == .captionLine {
-            ViewThatFits(in: .horizontal) {
-                claudeFigureLines(provider, fableOnCaptionLine: fable, fableOnOwnLine: nil)
-                // Dropped only for want of room: its state is still the caption's,
-                // so the line carries no status words of its own.
-                claudeFigureLines(
-                    provider, fableOnCaptionLine: nil, fableOnOwnLine: fable, fableSharesCaptionState: true)
-            }
-        } else {
-            claudeFigureLines(provider, fableOnCaptionLine: nil, fableOnOwnLine: provider.fable)
+        if let action = providerAction, case .openClaudeUsage = action, claudeUsageState.showsFailure {
+            StatusText(claudeUsageState.failureMessage, tone: .actionFailed)
+                .font(DesignStyle.label)
+                .frame(maxWidth: .infinity, minHeight: 14, alignment: .leading)
+                .padding(.top, DesignTokens.Spacing.small)
+        }
+        if let action = apiOnRow {
+            apiBillingLine(action, rightAligned: false)
+                .padding(.top, DesignTokens.Spacing.small)
         }
     }
 
-    private func claudeFigureLines(
-        _ provider: SystemDashboardPresentation.AIProvider,
-        fableOnCaptionLine: SystemDashboardPresentation.FableQuotaDetail?,
-        fableOnOwnLine: SystemDashboardPresentation.FableQuotaDetail?,
-        fableSharesCaptionState: Bool = false
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                claudeCaption(provider)
-                if let status = provider.statusText {
-                    if !provider.statusShowsSymbolBesideCaption {
-                        // The caption's own symbol leads this line; the dot keeps the
-                        // status from running into the reason.
-                        Text("·")
-                            .foregroundStyle(.secondary)
-                            .accessibilityHidden(true)
-                    }
-                    StatusText(status, tone: .needsAttention, showsSymbol: provider.statusShowsSymbolBesideCaption)
-                }
-                if let fable = fableOnCaptionLine {
-                    Spacer(minLength: 8)
-                    // No status words and no orange here: on this line Fable's
-                    // state is the caption's. VoiceOver is told it in the value.
-                    HStack(spacing: 4) {
-                        Text("Fable")
-                            .foregroundStyle(.secondary)
-                        Text(fable.remaining)
-                            .fontWeight(.semibold)
-                            .monospacedDigit()
-                    }
-                    .fixedSize()
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityAddTraits(.isStaticText)
-                    .accessibilityLabel("Fable")
-                    .accessibilityValue(fable.captionAccessibilityValue)
-                }
-            }
-            .font(.caption2)
-            // With a reading the caption cannot hold the reason, so it has a line of its
-            // own; without one the caption is the reason.
-            if provider.compactQuotaLabelTone == nil, let reason = provider.quotaFailureReasonText {
-                StatusText(reason, tone: .needsAttention)
-                    .font(.caption)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if let detail = provider.quotaFailureDetailText {
-                Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            // The plain "Awaiting fresh reading" is already the caption.
-            if let awaiting = provider.quotaAwaitingText, awaiting != provider.compactQuotaLabel {
-                Text(awaiting)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-
-            if let action = provider.action,
-               case .openClaudeUsage = action,
-               claudeUsageState.showsFailure {
-                StatusText(claudeUsageState.failureMessage, tone: .actionFailed)
-                    .font(.caption2)
-            }
-
-            if let fable = fableOnOwnLine {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    HStack(spacing: 4) {
-                        Text("Fable")
-                        if !fableSharesCaptionState, let status = fable.compactStatusText {
-                            Text("·")
-                                .accessibilityHidden(true)
-                            StatusText(status, tone: .needsAttention)
-                        }
-                    }
-                    .foregroundStyle(
-                        fableSharesCaptionState || fable.statusText == nil ? Color.secondary : Color.statusText(.warning))
-                    Spacer(minLength: 8)
-                    DashboardMetricText(value: .init("\(fable.remaining) remaining"))
-                }
-                .font(.caption)
-            }
-        }
-    }
-
-    /// "Quota remaining · 12m ago" with a reading (the absolute time is the tooltip);
-    /// without one, the failure reason in the warning style or the plain caption.
-    @ViewBuilder
-    private func claudeCaption(_ provider: SystemDashboardPresentation.AIProvider) -> some View {
-        if let tone = provider.compactQuotaLabelTone {
-            StatusText(provider.compactQuotaLabel, tone: tone)
-                .fixedSize(horizontal: false, vertical: true)
-        } else if let age = provider.compactQuotaAgeText {
-            Text("\(provider.compactQuotaLabel) · \(age)")
+    /// "› Quota details". The triangle and the label both open it; the label is the larger target.
+    /// The hint belongs to the disclosure alone.
+    private var quotaDetailsDisclosure: some View {
+        DisclosureGroup(
+            isExpanded: Binding(
+                get: { layout.quotaDetailsExpanded },
+                // A closure, not the method itself: Swift 6.0 (Xcode 16.2) crashes compiling that.
+                set: { setQuotaDetailsExpanded($0) }
+            )
+        ) {
+            EmptyView()
+        } label: {
+            Text("Quota details")
                 .foregroundStyle(.secondary)
-                .accessibilityLabel(provider.compactQuotaAgeAccessibilityLabel ?? "\(provider.compactQuotaLabel) · \(age)")
-                .conditionalHelp(provider.compactQuotaAgeHelp)
-        } else {
-            Text(provider.compactQuotaLabel)
-                .foregroundStyle(.secondary)
+                .accessibilityHint("Shows when quota was checked, when it resets, and more actions.")
+                .disclosureLabelTap { setQuotaDetailsExpanded(!layout.quotaDetailsExpanded) }
         }
+        .fixedSize()
+        // The disclosure row is taller than the 16 pt action line; its label is centred in it.
+        .frame(height: 16)
     }
 
-    /// The controls inside Quota details: whichever of "Check now" and "View
-    /// Claude usage" is not on the row, then the Claude API link. They are outside
-    /// the text block so they do not take its secondary colour. A failed open
-    /// shows its message directly under the link that failed.
+    /// "OpenAI API" in secondary and "Check balance" in the accent colour. The label is needed:
+    /// under a subscription bar a bare "Check balance" reads as that subscription's balance.
     @ViewBuilder
-    private func claudeDetailActions(_ provider: SystemDashboardPresentation.AIProvider) -> some View {
+    private func apiBillingLine(_ action: ProviderAPIBillingAction, rightAligned: Bool) -> some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.small) {
+            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.medium) {
+                Text(action.providerLabel).foregroundStyle(.secondary)
+                if rightAligned { Spacer(minLength: DesignTokens.Spacing.medium) }
+                Button("Check balance") { performAPIBillingAction(action) }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Check balance in \(action.providerLabel)")
+            }
+            .frame(maxWidth: .infinity, minHeight: 16, alignment: .leading)
+            if billingState.showsFailure(for: action.provider) {
+                StatusText(billingState.failureMessage, tone: .actionFailed)
+                Button("Retry") { performAPIBillingAction(action) }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Retry opening \(action.providerLabel) billing page")
+            }
+        }
+        .font(DesignStyle.label)
+    }
+
+    // MARK: Quota details (Claude, open)
+
+    private func quotaDetails(_ provider: SystemDashboardPresentation.AIProvider) -> some View {
         let checkNow = provider.checkNowOnRow ? nil : provider.checkNowAction
-        if checkNow != nil || provider.claudeUsageLinkInDetails || provider.apiBillingAction != nil {
-            VStack(alignment: .leading, spacing: 4) {
-                if checkNow != nil || provider.claudeUsageLinkInDetails {
-                    HStack(spacing: 12) {
-                        if let checkNow {
-                            Button { onClaudeCheckNow() } label: { ClaudeCheckNowButtonLabel(action: checkNow) }
-                                .buttonStyle(.borderless)
-                                .font(.caption)
-                                .disabled(checkNow.isInFlight)
-                                .accessibilityLabel(checkNow.currentTitle)
-                        }
-                        if provider.claudeUsageLinkInDetails {
-                            Button("View Claude usage") { performClaudeUsageAction() }
-                                .buttonStyle(.borderless)
-                                .font(.caption)
-                                .accessibilityLabel("View Claude usage")
-                        }
-                    }
+        return VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(provider.detailWindows) { window in
+                    windowLine(window)
                 }
-                if provider.claudeUsageLinkInDetails, claudeUsageState.showsFailure {
-                    StatusText(claudeUsageState.failureMessage, tone: .actionFailed)
-                        .font(.caption2)
+                if let source = provider.quotaSourceText { detailText(source) }
+                if provider.quotaIsLastKnown {
+                    detailText(provider.quotaLastKnownRemaining.map { "Last known · \($0) remaining" } ?? "Last known")
                 }
-                if let action = provider.apiBillingAction {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        // Secondary like the detail lines above; the button is the
-                        // only bright thing on this line.
-                        Text(action.providerLabel)
-                            .foregroundStyle(.secondary)
-                        Spacer(minLength: 8)
-                        Button("Check balance") { performAPIBillingAction(action) }
-                            .buttonStyle(.borderless)
-                            .font(.caption)
-                            .accessibilityLabel("Check balance in \(action.providerLabel)")
-                    }
-                    .font(.caption)
-                    if billingState.showsFailure(for: action.provider) {
-                        StatusText(billingState.failureMessage, tone: .actionFailed)
-                            .font(.caption2)
-                        Button("Retry") { performAPIBillingAction(action) }
-                            .buttonStyle(.borderless)
-                            .font(.caption)
-                            .accessibilityLabel("Retry opening \(action.providerLabel) billing page")
-                    }
+                if provider.quotaUnavailable { detailText("Quota unavailable") }
+                if let lastChecked = provider.quotaLastCheckedText {
+                    detailText("\(provider.quotaObservationLabel) \(lastChecked)")
+                }
+                if let fable = provider.fable, let checked = fable.lastCheckedText {
+                    detailText("Fable checked \(checked)")
                 }
             }
+            .padding(.top, DesignTokens.Spacing.small)
+            if checkNow != nil || provider.claudeUsageLinkInDetails {
+                HStack(spacing: DesignTokens.Spacing.extraLarge) {
+                    if let checkNow {
+                        Button { onClaudeCheckNow() } label: { ClaudeCheckNowButtonLabel(action: checkNow) }
+                            .buttonStyle(.borderless)
+                            .disabled(checkNow.isInFlight)
+                            .accessibilityLabel(checkNow.currentTitle)
+                    }
+                    if provider.claudeUsageLinkInDetails {
+                        Button("View Claude usage") { performClaudeUsageAction() }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("View Claude usage")
+                    }
+                }
+                .font(DesignStyle.label)
+                .frame(maxWidth: .infinity, minHeight: 16, alignment: .leading)
+                .padding(.top, DesignTokens.Spacing.medium)
+            }
+            if provider.claudeUsageLinkInDetails, claudeUsageState.showsFailure {
+                StatusText(claudeUsageState.failureMessage, tone: .actionFailed)
+                    .font(DesignStyle.label)
+                    .frame(maxWidth: .infinity, minHeight: 14, alignment: .leading)
+                    .padding(.top, DesignTokens.Spacing.small)
+            }
+            if let action = provider.apiBillingAction {
+                apiBillingLine(action, rightAligned: true)
+                    .padding(.top, DesignTokens.Spacing.small)
+            }
+        }
+        .padding(.bottom, DesignTokens.Spacing.small)
+    }
+
+    private func detailText(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(DesignStyle.label)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: 14, alignment: .leading)
+    }
+
+    private func windowLine(_ window: QuotaWindowLine) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(window.title).foregroundStyle(.secondary)
+            Spacer(minLength: DesignTokens.Spacing.medium)
+            Text(verbatim: window.value).font(DesignStyle.labelValue)
+            if !window.note.isEmpty {
+                Text("·").foregroundStyle(.secondary)
+                Text(verbatim: window.note).foregroundStyle(.secondary)
+            }
+        }
+        .font(DesignStyle.label)
+        .frame(minHeight: 14)
+        .conditionalHelp(window.help)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityLabel(window.title)
+        .accessibilityValue(window.accessibilityValue)
+    }
+
+    // MARK: Plain row (another metric, or no quota: Gemini, Grok, Claude with another metric)
+
+    private func plainRow(_ provider: SystemDashboardPresentation.AIProvider) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                titleLine(provider, height: 22) {
+                    Text(verbatim: provider.value)
+                        .font(DesignStyle.value)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .frame(height: 22)
+                        .reportsFigureEdge()
+                }
+                .accessibilityHidden(true)
+                Text(verbatim: provider.rowCaption)
+                    .font(DesignStyle.label)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 14, alignment: .leading)
+                    .padding(.top, DesignTokens.Spacing.hairline)
+                    .accessibilityHidden(true)
+            }
+            .background { summaryElement(provider) }
+            // Claude with another metric keeps its quota lines under the caption.
+            VStack(alignment: .leading, spacing: 2) {
+                if let awaiting = provider.quotaAwaitingText { plainLine(awaiting) }
+                if let source = provider.quotaSourceText { plainLine(source) }
+                if let remaining = provider.quotaLastKnownRemaining { plainLine("Last known · \(remaining) remaining") }
+                if provider.quotaUnavailable { plainLine("Quota unavailable") }
+                if let reason = provider.quotaFailureReasonText { plainLine(reason) }
+                if let lastChecked = provider.quotaLastCheckedText {
+                    plainLine("\(provider.quotaObservationLabel) \(lastChecked)")
+                }
+            }
+            .padding(.top, provider.quotaAwaitingText != nil || provider.quotaSourceText != nil
+                || provider.quotaLastKnownRemaining != nil || provider.quotaUnavailable
+                || provider.quotaFailureReasonText != nil || provider.quotaLastCheckedText != nil
+                ? DesignTokens.Spacing.small : 0)
+            reasonLinesForPlain(provider)
+            actionLines(provider)
+            if let fable = provider.fable { plainFable(fable) }
+        }
+        .padding(.horizontal, DesignTokens.Spacing.extraLarge)
+        .padding(.vertical, DesignTokens.Spacing.rowVertical)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func plainLine(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(DesignStyle.label)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: 14, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func reasonLinesForPlain(_ provider: SystemDashboardPresentation.AIProvider) -> some View {
+        if let failure = provider.loginFailureText {
+            reasonLine { StatusText(failure, tone: .actionFailed) }
+        }
+        if let prompt = provider.automaticChecksPrompt {
+            reasonLine { Text(prompt.caption).foregroundStyle(.secondary) }
         }
     }
 
-    private func standardProviderRow(_ provider: SystemDashboardPresentation.AIProvider) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(
-                alignment: ProviderTitleRowAlignmentPolicy.swiftUIAlignment,
-                spacing: ProviderTitleRowAlignmentPolicy.horizontalSpacing
-            ) {
-                ProviderBrandIcon(provider: provider.provider, accessibility: .decorative)
-                Text(provider.provider.displayName)
-                    .fontWeight(.medium)
-                    .layoutPriority(1)
-                Spacer(minLength: 8)
-                DashboardMetricText(value: .init(provider.value))
-                if let action = provider.action {
-                    let progressTitle = provider.loginProgressTitle
-                    let visibleTitle = progressTitle ?? Self.visibleActionTitle(for: action)
-                    let identityTitle = progressTitle ?? Self.accessibilityActionTitle(for: action)
-                    Button(visibleTitle) {
-                        if case .openClaudeUsage = action {
-                            performClaudeUsageAction()
-                        } else {
-                            onProviderAction(provider.provider)
-                        }
-                    }
-                        .buttonStyle(.borderless)
-                        .font(.caption)
-                        .disabled(progressTitle != nil)
-                        .help(identityTitle)
-                        .accessibilityLabel(identityTitle)
-                }
-            }
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(provider.caption)
-                    .foregroundStyle(.secondary)
-                if let status = provider.statusText {
-                    StatusText(status, tone: .needsAttention)
-                }
-            }
-            .font(.caption2)
-            if let failure = provider.loginFailureText {
-                StatusText(failure, tone: .actionFailed)
-                    .font(.caption2)
-            }
-            if let awaiting = provider.quotaAwaitingText {
-                Text(awaiting)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-            if let source = provider.quotaSourceText {
-                Text(source)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-            if let remaining = provider.quotaLastKnownRemaining {
-                Text("Last known · \(remaining) remaining")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-            if provider.quotaUnavailable {
-                Text("Quota unavailable")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-            if let reason = provider.quotaFailureReasonText {
-                Text(reason)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel(reason)
-            }
-            if let lastChecked = provider.quotaLastCheckedText {
-                Text("\(provider.quotaObservationLabel) \(lastChecked)")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-            if let action = provider.action,
-               case .openClaudeUsage = action,
-               claudeUsageState.showsFailure {
-                StatusText(claudeUsageState.failureMessage, tone: .actionFailed)
-                    .font(.caption2)
-            }
-            claudeCheckControls(provider)
-            if let action = provider.apiBillingAction {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(action.providerLabel)
-                    Spacer(minLength: 8)
-                    Button("Check balance") { performAPIBillingAction(action) }
-                        .buttonStyle(.borderless)
-                        .font(.caption)
-                        .accessibilityLabel("Check balance in \(action.providerLabel)")
-                }
-                .font(.caption)
-                if billingState.showsFailure(for: action.provider) {
-                    StatusText(billingState.failureMessage, tone: .actionFailed)
-                        .font(.caption2)
-                    Button("Retry") { performAPIBillingAction(action) }
-                        .buttonStyle(.borderless)
-                        .font(.caption)
-                        .accessibilityLabel("Retry opening \(action.providerLabel) billing page")
-                }
-            }
-            if let fable = provider.fable {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("Fable weekly")
-                    Spacer(minLength: 8)
-                    DashboardMetricText(value: .init("\(fable.remaining) remaining"))
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                if let status = fable.statusText {
-                    StatusText(
-                        "\(fable.isLastKnown ? "Last known · " : "")\(fable.resetCaption) · \(status)",
-                        tone: .needsAttention
-                    )
-                    .font(.caption2)
-                } else {
-                    Text("\(fable.isLastKnown ? "Last known · " : "")\(fable.resetCaption)")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-                if let checked = fable.lastCheckedText {
-                    Text("Fable last checked \(checked)")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-        .accessibilityElement(children: .contain)
+    @ViewBuilder
+    private func plainFable(_ fable: SystemDashboardPresentation.FableQuotaDetail) -> some View {
+        FableOwnLine(fable: fable, sharesCaptionState: fable.statusText == nil)
+            .padding(.top, DesignTokens.Spacing.small)
     }
 
     private func performAPIBillingAction(_ action: ProviderAPIBillingAction) {
@@ -854,12 +819,4 @@ public struct SystemDashboardPopoverView: View {
     }
 
     private static func percent(_ value: Double) -> String { "\(Int(value.rounded()))%" }
-}
-
-private extension View {
-    /// A tooltip only when there is one: `.help("")` still makes an empty tooltip.
-    @ViewBuilder
-    func conditionalHelp(_ text: String?) -> some View {
-        if let text { help(text) } else { self }
-    }
 }

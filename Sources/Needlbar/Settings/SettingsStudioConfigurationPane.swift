@@ -38,6 +38,10 @@ struct SettingsStudioConfigurationPane: View {
                     Text("The menu bar shows up to three modules. When more are on, AI usage keeps its place if a provider is shown, and the rest are counted as +N.")
                         .foregroundStyle(.secondary)
                 }
+                if surface == .dashboard {
+                    Text("On the dashboard AI is always first.")
+                        .foregroundStyle(.secondary)
+                }
                 List {
                     ForEach(Array(model.orderedModules.enumerated()), id: \.element) { index, id in
                         HStack {

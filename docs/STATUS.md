@@ -1,5 +1,42 @@
 # Needlbar Development Status
 
+## 2026-12-15 Redesign PR 2: AI zone, width 320 (branch claude/redesign-ai-zone, stacked on PR 1, not released)
+
+Spec: `docs/superpowers/specs/2026-12-15-dashboard-redesign-design.md`, section 8.2. Not shippable
+alone: the new rows sit above the old ring sections until PR 3.
+
+- Panel width 320 (`SystemDashboardPanelSizing.width`). AI is always the first zone:
+  `SystemDashboardPresentation.showsAIZone` and `systemModuleIDs` (the saved order without AI);
+  `moduleIDs` is derived from them. Nothing is migrated or written, and the menu bar keeps the saved order.
+- Quota rows (Claude, Codex): figure in the `figure` type, a 6 pt capsule bar (`data`, or the status colour
+  at Low and Critical), a caption with the fixed window name, countdown and age, and Fable on the right of
+  that line. Plain rows (Gemini, Grok, Claude with another metric) use the `value` figure. Heights: Claude
+  92, Codex 72 (92 with the API link), plain 54 (74 with a button), Quota details open +114 (+94 without
+  the API line). Action buttons moved to an action line, so the figures form one column.
+- One status mark after the name: a stream status, else Critical, else Low. A stale quota stream alone no
+  longer marks a row ("Stale" stays for usage; `statusText` itself is unchanged, the new `mark` is what the
+  row draws). The checking indicator (spinner and "Checking…") shows only while a check runs with Check now
+  not on the row; the row's height does not change.
+- Quota details lists the other windows (`QuotaWindowLine`: "Weekly 81% · resets in 4d", a reset window is
+  "—" and "Awaiting fresh reading"), replacing the bare "Resets <date>" line. Codex's last-known caption
+  names a relative age; Grok's caption is "Quota is in Grok Spending".
+- VoiceOver: each row is one summary element (name, figure, mark, bar and caption), then Fable, the reason
+  lines, the disclosure (hint on it alone) and the buttons with their full titles. The AI zone has no visible
+  label; its accessibility heading is still "AI usage" until PR 3 renames both headings (the PR 3 test
+  `everyDashboardSectionTitleIsAHeadingAndTheCoresAreOneImage` is where that changes).
+- Settings: the layout page says "On the dashboard AI is always first." on the dashboard surface.
+- Tests changed on purpose: `moduleIDs` order (3 places), the 312 width assertions, the hosted Claude and
+  Codex row assertions that read caption words (they read the row's summary now), the usage-failure order in
+  `ClaudeRowLayoutTests` (under the action line, not above the disclosure), `RestoredQuotaReadingPresentationTests`
+  (added `mark == nil`; `statusText` is unchanged). New: `AIZoneRowTests` (AI first, levels, one case per
+  row of section 5, marks, details), `AIZoneLayoutTests` (heights, one column of figures, the action line,
+  the disclosure notifying once).
+- Test counts on macOS 27.2 with Ruby 4.0 first on PATH: `make test` exit 0; Swift Testing 85 tests in 4
+  suites (widget support), 752 in 63 (app), 502 in 23 (core), 39 in 1 (status line), 5 in 0.
+- Not yet hand-checked: light and dark on a real panel (the offscreen render shows accent buttons grey), a
+  relaunch showing last known without orange, automatic checks off, opening the dashboard with checks on
+  (spinner, then the new figure), Quota details opening with the window following, VoiceOver through one row.
+
 ## 2026-12-15 Redesign PR 1: tokens, colour rule, widget fixes (branch claude/redesign-tokens, not released)
 
 Spec: `docs/superpowers/specs/2026-12-15-dashboard-redesign-design.md`, section 8.1. The layout

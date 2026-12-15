@@ -250,7 +250,10 @@ struct ClaudeCaptionViewTests {
     @Test func theCaptionCarriesTheAgeAndTheHeaderHasNoLiveLabel() throws {
         let now = Date()
         try ClaudeRowLayoutTests.hosted(try Fixtures.claude(age: 12 * 60, now: now), expanded: false) { hosted, _, _ in
-            #expect(hosted.staticTexts.contains("Quota remaining, checked 12 minutes ago"), "\(hosted.staticTexts)")
+            // The caption is part of the row's one summary element (spec 2026-12-15, section 7).
+            let summary = try #require(hosted.items.first { $0.label == "Claude" }, "\(hosted.items)")
+            #expect(summary.value.hasPrefix("34 percent remaining, Session, resets in "), "\(summary.value)")
+            #expect(summary.value.hasSuffix(", checked 12 minutes ago"), "\(summary.value)")
             #expect(!hosted.staticTexts.contains("Live"), "\(hosted.staticTexts)")
             #expect(!hosted.items.contains { $0.label.contains("Dashboard updates as metrics") })
         }
@@ -259,7 +262,8 @@ struct ClaudeCaptionViewTests {
     @Test func aLastKnownCaptionNamesItsAge() throws {
         let now = Date()
         try ClaudeRowLayoutTests.hosted(try Fixtures.claude(age: 3 * 3_600, now: now), expanded: false) { hosted, _, _ in
-            #expect(hosted.staticTexts.contains("Last known, checked 3 hours ago"), "\(hosted.staticTexts)")
+            let summary = try #require(hosted.items.first { $0.label == "Claude" }, "\(hosted.items)")
+            #expect(summary.value == "Last known, 34 percent remaining, checked 3 hours ago", "\(summary.value)")
         }
     }
 
@@ -287,7 +291,8 @@ struct ClaudeCaptionViewTests {
             reason: reason, now: now)
         let detail = try #require(reason.detailText)
         try ClaudeRowLayoutTests.hosted(snapshot, expanded: true) { hosted, _, _ in
-            #expect(hosted.staticTexts.contains("Last known, checked 1 hour ago"), "\(hosted.staticTexts)")
+            let summary = try #require(hosted.items.first { $0.label == "Claude" }, "\(hosted.items)")
+            #expect(summary.value == "Last known, 34 percent remaining, checked 1 hour ago", "\(summary.value)")
             #expect(hosted.mentions(reason.displayText) == 1, "\(hosted.items)")
             #expect(hosted.staticTexts.filter { $0 == detail }.count == 1, "\(hosted.staticTexts)")
             let reasonAt = try #require(ClaudeRowLayoutTests.index(hosted) { $0.value == reason.displayText || $0.label == reason.displayText })

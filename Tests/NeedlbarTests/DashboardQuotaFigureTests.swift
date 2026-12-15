@@ -332,10 +332,15 @@ struct DashboardQuotaFigureTests {
             let shown = hosted.staticTexts
             #expect(shown.filter { $0 == "Awaiting fresh reading" }.count == 1, "\(shown)")
             #expect(shown.filter { $0 == "Secondary · Awaiting fresh reading" }.count == 1, "\(shown)")
-            #expect(shown.filter { $0 == "Last known" }.count == 1, "\(shown)")
-            #expect(shown.contains("Stale"), "\(shown)")
-            #expect(shown.contains("Last checked \(text(checked))"), "\(shown)")
+            // Codex's last-known reading says so in its summary, with a relative age; its
+            // figure is not repeated as a line of text.
+            let codexSummary = try #require(hosted.items.first { $0.label == "Codex" }, "\(hosted.items)")
+            #expect(codexSummary.value == "Last known, 90 percent remaining, checked 2 days ago", "\(codexSummary.value)")
+            // A last-known quota no longer shows the orange "Stale" (spec 2026-12-15, section 10).
+            #expect(!shown.contains("Stale"), "\(shown)")
+            #expect(!hosted.items.contains { $0.value.contains("Stale") || $0.label.contains("Stale") }, "\(hosted.items)")
             #expect(!shown.contains { $0.hasPrefix("Last known ·") }, "\(shown)")
+            #expect(!shown.contains { $0.contains("90% remaining") }, "\(shown)")
         }
     }
 }
