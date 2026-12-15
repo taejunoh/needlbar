@@ -6,7 +6,7 @@ import Testing
 
 // The Settings toggle for automatic Claude checks. Everything is synthetic:
 // isolated defaults, no refresh coordinator, and nothing here runs `claude`.
-@Suite("ClaudeAutomaticChecksSettings", .serialized, .timeLimit(.minutes(1)))
+@Suite("ClaudeAutomaticChecksSettings", .serialized, .mainActorHangGuard)
 @MainActor
 struct ClaudeAutomaticChecksSettingsTests {
     @Test func theCopyIsTheApprovedText() {

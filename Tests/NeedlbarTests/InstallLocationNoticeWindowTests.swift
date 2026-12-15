@@ -5,7 +5,7 @@ import Testing
 
 // The notice window itself. It is built but never put on screen: the controller's
 // `show` step is replaced, so nothing is ordered front or activated.
-@Suite("InstallLocationNoticeWindow", .serialized, .timeLimit(.minutes(1)))
+@Suite("InstallLocationNoticeWindow", .serialized, .mainActorHangGuard)
 @MainActor
 struct InstallLocationNoticeWindowTests {
     @Test func theWindowOffersQuitAndNotNowWithNotNowAsTheDefaultButton() throws {

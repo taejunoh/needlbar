@@ -7,7 +7,7 @@ import Testing
 // The dashboard Claude row while automatic checks are off: a neutral caption and
 // a "Turn on" button beside "Check now". Everything is synthetic; the closures
 // count calls and stop there.
-@Suite("ClaudeAutomaticChecksDashboard", .serialized, .timeLimit(.minutes(1)))
+@Suite("ClaudeAutomaticChecksDashboard", .serialized, .mainActorHangGuard)
 @MainActor
 struct ClaudeAutomaticChecksDashboardTests {
     nonisolated static let now = ClaudeCheckNowActionTests.now

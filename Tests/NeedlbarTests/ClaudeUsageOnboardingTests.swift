@@ -4,7 +4,7 @@ import Testing
 
 // The first-run question about automatic Claude checks: the rule, the copy and
 // the controller, driven through a fake presenter. No window is built here.
-@Suite("ClaudeUsageOnboarding", .serialized, .timeLimit(.minutes(1)))
+@Suite("ClaudeUsageOnboarding", .serialized, .mainActorHangGuard)
 @MainActor
 struct ClaudeUsageOnboardingTests {
     // MARK: - The rule
