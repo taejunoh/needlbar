@@ -1,6 +1,7 @@
 import Combine
 import Foundation
 import NeedlbarCore
+import NeedlbarWidgetSupport
 
 public enum DashboardFreshness: Equatable, Sendable {
     case fresh
@@ -216,9 +217,35 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         /// Claude only. True: Quota details holds the "View Claude usage" link,
         /// because the headline does not.
         public let claudeUsageLinkInDetails: Bool
+
+        // The redesigned row (spec 2026-12-15, section 4.2).
+
+        /// The figure and bar of a quota row (Claude and Codex while their metric is Remaining).
+        /// `nil` for a plain row.
+        public let figure: QuotaRowFigure?
+        /// The row's caption: "Session · resets in 3h · checked 12m ago". Empty for a Codex row
+        /// that has no reading and nothing to await, which has no caption line.
+        public let rowCaption: String
+        /// The same caption with the word "checked" dropped, for when line 2 is too narrow.
+        public let rowCaptionWithoutChecked: String
+        /// The absolute time of the reading the caption's age names, for its tooltip.
+        public let rowCaptionHelp: String?
+        /// The one status mark after the name: a stream status, else Critical, else Low.
+        public let mark: RowMark?
+        /// A check is running and Check now is not on the row: the mark slot shows a spinner.
+        public let showsCheckingIndicator: Bool
+        /// Claude's windows under Quota details, without the one the figure shows.
+        public let detailWindows: [QuotaWindowLine]
+        /// What VoiceOver says for the row's summary element.
+        public let accessibilitySummary: String
     }
 
-    public let moduleIDs: [MonitorModuleID]
+    /// True while the AI zone is on the dashboard. The zone is always first; the saved order no
+    /// longer places it.
+    public let showsAIZone: Bool
+    /// The visible system modules in the saved order, without AI.
+    public let systemModuleIDs: [MonitorModuleID]
+    public var moduleIDs: [MonitorModuleID] { (showsAIZone ? [.ai] : []) + systemModuleIDs }
     public let cpu: CPU
     public let memory: Memory
     public let disk: Disk
@@ -316,8 +343,30 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
             let action = popover.authenticationAction
             var loginState: ProviderLoginState = .idle
             if case .browserLogin = action { loginState = loginStates[provider] ?? .idle }
-            let compactAge = isClaude ? texts.readingCheckedAt.map { QuotaAgeFormatter.text(since: $0, now: now) } : nil
-            let compactAgeSpoken = isClaude ? texts.readingCheckedAt.map { QuotaAgeFormatter.spokenText(since: $0, now: now) } : nil
+            // A reading that is not current names its age on every provider; Claude's always does.
+            let namesAge = isClaude || (showsQuotaTexts && !figureIsCurrent && figure.reading != nil)
+            let compactAge = namesAge ? texts.readingCheckedAt.map { QuotaAgeFormatter.text(since: $0, now: now) } : nil
+            let compactAgeSpoken = namesAge ? texts.readingCheckedAt.map { QuotaAgeFormatter.spokenText(since: $0, now: now) } : nil
+            let isQuotaRow = (isClaude || provider == .codex) && preference.metric == .remaining
+            let checkNowOnRow = isClaude && (claudeAutomaticChecksOff
+                || providerSnapshot?.claudeQuotaFailureReason != nil
+                || figure.reading == nil)
+            // The mark treats a stale quota stream as fresh: a last-known quota is said by the
+            // dimmed figure and "Last known", not by an orange word.
+            let markQuotaStatus: PresentationFreshness = quotaStatus == .stale ? .fresh : quotaStatus
+            let markStatus = provider == .claude && (popover.quotaFailureReasonText != nil
+                || popover.quotaSourceText == "Reported by Claude Code")
+                ? DashboardReadabilityPolicy.providerStatus(usage: usageStatus, quota: .fresh)
+                : DashboardReadabilityPolicy.providerStatus(usage: usageStatus, quota: markQuotaStatus)
+            let plainCaption = provider == .cursor && preference.metric == .remaining
+                ? String(localized: "Quota is in Grok Spending")
+                : (!isClaude && figureIsLastKnown ? String(localized: "Last known") : Self.providerCaption(preference.metric))
+            let rowContent = QuotaRowContent.make(.init(
+                provider: provider, snapshot: providerSnapshot, isQuotaRow: isQuotaRow, figure: figure,
+                texts: texts, isLastKnown: figureIsLastKnown,
+                plainValue: Self.providerValue(preference.metric, snapshot: providerSnapshot, texts: texts),
+                plainCaption: plainCaption, compactCaptionLabel: compactCaption.label, markStatus: markStatus,
+                checkInFlight: claudeCheckInFlight, checkNowOnRow: checkNowOnRow, now: now))
             return AIProvider(
                 provider: provider,
                 value: Self.providerValue(preference.metric, snapshot: providerSnapshot, texts: texts),
@@ -363,10 +412,16 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
                 showsCompactClaudeQuota: provider == .claude && preference.metric == .remaining,
                 // Age alone does not bring the button back: with automatic checks on,
                 // opening the dashboard has already started a run.
-                checkNowOnRow: isClaude && (claudeAutomaticChecksOff
-                    || providerSnapshot?.claudeQuotaFailureReason != nil
-                    || figure.reading == nil),
-                claudeUsageLinkInDetails: isClaude && popover.authenticationAction == nil
+                checkNowOnRow: checkNowOnRow,
+                claudeUsageLinkInDetails: isClaude && popover.authenticationAction == nil,
+                figure: rowContent.figure,
+                rowCaption: rowContent.caption,
+                rowCaptionWithoutChecked: rowContent.captionWithoutChecked,
+                rowCaptionHelp: rowContent.captionHelp,
+                mark: rowContent.mark,
+                showsCheckingIndicator: rowContent.showsCheckingIndicator,
+                detailWindows: rowContent.detailWindows,
+                accessibilitySummary: rowContent.accessibilitySummary
             )
         }
 
@@ -375,7 +430,8 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
             && Set(configuredOrder) == Set(MonitorModuleID.allCases)
             ? configuredOrder
             : MonitorModuleID.defaultOrder
-        moduleIDs = validOrder.filter(configuration.dashboardVisibleModules.contains)
+        showsAIZone = configuration.dashboardVisibleModules.contains(.ai)
+        systemModuleIDs = validOrder.filter { $0 != .ai && configuration.dashboardVisibleModules.contains($0) }
     }
 
     /// The caption beside the Claude headline. With a reading it keeps its two labels

@@ -80,6 +80,9 @@ struct RestoredQuotaReadingPresentationTests {
         #expect(row.quotaIsLastKnown)
         #expect(row.quotaStatus == .stale)
         #expect(row.statusText == "Stale")
+        // A last-known quota is said by the dimmed figure and "Last known", not by an orange word.
+        #expect(row.mark == nil)
+        #expect(row.figure?.isDimmed == true)
         #expect(row.compactQuotaValue == "64%")
         #expect(row.compactQuotaLabel == "Last known")
         #expect(row.quotaLastCheckedText != nil)
@@ -126,6 +129,8 @@ struct RestoredQuotaReadingPresentationTests {
         #expect(row.value == "70%")
         #expect(row.quotaStatus == .stale)
         #expect(row.statusText == "Stale")
+        #expect(row.mark == nil)
+        #expect(row.figure?.isDimmed == true)
         #expect(row.quotaIsLastKnown)
         #expect(row.caption == "Last known")
         #expect(row.compactQuotaLabel == "Last known")

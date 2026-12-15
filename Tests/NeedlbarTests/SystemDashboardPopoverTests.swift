@@ -14,7 +14,7 @@ import NeedlbarClaudeStatusLineSupport
     )
 
     #expect(configuration.visibleModules == Set([.cpu, .memory, .ai]))
-    #expect(presentation.moduleIDs == [.cpu, .memory, .ai])
+    #expect(presentation.moduleIDs == [.ai, .cpu, .memory])
     #expect(presentation.cpu.usage == "24%")
     #expect(presentation.memory.used == "7.5 GiB")
 }
@@ -433,7 +433,7 @@ import NeedlbarClaudeStatusLineSupport
     var fullConfiguration = SystemMonitorConfiguration()
     fullConfiguration.visibleModules = Set(MonitorModuleID.allCases)
     let fullModel = SystemDashboardModel(snapshot: snapshot, configuration: fullConfiguration)
-    #expect(fullModel.presentation.moduleIDs == [.cpu, .memory, .disk, .network, .battery, .ai])
+    #expect(fullModel.presentation.moduleIDs == [.ai, .cpu, .memory, .disk, .network, .battery])
     #expect(fullModel.presentation.ai.map(\.provider) == [.claude, .codex, .cursor, .gemini])
     let claude = try #require(fullModel.presentation.ai.first { $0.provider == .claude })
     let fable = try #require(claude.fable)
@@ -520,19 +520,19 @@ import NeedlbarClaudeStatusLineSupport
         rootView: SystemDashboardPopoverView(model: model, height: shortHeight)
     )
 
-    #expect(tall.view.fittingSize == NSSize(width: 312, height: tallHeight))
+    #expect(tall.view.fittingSize == NSSize(width: 320, height: tallHeight))
     #expect(tallHeight == naturalHeight)
-    #expect(short.view.fittingSize == NSSize(width: 312, height: 400))
+    #expect(short.view.fittingSize == NSSize(width: 320, height: 400))
 }
 
-@Test @MainActor func dashboardMeasurementAndVisibleHostsUse312PointWidth() {
+@Test @MainActor func dashboardMeasurementAndVisibleHostsUse320PointWidth() {
     let model = SystemDashboardModel(snapshot: dashboardFixtureSnapshot(), configuration: SystemMonitorConfiguration())
     let measuring = NSHostingController(rootView: SystemDashboardPopoverView(measuring: model))
     let visible = NSHostingController(rootView: SystemDashboardPopoverView(model: model, height: 320))
     measuring.view.layoutSubtreeIfNeeded()
     visible.view.layoutSubtreeIfNeeded()
-    #expect(measuring.view.fittingSize.width == 312)
-    #expect(visible.view.fittingSize == NSSize(width: 312, height: 320))
+    #expect(measuring.view.fittingSize.width == 320)
+    #expect(visible.view.fittingSize == NSSize(width: 320, height: 320))
 }
 
 @Test @MainActor func dashboardReadabilityPreservesConfiguredOrderAndIPPrivacy() {
@@ -724,7 +724,7 @@ import NeedlbarClaudeStatusLineSupport
     #expect(collapsed.count > 64)
     let collapsedBitmap = try #require(NSBitmapImageRep(data: collapsed))
     let expandedBitmap = try #require(NSBitmapImageRep(data: expanded))
-    #expect(expandedBitmap.pixelsWide == 312)
+    #expect(expandedBitmap.pixelsWide == 320)
     #expect(expandedBitmap.pixelsHigh > collapsedBitmap.pixelsHigh)
     print("Claude compact fixture PNGs: \(outputDirectory.path)")
 }
@@ -771,8 +771,8 @@ import NeedlbarClaudeStatusLineSupport
     dark.view.appearance = NSAppearance(named: .darkAqua)
 
     #expect(light.view.fittingSize == dark.view.fittingSize)
-    #expect(light.view.fittingSize.width == 312)
-    #expect(dark.view.fittingSize.width == 312)
+    #expect(light.view.fittingSize.width == 320)
+    #expect(dark.view.fittingSize.width == 320)
 }
 
 @Test func dashboardReadabilityPreservesUnavailableAndStalePresentation() {
@@ -932,7 +932,7 @@ private func renderClaudeCompactFixturePNG(
     layout: SystemDashboardPopoverLayout
 ) throws -> Data {
     _ = NSApplication.shared
-    let frame = NSRect(x: 0, y: 0, width: 312, height: layout.height)
+    let frame = NSRect(x: 0, y: 0, width: 320, height: layout.height)
     let hosted = NSHostingView(rootView: SystemDashboardPopoverView(model: model, layout: layout))
     hosted.frame = frame
     let appearance = try #require(NSAppearance(named: .aqua))
