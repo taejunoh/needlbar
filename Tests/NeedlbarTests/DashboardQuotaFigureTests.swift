@@ -118,7 +118,8 @@ struct DashboardQuotaFigureTests {
         let row = try row(try claude(status: .stale(lastSuccessfulAt: checkedAt)), after: 4 * 86_400)
         #expect(row.value == "—")
         #expect(row.compactQuotaValue == "—")
-        #expect(row.compactQuotaLabel == "Quota remaining")
+        #expect(row.compactQuotaLabel == "Awaiting fresh reading")
+        #expect(row.compactQuotaAgeText == nil)
         #expect(!row.quotaIsLastKnown)
         #expect(row.quotaLastKnownRemaining == nil)
         #expect(row.quotaAwaitingText == "Awaiting fresh reading")
@@ -332,7 +333,7 @@ struct DashboardQuotaFigureTests {
             #expect(shown.filter { $0 == "Awaiting fresh reading" }.count == 1, "\(shown)")
             #expect(shown.filter { $0 == "Secondary · Awaiting fresh reading" }.count == 1, "\(shown)")
             #expect(shown.filter { $0 == "Last known" }.count == 1, "\(shown)")
-            #expect(shown.contains("· Stale"), "\(shown)")
+            #expect(shown.contains("Stale"), "\(shown)")
             #expect(shown.contains("Last checked \(text(checked))"), "\(shown)")
             #expect(!shown.contains { $0.hasPrefix("Last known ·") }, "\(shown)")
         }

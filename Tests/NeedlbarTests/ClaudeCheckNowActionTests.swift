@@ -89,6 +89,18 @@ struct ClaudeCheckNowActionTests {
         }
     }
 
+    @Test func theDashboardFooterOffersSettingsAnalyticsAndQuit() throws {
+        let snapshot = try Self.claude(reason: nil, statusLine: nil)
+        try Self.hostedDashboard(snapshot) { hosted, counts in
+            #expect(hosted.buttons.contains("Settings…"), "\(hosted.buttons)")
+            #expect(hosted.buttons.contains("Analytics…"))
+            #expect(hosted.buttons.contains("Quit Needlbar"))
+            try hosted.press("Quit Needlbar")
+            #expect(counts.quits == 1)
+            #expect(counts.checks == 0 && counts.others == 0)
+        }
+    }
+
     @Test func aDashboardClickReachesTheRefreshClosureOnceAndNothingElse() throws {
         for metric in [AIProviderDisplayMetric.remaining, .usage] {
             let snapshot = try Self.claude(reason: .couldNotUpdateQuota, statusLine: nil)
@@ -164,6 +176,7 @@ struct ClaudeCheckNowActionTests {
 private final class Counts {
     var checks = 0
     var others = 0
+    var quits = 0
 }
 
 // MARK: - Fixtures
@@ -229,6 +242,7 @@ extension ClaudeCheckNowActionTests {
             layout: layout,
             onShowSettings: { counts.others += 1 },
             onShowAnalytics: { counts.others += 1 },
+            onQuitRequested: { counts.quits += 1 },
             onProviderAction: { _ in counts.others += 1 },
             onAPIBillingAction: { _ in counts.others += 1; return false },
             onClaudeUsageAction: { counts.others += 1; return true },

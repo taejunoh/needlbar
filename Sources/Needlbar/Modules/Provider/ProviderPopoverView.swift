@@ -13,14 +13,61 @@ public enum ProviderAuthenticationAction: Equatable, Sendable {
 /// user can watch the value change.
 public struct ClaudeCheckNowAction: Equatable, Sendable {
     public let title: String
+    /// A Claude quota check is running. The button then reads `inFlightTitle` and
+    /// is disabled; both labels stay in the layout so its width does not change.
+    public let isInFlight: Bool
 
-    public static var checkNow: ClaudeCheckNowAction {
+    public static var checkNow: ClaudeCheckNowAction { checkNow(isInFlight: false) }
+
+    public static func checkNow(isInFlight: Bool) -> ClaudeCheckNowAction {
         ClaudeCheckNowAction(title: String(
             localized: "claudeQuota.action.checkNow",
             defaultValue: "Check now",
             bundle: .main,
             comment: "Button that checks Claude quota now instead of waiting for the next automatic check. Shown in the dashboard's Claude row or its Quota details, and beside View Claude usage in Settings."
-        ))
+        ), isInFlight: isInFlight)
+    }
+
+    public var inFlightTitle: String {
+        String(
+            localized: "claudeQuota.action.checking",
+            defaultValue: "Checking…",
+            bundle: .main,
+            comment: "Replaces the Check now button's label while a Claude quota check is running."
+        )
+    }
+
+    /// The label spoken and matched by assistive technology for the current state.
+    var currentTitle: String { isInFlight ? inFlightTitle : title }
+}
+
+/// The label of the Check now button. Both states sit in one ZStack and only
+/// their opacity changes, so the button keeps one width in either state. The
+/// spinner exists only while a check runs; idle, a clear square of its size holds
+/// the same width without an animating view.
+struct ClaudeCheckNowButtonLabel: View {
+    let action: ClaudeCheckNowAction
+    /// Where the label sits in the width the two states share. A plain button
+    /// keeps its label flush left; a bordered one centers it.
+    var alignment: Alignment = .leading
+
+    var body: some View {
+        ZStack(alignment: alignment) {
+            Text(action.title)
+                .opacity(action.isInFlight ? 0 : 1)
+            HStack(spacing: 4) {
+                if action.isInFlight {
+                    ProgressView().controlSize(.mini)
+                } else {
+                    Color.clear.frame(width: 10, height: 10)
+                }
+                Text(action.inFlightTitle)
+            }
+            .opacity(action.isInFlight ? 1 : 0)
+        }
+        // The button's own accessibility label names it. Without this the spinner
+        // is exposed as a busy indicator in place of the button.
+        .accessibilityElement(children: .ignore)
     }
 }
 
@@ -296,10 +343,8 @@ public struct ProviderPopoverView: View {
                     }
                 }
                 if claudeUsageOpenFailed {
-                    Text("Couldn't open Claude usage. Try again.")
+                    StatusText("Couldn't open Claude usage. Try again.", tone: .actionFailed)
                         .font(.caption)
-                        .foregroundStyle(.orange)
-                        .accessibilityLabel("Couldn't open Claude usage. Try again.")
                 }
             }
         }

@@ -76,6 +76,7 @@ public struct SystemDashboardPopoverView: View {
     private let isMeasuring: Bool
     private let onShowSettings: () -> Void
     private let onShowAnalytics: () -> Void
+    private let onQuitRequested: () -> Void
     private let onProviderAction: (ProviderID) -> Void
     private let onAPIBillingAction: (ProviderAPIBillingAction) -> Bool
     private let onAPIBillingStateChanged: (DashboardAPIBillingLinkState) -> Void
@@ -90,6 +91,7 @@ public struct SystemDashboardPopoverView: View {
         height: CGFloat = SystemDashboardPanelSizing.fallbackHeight,
         onShowSettings: @escaping () -> Void = {},
         onShowAnalytics: @escaping () -> Void = {},
+        onQuitRequested: @escaping () -> Void = {},
         onProviderAction: @escaping (ProviderID) -> Void = { _ in },
         onAPIBillingAction: @escaping (ProviderAPIBillingAction) -> Bool = { _ in false },
         onAPIBillingStateChanged: @escaping (DashboardAPIBillingLinkState) -> Void = { _ in },
@@ -106,6 +108,7 @@ public struct SystemDashboardPopoverView: View {
         isMeasuring = false
         self.onShowSettings = onShowSettings
         self.onShowAnalytics = onShowAnalytics
+        self.onQuitRequested = onQuitRequested
         self.onProviderAction = onProviderAction
         self.onAPIBillingAction = onAPIBillingAction
         self.onAPIBillingStateChanged = onAPIBillingStateChanged
@@ -121,6 +124,7 @@ public struct SystemDashboardPopoverView: View {
         layout: SystemDashboardPopoverLayout,
         onShowSettings: @escaping () -> Void = {},
         onShowAnalytics: @escaping () -> Void = {},
+        onQuitRequested: @escaping () -> Void = {},
         onProviderAction: @escaping (ProviderID) -> Void = { _ in },
         onAPIBillingAction: @escaping (ProviderAPIBillingAction) -> Bool = { _ in false },
         onAPIBillingStateChanged: @escaping (DashboardAPIBillingLinkState) -> Void = { _ in },
@@ -137,6 +141,7 @@ public struct SystemDashboardPopoverView: View {
         isMeasuring = false
         self.onShowSettings = onShowSettings
         self.onShowAnalytics = onShowAnalytics
+        self.onQuitRequested = onQuitRequested
         self.onProviderAction = onProviderAction
         self.onAPIBillingAction = onAPIBillingAction
         self.onAPIBillingStateChanged = onAPIBillingStateChanged
@@ -160,6 +165,7 @@ public struct SystemDashboardPopoverView: View {
         isMeasuring = true
         onShowSettings = {}
         onShowAnalytics = {}
+        onQuitRequested = {}
         onProviderAction = { _ in }
         onAPIBillingAction = { _ in false }
         onAPIBillingStateChanged = { _ in }
@@ -227,6 +233,9 @@ public struct SystemDashboardPopoverView: View {
             }
         }
         .padding(.vertical, 4)
+        // Rows below Quota details move with it, so no change here animates: the
+        // window resizes at once and an animated body would lag behind it.
+        .transaction { $0.animation = nil }
     }
 
     @ViewBuilder
@@ -366,10 +375,11 @@ public struct SystemDashboardPopoverView: View {
         }
         if let action = provider.checkNowAction {
             HStack(spacing: 12) {
-                Button(action.title) { onClaudeCheckNow() }
+                Button { onClaudeCheckNow() } label: { ClaudeCheckNowButtonLabel(action: action) }
                     .buttonStyle(.borderless)
                     .font(.caption)
-                    .accessibilityLabel(action.title)
+                    .disabled(action.isInFlight)
+                    .accessibilityLabel(action.currentTitle)
                 if let prompt = provider.automaticChecksPrompt {
                     Button(prompt.actionTitle) { onClaudeAutomaticChecksTurnOn() }
                         .buttonStyle(.borderless)
@@ -436,10 +446,6 @@ public struct SystemDashboardPopoverView: View {
                         if provider.quotaUnavailable {
                             Text("Quota unavailable")
                         }
-                        if let reason = provider.quotaFailureReasonText {
-                            Text(reason)
-                                .accessibilityLabel(reason)
-                        }
                         if let lastChecked = provider.quotaLastCheckedText {
                             Text("\(provider.quotaObservationLabel) \(lastChecked)")
                         }
@@ -495,11 +501,16 @@ public struct SystemDashboardPopoverView: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(provider.compactQuotaLabel)
-                    .foregroundStyle(.secondary)
+                claudeCaption(provider)
                 if let status = provider.statusText {
-                    Text("· \(status)")
-                        .foregroundStyle(.orange)
+                    if !provider.statusShowsSymbolBesideCaption {
+                        // The caption's own symbol leads this line; the dot keeps the
+                        // status from running into the reason.
+                        Text("·")
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                    }
+                    StatusText(status, tone: .needsAttention, showsSymbol: provider.statusShowsSymbolBesideCaption)
                 }
                 if let fable = fableOnCaptionLine {
                     Spacer(minLength: 8)
@@ -520,7 +531,21 @@ public struct SystemDashboardPopoverView: View {
                 }
             }
             .font(.caption2)
-            if let awaiting = provider.quotaAwaitingText {
+            // With a reading the caption cannot hold the reason, so it has a line of its
+            // own; without one the caption is the reason.
+            if provider.compactQuotaLabelTone == nil, let reason = provider.quotaFailureReasonText {
+                StatusText(reason, tone: .needsAttention)
+                    .font(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let detail = provider.quotaFailureDetailText {
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            // The plain "Awaiting fresh reading" is already the caption.
+            if let awaiting = provider.quotaAwaitingText, awaiting != provider.compactQuotaLabel {
                 Text(awaiting)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
@@ -529,10 +554,8 @@ public struct SystemDashboardPopoverView: View {
             if let action = provider.action,
                case .openClaudeUsage = action,
                claudeUsageState.showsFailure {
-                Text(claudeUsageState.failureMessage)
+                StatusText(claudeUsageState.failureMessage, tone: .actionFailed)
                     .font(.caption2)
-                    .foregroundStyle(.orange)
-                    .accessibilityLabel(claudeUsageState.failureMessage)
             }
 
             if let fable = fableOnOwnLine {
@@ -540,17 +563,36 @@ public struct SystemDashboardPopoverView: View {
                     HStack(spacing: 4) {
                         Text("Fable")
                         if !fableSharesCaptionState, let status = fable.compactStatusText {
-                            Text("· \(status)")
-                                .accessibilityLabel(status)
+                            Text("·")
+                                .accessibilityHidden(true)
+                            StatusText(status, tone: .needsAttention)
                         }
                     }
                     .foregroundStyle(
-                        fableSharesCaptionState || fable.statusText == nil ? Color.secondary : Color.orange)
+                        fableSharesCaptionState || fable.statusText == nil ? Color.secondary : Color.statusText(.warning))
                     Spacer(minLength: 8)
                     DashboardMetricText(value: .init("\(fable.remaining) remaining"))
                 }
                 .font(.caption)
             }
+        }
+    }
+
+    /// "Quota remaining · 12m ago" with a reading (the absolute time is the tooltip);
+    /// without one, the failure reason in the warning style or the plain caption.
+    @ViewBuilder
+    private func claudeCaption(_ provider: SystemDashboardPresentation.AIProvider) -> some View {
+        if let tone = provider.compactQuotaLabelTone {
+            StatusText(provider.compactQuotaLabel, tone: tone)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if let age = provider.compactQuotaAgeText {
+            Text("\(provider.compactQuotaLabel) · \(age)")
+                .foregroundStyle(.secondary)
+                .accessibilityLabel(provider.compactQuotaAgeAccessibilityLabel ?? "\(provider.compactQuotaLabel) · \(age)")
+                .conditionalHelp(provider.compactQuotaAgeHelp)
+        } else {
+            Text(provider.compactQuotaLabel)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -566,10 +608,11 @@ public struct SystemDashboardPopoverView: View {
                 if checkNow != nil || provider.claudeUsageLinkInDetails {
                     HStack(spacing: 12) {
                         if let checkNow {
-                            Button(checkNow.title) { onClaudeCheckNow() }
+                            Button { onClaudeCheckNow() } label: { ClaudeCheckNowButtonLabel(action: checkNow) }
                                 .buttonStyle(.borderless)
                                 .font(.caption)
-                                .accessibilityLabel(checkNow.title)
+                                .disabled(checkNow.isInFlight)
+                                .accessibilityLabel(checkNow.currentTitle)
                         }
                         if provider.claudeUsageLinkInDetails {
                             Button("View Claude usage") { performClaudeUsageAction() }
@@ -580,10 +623,8 @@ public struct SystemDashboardPopoverView: View {
                     }
                 }
                 if provider.claudeUsageLinkInDetails, claudeUsageState.showsFailure {
-                    Text(claudeUsageState.failureMessage)
+                    StatusText(claudeUsageState.failureMessage, tone: .actionFailed)
                         .font(.caption2)
-                        .foregroundStyle(.orange)
-                        .accessibilityLabel(claudeUsageState.failureMessage)
                 }
                 if let action = provider.apiBillingAction {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -599,10 +640,8 @@ public struct SystemDashboardPopoverView: View {
                     }
                     .font(.caption)
                     if billingState.showsFailure(for: action.provider) {
-                        Text(billingState.failureMessage)
+                        StatusText(billingState.failureMessage, tone: .actionFailed)
                             .font(.caption2)
-                            .foregroundStyle(.orange)
-                            .accessibilityLabel(billingState.failureMessage)
                         Button("Retry") { performAPIBillingAction(action) }
                             .buttonStyle(.borderless)
                             .font(.caption)
@@ -626,8 +665,9 @@ public struct SystemDashboardPopoverView: View {
                 Spacer(minLength: 8)
                 DashboardMetricText(value: .init(provider.value))
                 if let action = provider.action {
-                    let visibleTitle = Self.visibleActionTitle(for: action)
-                    let identityTitle = Self.accessibilityActionTitle(for: action)
+                    let progressTitle = provider.loginProgressTitle
+                    let visibleTitle = progressTitle ?? Self.visibleActionTitle(for: action)
+                    let identityTitle = progressTitle ?? Self.accessibilityActionTitle(for: action)
                     Button(visibleTitle) {
                         if case .openClaudeUsage = action {
                             performClaudeUsageAction()
@@ -637,6 +677,7 @@ public struct SystemDashboardPopoverView: View {
                     }
                         .buttonStyle(.borderless)
                         .font(.caption)
+                        .disabled(progressTitle != nil)
                         .help(identityTitle)
                         .accessibilityLabel(identityTitle)
                 }
@@ -645,11 +686,14 @@ public struct SystemDashboardPopoverView: View {
                 Text(provider.caption)
                     .foregroundStyle(.secondary)
                 if let status = provider.statusText {
-                    Text("· \(status)")
-                        .foregroundStyle(.orange)
+                    StatusText(status, tone: .needsAttention)
                 }
             }
             .font(.caption2)
+            if let failure = provider.loginFailureText {
+                StatusText(failure, tone: .actionFailed)
+                    .font(.caption2)
+            }
             if let awaiting = provider.quotaAwaitingText {
                 Text(awaiting)
                     .font(.caption2)
@@ -684,10 +728,8 @@ public struct SystemDashboardPopoverView: View {
             if let action = provider.action,
                case .openClaudeUsage = action,
                claudeUsageState.showsFailure {
-                Text(claudeUsageState.failureMessage)
+                StatusText(claudeUsageState.failureMessage, tone: .actionFailed)
                     .font(.caption2)
-                    .foregroundStyle(.orange)
-                    .accessibilityLabel(claudeUsageState.failureMessage)
             }
             claudeCheckControls(provider)
             if let action = provider.apiBillingAction {
@@ -701,10 +743,8 @@ public struct SystemDashboardPopoverView: View {
                 }
                 .font(.caption)
                 if billingState.showsFailure(for: action.provider) {
-                    Text(billingState.failureMessage)
+                    StatusText(billingState.failureMessage, tone: .actionFailed)
                         .font(.caption2)
-                        .foregroundStyle(.orange)
-                        .accessibilityLabel(billingState.failureMessage)
                     Button("Retry") { performAPIBillingAction(action) }
                         .buttonStyle(.borderless)
                         .font(.caption)
@@ -720,9 +760,11 @@ public struct SystemDashboardPopoverView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 if let status = fable.statusText {
-                    Text("\(fable.isLastKnown ? "Last known · " : "")\(fable.resetCaption) · \(status)")
-                        .font(.caption2)
-                        .foregroundStyle(.orange)
+                    StatusText(
+                        "\(fable.isLastKnown ? "Last known · " : "")\(fable.resetCaption) · \(status)",
+                        tone: .needsAttention
+                    )
+                    .font(.caption2)
                 } else {
                     Text("\(fable.isLastKnown ? "Last known · " : "")\(fable.resetCaption)")
                         .font(.caption2)
@@ -763,10 +805,6 @@ public struct SystemDashboardPopoverView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Text("Live")
-                .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
-                .accessibilityLabel("Dashboard updates as metrics are collected")
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 8)
@@ -774,9 +812,12 @@ public struct SystemDashboardPopoverView: View {
 
     private var footer: some View {
         HStack {
-            Button("Settings", action: onShowSettings)
-            Spacer()
+            Button("Settings…", action: onShowSettings)
+                .keyboardShortcut(",", modifiers: .command)
             Button("Analytics…", action: onShowAnalytics)
+            Spacer()
+            Button("Quit Needlbar", action: onQuitRequested)
+                .keyboardShortcut("q", modifiers: .command)
         }
         .buttonStyle(.borderless)
         .controlSize(.small)
@@ -806,4 +847,12 @@ public struct SystemDashboardPopoverView: View {
     }
 
     private static func percent(_ value: Double) -> String { "\(Int(value.rounded()))%" }
+}
+
+private extension View {
+    /// A tooltip only when there is one: `.help("")` still makes an empty tooltip.
+    @ViewBuilder
+    func conditionalHelp(_ text: String?) -> some View {
+        if let text { help(text) } else { self }
+    }
 }

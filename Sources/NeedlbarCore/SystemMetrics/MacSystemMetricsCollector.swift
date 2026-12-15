@@ -294,14 +294,32 @@ public actor MacSystemMetricsCollector: SystemMetricsCollecting {
         let maximum = (description[kIOPSMaxCapacityKey as String] as? NSNumber)?.doubleValue,
         maximum > 0
       else { continue }
-      let charging = (description[kIOPSIsChargingKey as String] as? NSNumber)?.boolValue
       return .init(
         level: MetricPercentage(current / maximum * 100),
-        isCharging: charging,
+        powerState: Self.batteryPowerState(fromPowerSourceDescription: description),
         health: collectBatteryHealth()
       )
     }
     return .init(level: nil, isCharging: nil, health: nil)
+  }
+
+  /// Maps an IOPS power source description to a power state. AC power that is not charging
+  /// (full, optimized hold, weak adapter) is "plugged in", not "on battery".
+  static func batteryPowerState(
+    fromPowerSourceDescription description: [String: Any]
+  ) -> BatteryPowerState? {
+    let isCharging = (description[kIOPSIsChargingKey as String] as? NSNumber)?.boolValue
+    let state = description[kIOPSPowerSourceStateKey as String] as? String
+    switch state {
+    case kIOPSACPowerValue:
+      return isCharging == true ? .charging : .pluggedIn
+    case kIOPSBatteryPowerValue:
+      return .onBattery
+    case nil:
+      return isCharging == true ? .charging : nil
+    default:
+      return nil
+    }
   }
 
   private func numericAddress(_ pointer: UnsafeMutablePointer<sockaddr>) -> String? {

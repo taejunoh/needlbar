@@ -163,6 +163,12 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         public let quotaStatus: PresentationFreshness
         public let statusText: String?
         public let action: ProviderAuthenticationAction?
+        /// While a sign-in runs for a row whose action is a browser login: the
+        /// title of its disabled button. Nil otherwise, which leaves it enabled.
+        public let loginProgressTitle: String?
+        /// A failed sign-in's copy, shown under the caption in the error style.
+        /// Nil when there is none, and after the user cancelled.
+        public let loginFailureText: String?
         /// Claude only. The row exists only while Claude is visible on the dashboard,
         /// and the action does not depend on the quota state.
         public let checkNowAction: ClaudeCheckNowAction?
@@ -184,7 +190,25 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         public let quotaSourceText: String?
         public let quotaObservationLabel: String
         public let compactQuotaValue: String
+        /// Claude's caption. With a reading: "Quota remaining" or "Last known"; its age
+        /// is `compactQuotaAgeText`. Without one: the failure reason,
+        /// "Awaiting fresh reading", "Not checked yet" or "No current reading". A check in
+        /// flight is not the caption: Check now alone reads "Checking…".
         public let compactQuotaLabel: String
+        /// Set only when the caption is a failure reason, which is shown as a warning.
+        public let compactQuotaLabelTone: StatusTone?
+        /// "12m ago" for the shown reading; nil with no reading or an unknown time.
+        public let compactQuotaAgeText: String?
+        /// The reading's absolute time, for the age's tooltip.
+        public let compactQuotaAgeHelp: String?
+        /// What VoiceOver says for the caption and its age: "Quota remaining, checked
+        /// 12 minutes ago"; nil when there is no age.
+        public let compactQuotaAgeAccessibilityLabel: String?
+        /// The recovery line under the failure reason; nil when there is no reason.
+        public let quotaFailureDetailText: String?
+        /// One warning symbol per line: a caption that carries its own leaves the usage
+        /// status beside it without one.
+        public var statusShowsSymbolBesideCaption: Bool { compactQuotaLabelTone == nil }
         public let showsCompactClaudeQuota: Bool
         /// Claude only. True: the compact row shows the check controls on the row.
         /// False: "Check now" is inside Quota details.
@@ -206,6 +230,8 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         snapshot: CombinedUsageSnapshot,
         configuration: SystemMonitorConfiguration,
         claudeAutomaticChecksOff: Bool = false,
+        claudeCheckInFlight: Bool = false,
+        loginStates: [ProviderID: ProviderLoginState] = [:],
         now: Date = .now
     ) {
         let system = snapshot.system
@@ -256,7 +282,7 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         let batteryLevel = system?.battery.level?.value
         battery = Battery(
             level: Self.percentage(system?.battery.level),
-            status: Self.batteryStatus(system?.battery.isCharging),
+            status: Self.batteryStatus(system?.battery.powerState),
             health: Self.percentage(system?.battery.health),
             levelPercent: batteryLevel,
             healthPercent: system?.battery.health?.value,
@@ -283,6 +309,15 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
             let showsQuotaTexts = isClaude || preference.metric == .remaining
             let figureIsLastKnown = showsQuotaTexts && texts.isLastKnown
             let figureIsCurrent = figure.reading?.freshness == .current
+            let compactCaption = Self.compactCaption(
+                isClaude: isClaude, hasReading: figure.reading != nil, isLastKnown: figureIsLastKnown,
+                failureReason: popover.quotaFailureReasonText,
+                awaitsFreshReading: texts.awaitingText != nil, snapshot: providerSnapshot)
+            let action = popover.authenticationAction
+            var loginState: ProviderLoginState = .idle
+            if case .browserLogin = action { loginState = loginStates[provider] ?? .idle }
+            let compactAge = isClaude ? texts.readingCheckedAt.map { QuotaAgeFormatter.text(since: $0, now: now) } : nil
+            let compactAgeSpoken = isClaude ? texts.readingCheckedAt.map { QuotaAgeFormatter.spokenText(since: $0, now: now) } : nil
             return AIProvider(
                 provider: provider,
                 value: Self.providerValue(preference.metric, snapshot: providerSnapshot, texts: texts),
@@ -292,13 +327,17 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
                 usageStatus: usageStatus,
                 quotaStatus: quotaStatus,
                 statusText: statusText,
-                action: popover.authenticationAction,
-                checkNowAction: provider == .claude ? .checkNow : nil,
+                action: action,
+                loginProgressTitle: ProviderLoginCopy.progressButtonTitle(for: loginState),
+                loginFailureText: ProviderLoginCopy.dashboardFailureLine(for: loginState),
+                checkNowAction: provider == .claude ? .checkNow(isInFlight: claudeCheckInFlight) : nil,
                 automaticChecksPrompt: provider == .claude && claudeAutomaticChecksOff ? .turnOn : nil,
                 apiBillingAction: preference.apiBillingLinkVisible ? ProviderAPIBillingAction(provider: provider) : nil,
                 fable: Self.fableDetail(
                     provider: provider, metric: preference.metric, snapshot: providerSnapshot,
-                    failureReasonText: popover.fableFailureReasonText,
+                    // The compact row already shows the quota reason; Fable then falls
+                    // back to its own freshness words instead of repeating it.
+                    failureReasonText: popover.quotaFailureReasonText != nil ? nil : popover.fableFailureReasonText,
                     figureIsLastKnown: figureIsLastKnown, now: now),
                 quotaIsLastKnown: figureIsLastKnown,
                 // Claude's row names the percent again in its own line; another
@@ -313,9 +352,14 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
                 compactQuotaValue: showsQuotaTexts
                     ? texts.percent ?? "—"
                     : popover.headlineQuotaRemaining ?? "—",
-                compactQuotaLabel: figureIsLastKnown
-                    ? String(localized: "Last known")
-                    : String(localized: "Quota remaining"),
+                compactQuotaLabel: compactCaption.label,
+                compactQuotaLabelTone: compactCaption.tone,
+                compactQuotaAgeText: compactAge,
+                compactQuotaAgeHelp: compactAge == nil ? nil : texts.lastCheckedText.map { "\(texts.observationLabel) \($0)" },
+                compactQuotaAgeAccessibilityLabel: compactAgeSpoken.map {
+                    String(localized: "\(compactCaption.label), checked \($0)")
+                },
+                quotaFailureDetailText: popover.quotaFailureReasonText == nil ? nil : popover.quotaFailureDetailText,
                 showsCompactClaudeQuota: provider == .claude && preference.metric == .remaining,
                 // Age alone does not bring the button back: with automatic checks on,
                 // opening the dashboard has already started a run.
@@ -332,6 +376,25 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
             ? configuredOrder
             : MonitorModuleID.defaultOrder
         moduleIDs = validOrder.filter(configuration.dashboardVisibleModules.contains)
+    }
+
+    /// The caption beside the Claude headline. With a reading it keeps its two labels
+    /// (the age goes beside it). Without one it is, first that applies: the failure
+    /// reason, "Awaiting fresh reading", "Not checked yet" only when nothing has ever
+    /// been read or received, else "No current reading". It never says "Checking…":
+    /// the Check now button already does while a check runs.
+    private static func compactCaption(
+        isClaude: Bool, hasReading: Bool, isLastKnown: Bool, failureReason: String?,
+        awaitsFreshReading: Bool, snapshot: ProviderSnapshot?
+    ) -> (label: String, tone: StatusTone?) {
+        let reading = isLastKnown ? String(localized: "Last known") : String(localized: "Quota remaining")
+        guard isClaude, !hasReading else { return (reading, nil) }
+        if let failureReason { return (failureReason, .needsAttention) }
+        if awaitsFreshReading { return (String(localized: "Awaiting fresh reading"), nil) }
+        let neverChecked = snapshot.map {
+            $0.quotaLastSuccessfulAt == nil && $0.claudeStatusLineQuota == nil && $0.quotaStatus == .unavailable
+        } ?? true
+        return (neverChecked ? String(localized: "Not checked yet") : String(localized: "No current reading"), nil)
     }
 
     private static func providerValue(
@@ -480,9 +543,13 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         return min(100, (Double(used) / Double(total.partialValue)) * 100)
     }
 
-    private static func batteryStatus(_ charging: Bool?) -> String {
-        guard let charging else { return "—" }
-        return charging ? "Charging" : "On battery"
+    static func batteryStatus(_ powerState: BatteryPowerState?) -> String {
+        switch powerState {
+        case .charging: "Charging"
+        case .pluggedIn: "Plugged in"
+        case .onBattery: "On battery"
+        case nil: "—"
+        }
     }
 
     private static func isIPv4(_ address: String) -> Bool {
@@ -497,17 +564,24 @@ public final class SystemDashboardModel: ObservableObject {
     private var latestSnapshot: CombinedUsageSnapshot
     private var latestConfiguration: SystemMonitorConfiguration
     private var latestClaudeAutomaticChecksOff: Bool
+    private var latestClaudeCheckInFlight: Bool
+    private var latestLoginStates: [ProviderID: ProviderLoginState]
 
     public init(
         snapshot: CombinedUsageSnapshot,
         configuration: SystemMonitorConfiguration,
-        claudeAutomaticChecksOff: Bool = false
+        claudeAutomaticChecksOff: Bool = false,
+        claudeCheckInFlight: Bool = false,
+        loginStates: [ProviderID: ProviderLoginState] = [:]
     ) {
         latestSnapshot = snapshot
         latestConfiguration = configuration
         latestClaudeAutomaticChecksOff = claudeAutomaticChecksOff
+        latestClaudeCheckInFlight = claudeCheckInFlight
+        latestLoginStates = loginStates
         presentation = SystemDashboardPresentation(
-            snapshot: snapshot, configuration: configuration, claudeAutomaticChecksOff: claudeAutomaticChecksOff)
+            snapshot: snapshot, configuration: configuration, claudeAutomaticChecksOff: claudeAutomaticChecksOff,
+            claudeCheckInFlight: claudeCheckInFlight, loginStates: loginStates)
         var initialHistory = SystemDashboardHistory()
         initialHistory.append(snapshot.system)
         history = initialHistory
@@ -516,20 +590,26 @@ public final class SystemDashboardModel: ObservableObject {
     public func update(
         snapshot: CombinedUsageSnapshot,
         configuration: SystemMonitorConfiguration,
-        claudeAutomaticChecksOff: Bool = false
+        claudeAutomaticChecksOff: Bool,
+        claudeCheckInFlight: Bool,
+        loginStates: [ProviderID: ProviderLoginState]
     ) {
         latestSnapshot = snapshot
         latestConfiguration = configuration
         latestClaudeAutomaticChecksOff = claudeAutomaticChecksOff
+        latestClaudeCheckInFlight = claudeCheckInFlight
+        latestLoginStates = loginStates
         presentation = SystemDashboardPresentation(
-            snapshot: snapshot, configuration: configuration, claudeAutomaticChecksOff: claudeAutomaticChecksOff)
+            snapshot: snapshot, configuration: configuration, claudeAutomaticChecksOff: claudeAutomaticChecksOff,
+            claudeCheckInFlight: claudeCheckInFlight, loginStates: loginStates)
         history.append(snapshot.system)
     }
 
     public func reproject(at now: Date) {
         presentation = SystemDashboardPresentation(
             snapshot: latestSnapshot, configuration: latestConfiguration,
-            claudeAutomaticChecksOff: latestClaudeAutomaticChecksOff, now: now)
+            claudeAutomaticChecksOff: latestClaudeAutomaticChecksOff,
+            claudeCheckInFlight: latestClaudeCheckInFlight, loginStates: latestLoginStates, now: now)
     }
 }
 

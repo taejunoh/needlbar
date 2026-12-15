@@ -302,7 +302,7 @@ public struct SettingsView: View {
         guard let preference = configuration.systemMonitor.ai[.claude],
               preference.menuBarVisible || preference.dashboardVisible
         else { return nil }
-        return .checkNow
+        return .checkNow(isInFlight: actions.claudeCheckInFlight)
     }
 
     var claudeUsageRowContent: some View {
@@ -358,17 +358,17 @@ public struct SettingsView: View {
                     ClaudeQuotaReasonLines(reason: reason, detail: claudeQuotaPresentation.value.quotaFailureDetailText)
                 }
                 if claudeUsageState.showsFailure {
-                    Text("Couldn't open Claude usage. Try again.")
+                    StatusText("Couldn't open Claude usage. Try again.", tone: .actionFailed)
                         .font(.caption)
-                        .foregroundStyle(.orange)
-                        .accessibilityLabel("Couldn't open Claude usage. Try again.")
                 }
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 6) {
                 Button("View Claude usage") { claudeUsageState.openUsage(openClaudeUsage) }
                 if let checkNow = claudeCheckNowAction {
-                    Button(checkNow.title) { actions.checkClaudeNow() }
+                    Button { actions.checkClaudeNow() } label: { ClaudeCheckNowButtonLabel(action: checkNow, alignment: .center) }
+                        .disabled(checkNow.isInFlight)
+                        .accessibilityLabel(checkNow.currentTitle)
                 }
             }
         }
@@ -422,8 +422,8 @@ public struct SettingsView: View {
                     }
                 }
                 if let claudeStatusLineError {
-                    Text(claudeStatusLineError)
-                        .font(.caption).foregroundStyle(.orange)
+                    StatusText(claudeStatusLineError, tone: .actionFailed)
+                        .font(.caption)
                 }
             }
             .padding(.top, 12)
@@ -535,38 +535,12 @@ public struct SettingsView: View {
     }
 
     private func isLoginInFlight(for provider: ProviderID) -> Bool {
-        switch actions.loginState(for: provider) {
-        case .launching, .awaitingBrowser, .refreshingQuota:
-            true
-        case .idle, .connected, .failed:
-            false
-        }
+        ProviderLoginCopy.isInProgress(actions.loginState(for: provider))
     }
 
     private func loginStatusCopy(for provider: ProviderID) -> String {
-        switch actions.loginState(for: provider) {
-        case .idle:
-            "Sign in opens the provider's browser flow."
-        case .launching:
-            "Starting sign-in…"
-        case .awaitingBrowser:
-            "Continue sign-in in your browser."
-        case .refreshingQuota:
-            "Verifying quota…"
-        case .connected:
-            "Connected."
-        case let .failed(failure):
-            switch failure {
-            case .cliNotInstalled: "CLI not found."
-            case .launchFailed: "Login could not start."
-            case .cancelled: "Login cancelled."
-            case .timedOut: "Login timed out."
-            case .providerRejected, .unsupportedProvider: "Login incomplete."
-            case .verificationFailed: "Could not verify the connection."
-            }
-        }
+        ProviderLoginCopy.statusLine(for: actions.loginState(for: provider))
     }
-
 }
 
 private extension MenuModuleID {

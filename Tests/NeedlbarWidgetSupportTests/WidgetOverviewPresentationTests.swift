@@ -186,6 +186,52 @@ struct WidgetOverviewPresentationTests {
     }
 
     @Test
+    func aLowOrCriticalColumnNamesItsLevelInWordsAndInTheSpokenLabel() throws {
+        func shown(_ remaining: Double, age: TimeInterval = minute, resetIn: TimeInterval = day) throws -> WidgetQuotaColumn {
+            column(.claude, try overview(claude: quota(.claude, age: age, headline: weekly(remaining, resetIn: resetIn))))
+        }
+        #expect(try shown(19).levelText == "Low")
+        #expect(try shown(19).accessibilityLabel == "Claude, 19 percent remaining, low, weekly, resets in 1 day")
+        #expect(try shown(9).levelText == "Critical")
+        #expect(try shown(9).accessibilityLabel == "Claude, 9 percent remaining, critical, weekly, resets in 1 day")
+        #expect(try shown(20).levelText == nil)
+        #expect(try shown(20).accessibilityLabel == "Claude, 20 percent remaining, weekly, resets in 1 day")
+        // A reading past its reset says nothing about the level.
+        let dimmed = try shown(5, resetIn: -1)
+        #expect(dimmed.isDimmed)
+        #expect(dimmed.levelText == nil)
+        #expect(dimmed.accessibilityLabel.contains("critical") == false)
+    }
+
+    @Test
+    func theSpokenLevelFollowsThePercentAheadOfTheWindowAndFable() throws {
+        let projection = try overview(claude: quota(
+            .claude, age: minute, headline: weekly(9, resetIn: day), fable: fable(71.4, resetIn: day)))
+        #expect(column(.claude, projection).accessibilityLabel
+            == "Claude, 9 percent remaining, critical, weekly, resets in 1 day, Fable 71 percent remaining")
+        let stale = try overview(claude: quota(.claude, age: hour, headline: weekly(15, resetIn: day)))
+        #expect(column(.claude, stale).accessibilityLabel.hasPrefix("Claude, 15 percent remaining, low, last checked "))
+    }
+
+    @Test
+    func aLowOrCriticalCodexColumnNamesItsLevelToo() throws {
+        func shown(_ remaining: Double) throws -> WidgetQuotaColumn {
+            column(.codex, try overview(codex: quota(.codex, age: minute, headline: primary(remaining, resetIn: nil))))
+        }
+        #expect(try shown(19).levelText == "Low")
+        #expect(try shown(19).accessibilityLabel == "Codex, 19 percent remaining, low, primary")
+        #expect(try shown(9).levelText == "Critical")
+        #expect(try shown(9).accessibilityLabel == "Codex, 9 percent remaining, critical, primary")
+        #expect(try shown(20).levelText == nil)
+        #expect(try shown(20).accessibilityLabel == "Codex, 20 percent remaining, primary")
+    }
+
+    @Test
+    func aColumnWithoutAFigureHasNoLevelText() throws {
+        #expect(column(.claude, try overview()).levelText == nil)
+    }
+
+    @Test
     func aNonFiniteValueIsUnavailableWithoutReachingTheConversion() throws {
         // A validated projection never carries these, so the row is built directly.
         for bad in [Double.nan, .infinity, -.infinity] {

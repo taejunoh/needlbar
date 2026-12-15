@@ -73,7 +73,8 @@ struct ClaudeAutomaticChecksDashboardTests {
         #expect(Self.claudeRow(model.presentation)?.automaticChecksPrompt == .turnOn)
         model.reproject(at: Self.now.addingTimeInterval(60))
         #expect(Self.claudeRow(model.presentation)?.automaticChecksPrompt == .turnOn)
-        model.update(snapshot: snapshot, configuration: configuration, claudeAutomaticChecksOff: false)
+        model.update(
+            snapshot: snapshot, configuration: configuration, claudeAutomaticChecksOff: false, claudeCheckInFlight: false, loginStates: [:])
         model.reproject(at: Self.now.addingTimeInterval(120))
         #expect(Self.claudeRow(model.presentation)?.automaticChecksPrompt == nil)
     }

@@ -49,7 +49,11 @@ struct ClaudeStatusLineMaximumAgePresentationTests {
             #expect(popover.claudeSevenDay == nil)
             #expect(dashboard.value == "—")
             #expect(dashboard.compactQuotaValue == "—")
-            #expect(dashboard.compactQuotaLabel == "Quota remaining")
+            // No reading: the caption is the failure reason, with its recovery line.
+            #expect(dashboard.compactQuotaLabel == Self.shortText)
+            #expect(dashboard.compactQuotaLabelTone == .warning)
+            #expect(dashboard.compactQuotaAgeText == nil)
+            #expect(dashboard.quotaFailureDetailText == Self.detailText)
             #expect(dashboard.quotaSourceText == nil)
             #expect(dashboard.quotaLastCheckedText == nil)
             #expect(dashboard.quotaLastKnownRemaining == nil)

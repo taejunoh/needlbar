@@ -492,6 +492,66 @@ struct ClaudeUsageProbeCoordinatorTests {
         await harness.coordinator.stop()
     }
 
+    // MARK: - In-flight activity (the dashboard's "Checking…" state)
+
+    @Test func twoManualRequestsDuringAHeldRunGiveOneStartedAndTheActivityFollowsIt() async throws {
+        let harness = Harness()
+        harness.probe.holdNext()
+        await harness.coordinator.start()
+        await harness.probe.waitUntilHeld()
+        await harness.coordinator.manualRefresh()
+        await harness.coordinator.manualRefresh()
+        #expect(harness.events.values.filter { $0.phase == .started }.count == 1)
+        #expect(harness.events.activity().isInFlight)
+        harness.probe.release()
+        await harness.waitUntilCompletedRuns(1)
+        #expect(!harness.events.activity().isInFlight)
+        await harness.coordinator.stop()
+    }
+
+    @Test func aFailedRunCompletesWithAFailureAndClearsTheActivity() async throws {
+        let harness = Harness()
+        harness.probe.script(.result(providerUnavailable()))
+        harness.probe.holdNext()
+        await harness.coordinator.start()
+        await harness.probe.waitUntilHeld()
+        #expect(harness.events.activity().isInFlight)
+        harness.probe.release()
+        await harness.waitUntilCompletedRuns(1)
+        #expect(harness.events.values.map(\.phase) == [.started, .completed])
+        #expect(harness.events.values.last?.outcome == .failure)
+        #expect(!harness.events.activity().isInFlight)
+        await harness.coordinator.stop()
+    }
+
+    @Test func stopDuringARunInvalidatesItAndClearsTheActivity() async throws {
+        let harness = Harness()
+        harness.probe.holdNext()
+        await harness.coordinator.start()
+        await harness.probe.waitUntilHeld()
+        #expect(harness.events.activity().isInFlight)
+        await harness.coordinator.stop()
+        #expect(harness.events.values.map(\.phase) == [.started, .invalidated])
+        #expect(!harness.events.activity().isInFlight)
+        harness.probe.release()
+    }
+
+    @Test func aStaleCompletionForOneAttemptDoesNotClearAnother() {
+        let a = UUID(), b = UUID()
+        var activity = ClaudeQuotaCheckActivity()
+        #expect(!activity.isInFlight)
+        activity.record(attemptEvent(id: a, phase: .started))
+        #expect(activity.activeAttemptID == a)
+        activity.record(attemptEvent(id: b, phase: .started))
+        #expect(activity.activeAttemptID == b, "a newer start supersedes")
+        activity.record(attemptEvent(id: a, phase: .completed))
+        #expect(activity.activeAttemptID == b, "a stale completion keeps the newer attempt")
+        activity.record(attemptEvent(id: a, phase: .invalidated))
+        #expect(activity.isInFlight)
+        activity.record(attemptEvent(id: b, phase: .completed))
+        #expect(!activity.isInFlight)
+    }
+
     // MARK: - One at a time, and independent of other providers
 
     @Test func otherProvidersKeepRefreshingWhileARunIsHeld() async throws {
@@ -788,6 +848,15 @@ private func claudeError(_ code: String) -> QuotaRefreshResult {
     .init(snapshots: [:], errors: [.claude: .init(provider: "claude", code: code, message: canaryMessage, action: nil)])
 }
 
+private func attemptEvent(id: UUID, phase: QuotaAttemptPhase) -> QuotaAttemptEvent {
+    QuotaAttemptEvent(
+        id: id, generation: 1, trigger: .manual, phase: phase,
+        startedAt: ClaudeUsageProbeCoordinatorTests.start, completedAt: nil, outcome: nil,
+        directLastSuccessfulAt: nil, failureAttemptAt: nil,
+        fiveHourSource: .unavailable, sevenDaySource: .unavailable, fableSource: .unavailable,
+        fiveHourReceiptAt: nil, sevenDayReceiptAt: nil)
+}
+
 private func providerUnavailable() -> QuotaRefreshResult { claudeError("providerUnavailable") }
 
 private func weeklyQuota(resetsAt: Date?) throws -> QuotaRefreshResult {
@@ -917,6 +986,12 @@ private final class AttemptEvents: @unchecked Sendable {
     let changes = ConditionWaiters()
     private var recorded: [QuotaAttemptEvent] = []
     var values: [QuotaAttemptEvent] { lock.withLock { recorded } }
+    /// What the dashboard would show after these events, in order.
+    func activity() -> ClaudeQuotaCheckActivity {
+        var activity = ClaudeQuotaCheckActivity()
+        for event in values { activity.record(event) }
+        return activity
+    }
     func record(_ event: QuotaAttemptEvent) {
         lock.withLock { recorded.append(event) }
         changes.signal()

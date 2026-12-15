@@ -68,12 +68,32 @@ final class AccessibilityHostedView {
     /// The words of every plain text on screen, in order.
     var staticTexts: [String] { items.filter { $0.role == "AXStaticText" }.map(\.value) }
 
+    /// Whether the first button with this label is enabled, or nil when there is none.
+    func isButtonEnabled(_ title: String) -> Bool? {
+        guard let button = nodes.first(where: { $0.item.role == "AXButton" && $0.item.label == title }) else { return nil }
+        return button.node.value(forKey: "accessibilityEnabled") as? Bool
+    }
+
     func press(_ title: String) throws {
         let button = try #require(nodes.first { $0.item.role == "AXButton" && $0.item.label == title })
         let pressed = (button.node as? NSAccessibilityButton)?.accessibilityPerformPress()
             ?? (button.node.perform(NSSelectorFromString("accessibilityPerformPress")) != nil)
         #expect(pressed)
         settle()
+    }
+
+    /// Sends a ⌘-key to the hosting window the way a keyboard would, so a SwiftUI
+    /// `.keyboardShortcut` can be checked without reading it back. True when a control took it.
+    func pressKeyEquivalent(_ characters: String, modifiers: NSEvent.ModifierFlags = .command) -> Bool {
+        guard let event = NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
+            windowNumber: window.windowNumber, context: nil,
+            characters: characters, charactersIgnoringModifiers: characters,
+            isARepeat: false, keyCode: 0)
+        else { return false }
+        let handled = window.performKeyEquivalent(with: event)
+        settle()
+        return handled
     }
 
     private var nodes: [(item: Item, node: NSObject)] {

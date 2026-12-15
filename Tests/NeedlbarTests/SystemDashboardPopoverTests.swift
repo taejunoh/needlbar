@@ -374,14 +374,14 @@ import NeedlbarClaudeStatusLineSupport
 
     model.update(
         snapshot: dashboardFixtureSnapshot(capturedAt: start, providerUpdatedAt: start.addingTimeInterval(1)),
-        configuration: configuration
+        configuration: configuration, claudeAutomaticChecksOff: false, claudeCheckInFlight: false, loginStates: [:]
     )
     #expect(model.history.network.count == 1)
 
     for second in 1...60 {
         model.update(
             snapshot: dashboardFixtureSnapshot(capturedAt: start.addingTimeInterval(Double(second))),
-            configuration: configuration
+            configuration: configuration, claudeAutomaticChecksOff: false, claudeCheckInFlight: false, loginStates: [:]
         )
     }
 
@@ -407,7 +407,7 @@ import NeedlbarClaudeStatusLineSupport
             networkAvailability: .stale(lastSuccessfulAt: start),
             diskAvailability: .stale(lastSuccessfulAt: start)
         ),
-        configuration: configuration
+        configuration: configuration, claudeAutomaticChecksOff: false, claudeCheckInFlight: false, loginStates: [:]
     )
 
     #expect(model.history.network.count == 2)
@@ -661,7 +661,11 @@ import NeedlbarClaudeStatusLineSupport
     #expect(fresh.compactQuotaValue == "32%")
     #expect(fresh.compactQuotaLabel == "Quota remaining")
     #expect(missing.compactQuotaValue == "—")
-    #expect(missing.compactQuotaLabel == "Quota remaining")
+    // No reading and no reason: the row says so instead of naming a quota.
+    #expect(missing.compactQuotaLabel == "No current reading")
+    #expect(missing.compactQuotaLabelTone == nil)
+    #expect(missing.compactQuotaAgeText == nil)
+    #expect(fresh.compactQuotaAgeText != nil)
 }
 
 @Test @MainActor func dashboardClaudeQuotaDisclosureMeasurementKeepsExpansionState() throws {

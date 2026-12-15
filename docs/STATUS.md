@@ -1,5 +1,35 @@
 # Needlbar Development Status
 
+## 2026-12-14 Design review fixes (branch claude/design-review-fixes, not released)
+
+- **F1** Warning and error text use fixed accessible colours with a symbol (`StatusText`); error is only for a failed user action.
+- **F2** The widget marks low and critical quota with a word and symbol, drops provider accents, and speaks the level right after the percent.
+- **F3** Check now shows "Checking…" while a Claude run is in flight, derived from attempt events.
+- **F4** The Claude row shows its quota age ("12m ago", spoken in full) and the failure reason with its recovery line.
+- **F5** The menu panel becomes key when it opens, so Esc and typing work.
+- **F6** Battery distinguishes plugged in from charging.
+- **F7** Standard app menu, plus Settings… (⌘,) and Quit Needlbar (⌘Q) in the dashboard footer.
+- **F8** The static "Live" label is gone from the dashboard header.
+- **F9** The Codex row shows sign-in progress and failure on the dashboard.
+- **M1** The Quota details disclosure no longer lags the panel resize.
+- **M2, M3** The Analytics scroll and the Settings reorder chevrons honour Reduce Motion.
+
+While the dashboard panel is open it is key, so ⌘Q / ⌘, / ⌘W act on Needlbar.
+
+Tests: full `make swift-test` passed (73 + 659 + 502 + 39 + 5); `make test` exited 0.
+
+Local install (local-only receipt): head `f8c2ffa` was packaged with the Developer ID identity and
+team `3BMF4LM6TM`, installed to `/Applications/Needlbar.app` (previous v0.3.16 zipped under
+`needlbar-runtime/backups/pre-pr92-v0316.*`), and `dist/` was removed with `make clean-dist`.
+Checked on the installed app: battery reads "Plugged in" on AC at 100%; no "Live" label; the Claude
+caption shows "Quota remaining · just now"; footer shows Settings…, Analytics… and Quit Needlbar;
+light and dark render; Esc closes the panel while the frontmost app stays frontmost; ⌘W closes the
+panel and ⌘, opens Settings; ⌘Q quits Needlbar only; Check now shows Checking… disabled with no
+width shift and returns after about 10 s; Quota details expands with the window and footer together;
+the re-added widget runs the installed extension (inode checked) and shows neutral bars; CPU with
+the panel open and idle is about 1–2 %. Not checked: VoiceOver and Reduce Motion passes, and the
+widget's Low/Critical marks (no quota under 20 % at the time).
+
 ## 2026-12-10 v0.3.16 public artifact verified
 
 The independent tagged Release run `48664844352` (push of tag `v0.3.16`)

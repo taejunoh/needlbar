@@ -16,6 +16,8 @@ public struct QuotaFigureTexts: Equatable, Sendable {
     public let observationLabel: String
     /// The described reading's time, medium date and short time.
     public let lastCheckedText: String?
+    /// When the shown reading was taken. `nil` with no reading, or an unknown time.
+    public let readingCheckedAt: Date?
 
     public init(provider: ProviderID, figure: ProviderQuotaFigure) {
         percent = figure.reading.map { MetricFormatter.quotaRemaining($0.remainingPercent) }
@@ -28,6 +30,7 @@ public struct QuotaFigureTexts: Equatable, Sendable {
         } else {
             sourceText = nil
         }
+        readingCheckedAt = figure.reading?.checkedAt
         observationLabel = described?.source == .claudeCodeStatusLine ? "Received locally" : "Last checked"
         lastCheckedText = described?.checkedAt.map {
             DateFormatter.localizedString(from: $0, dateStyle: .medium, timeStyle: .short)

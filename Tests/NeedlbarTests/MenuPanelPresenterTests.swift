@@ -145,6 +145,21 @@ struct MenuPanelPresenterTests {
         #expect(presenter.isShown)
     }
 
+    @Test func presentationOrdersFrontThenMakesTheWindowKeyOnce() {
+        let window = FakeMenuPanelWindow()
+        let monitor = FakeMenuPanelDismissalMonitor()
+        let presenter = AppKitMenuPanelPresenter(window: window, dismissalMonitor: monitor)
+
+        #expect(presenter.present(
+            FixedSizeViewController(size: NSSize(width: 300, height: 350)),
+            anchoredAt: testAnchor()
+        ))
+
+        #expect(window.calls == ["setFrame", "orderFrontRegardless", "makeKey"])
+        #expect(window.makeKeyCallCount == 1)
+        #expect(monitor.startCallCount == 1)
+    }
+
     @Test func resizeChangesOnlyTheShownPanelFrame() throws {
         let window = FakeMenuPanelWindow()
         let monitor = FakeMenuPanelDismissalMonitor()
@@ -171,6 +186,7 @@ struct MenuPanelPresenterTests {
         #expect(window.frame == expectedFrame)
         #expect(window.contentViewController === installedController)
         #expect(window.orderFrontRegardlessCallCount == 1)
+        #expect(window.makeKeyCallCount == 1)
         #expect(monitor.startCallCount == 1)
         #expect(monitor.token.cancelCallCount == 0)
         #expect(presenter.isShown)
@@ -277,6 +293,7 @@ struct MenuPanelPresenterTests {
 
         #expect(!presented)
         #expect(window.orderFrontRegardlessCallCount == 0)
+        #expect(window.makeKeyCallCount == 0)
         #expect(window.setFrameCalls.isEmpty)
         #expect(monitor.startCallCount == 0)
         #expect(!presenter.isShown)
@@ -327,14 +344,23 @@ private final class FakeMenuPanelWindow: MenuPanelWindowing {
     private(set) var setFrameCalls: [NSRect] = []
     private(set) var orderFrontRegardlessCallCount = 0
     private(set) var orderOutCallCount = 0
+    private(set) var makeKeyCallCount = 0
+    private(set) var calls: [String] = []
 
     func setFrame(_ frame: NSRect, display: Bool) {
         self.frame = frame
         setFrameCalls.append(frame)
+        calls.append("setFrame")
     }
 
     func orderFrontRegardless() {
         orderFrontRegardlessCallCount += 1
+        calls.append("orderFrontRegardless")
+    }
+
+    func makeKey() {
+        makeKeyCallCount += 1
+        calls.append("makeKey")
     }
 
     func orderOut(_ sender: Any?) {

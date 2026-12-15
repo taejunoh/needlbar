@@ -414,6 +414,41 @@ import Testing
 }
 
 @MainActor
+@Test func theDashboardHeightChangesBeforeThePanelResizesAndRollsBackWhenItFails() async throws {
+    for succeeds in [true, false] {
+        let configuration = ModuleConfiguration(defaults: freshMenuBarDefaults())
+        let factory = FakeStatusItemFactory()
+        let presenter = FakeMenuPanelPresenter()
+        let controller = makeMenuBarController(
+            configuration: configuration,
+            snapshotStore: ProviderSnapshotStore(),
+            loginCoordinator: testLoginCoordinator(),
+            statusItemFactory: factory,
+            panelPresenter: presenter
+        )
+        await controller.startObserving()
+        defer { controller.stopObserving() }
+        let item = try #require(factory.created.first)
+        item.performAction()
+        #expect(await eventually { presenter.presentCount == 1 && presenter.isShown })
+        let initialHeight = try #require(controller.displayedDashboardHeight)
+
+        var heightWhileResizing: CGFloat?
+        presenter.resizeResult = succeeds
+        presenter.onResize = { heightWhileResizing = controller.displayedDashboardHeight }
+        var monitor = configuration.systemMonitor
+        monitor.visibleModules.insert(.disk)
+        configuration.setSystemMonitor(monitor)
+        #expect(await eventually { !presenter.resizedSizes.isEmpty })
+
+        let proposed = try #require(presenter.resizedSizes.first?.height)
+        #expect(proposed != initialHeight)
+        #expect(heightWhileResizing == proposed, "content and window must change together: the layout moves first")
+        #expect(controller.displayedDashboardHeight == (succeeds ? proposed : initialHeight))
+    }
+}
+
+@MainActor
 @Test func stoppingObservationIgnoresAnAlreadyQueuedConfigurationUpdate() async {
     let configuration = ModuleConfiguration(defaults: freshMenuBarDefaults())
     let factory = FakeStatusItemFactory()
@@ -1104,6 +1139,24 @@ struct MenuBarControllerTests {
         #expect(eventLog.events.suffix(2) == ["dismiss", "settings"])
     }
 
+    @Test func quitDismissesThePanelBeforeInvokingItsCallbackExactlyOnce() {
+        let configuration = ModuleConfiguration(defaults: freshMenuBarDefaults())
+        let eventLog = FakeEventLog()
+        let presenter = FakeMenuPanelPresenter(eventLog: eventLog)
+        let controller = makeMenuBarController(
+            configuration: configuration,
+            snapshotStore: ProviderSnapshotStore(),
+            loginCoordinator: testLoginCoordinator(),
+            panelPresenter: presenter,
+            onQuitRequested: { eventLog.events.append("quit") }
+        )
+
+        controller.openOverview()
+        controller.performQuitAction()
+
+        #expect(eventLog.events == ["present", "dismiss", "quit"])
+    }
+
     @Test func analyticsDismissesThePanelBeforeInvokingItsCallbackExactlyOnce() {
         let configuration = ModuleConfiguration(defaults: freshMenuBarDefaults())
         let eventLog = FakeEventLog()
@@ -1291,6 +1344,61 @@ struct MenuBarControllerTests {
         controller.stopObserving()
     }
 
+    @Test func theDashboardCheckNowFollowsTheInFlightStateWhileObserving() async {
+        let actions = SettingsActions()
+        let controller = makeMenuBarController(defaults: freshMenuBarDefaults(), actions: actions)
+        await controller.startObserving()
+        #expect(!controller.dashboardShowsClaudeCheckInFlight)
+
+        let id = UUID()
+        actions.recordClaudeCheckEvent(ClaudeCheckInFlightTests.event(id, .started))
+        #expect(await eventually { controller.dashboardShowsClaudeCheckInFlight })
+        actions.recordClaudeCheckEvent(ClaudeCheckInFlightTests.event(id, .completed))
+        #expect(await eventually { !controller.dashboardShowsClaudeCheckInFlight })
+        controller.stopObserving()
+    }
+
+    @Test func openingTheOverviewWithoutObservingReadsTheCurrentInFlightFlag() {
+        let actions = SettingsActions()
+        actions.recordClaudeCheckEvent(ClaudeCheckInFlightTests.event(UUID(), .started))
+        let controller = makeMenuBarController(defaults: freshMenuBarDefaults(), actions: actions)
+        controller.openOverview()
+        #expect(controller.dashboardShowsClaudeCheckInFlight, "the first model is built from the actions' flag")
+    }
+
+    @Test func theDashboardSignInRowFollowsTheLoginStatesWhileObserving() async {
+        let defaults = freshMenuBarDefaults()
+        let store = ProviderSnapshotStore()
+        await store.markQuotaFailure(for: .codex, status: .requiresAuthentication)
+        // A resolver that finds no CLI fails the sign-in at once, so nothing is launched.
+        let coordinator = ProviderLoginCoordinator(resolver: NoCLIResolver(), refreshQuota: { _ in false })
+        let actions = SettingsActions(
+            loginCoordinator: coordinator,
+            snapshotExportController: SnapshotExportController(
+                captureSource: ProviderSnapshotStore(), savePanelPresenter: NoSavePanelPresenter(),
+                coreExportAction: DefaultCoreExportAction(), captureClock: Date.init))
+        let preferences = QuotaNotificationPreferences(defaults: defaults)
+        let controller = MenuBarController(
+            configuration: ModuleConfiguration(defaults: defaults),
+            snapshotStore: store,
+            actions: actions,
+            notificationPreferences: preferences,
+            notificationService: QuotaNotificationService(store: store, preferences: preferences),
+            statusItemFactory: FakeStatusItemFactory(),
+            globalMouseDownMonitor: FakeGlobalMouseDownMonitor(),
+            panelPresenter: FakeMenuPanelPresenter())
+        await controller.startObserving()
+        defer { controller.stopObserving() }
+        func codexRow() -> SystemDashboardPresentation.AIProvider? {
+            controller.dashboardProviderRows.first { $0.provider == .codex }
+        }
+        func codexFailure() -> String? { codexRow()?.loginFailureText }
+        #expect(codexRow() != nil, "the dashboard model exists once observing starts")
+        #expect(codexFailure() == nil)
+        actions.connect(.codex)
+        #expect(await eventually { codexFailure() == "CLI not found." })
+    }
+
     @Test func withoutAPreferenceTheDashboardShowsNoPrompt() async throws {
         let presenter = FakeMenuPanelPresenter()
         let controller = makeMenuBarController(
@@ -1329,6 +1437,17 @@ private func freshMenuBarDefaults() -> UserDefaults {
     let defaults = UserDefaults(suiteName: suiteName)!
     defaults.removePersistentDomain(forName: suiteName)
     return defaults
+}
+
+private struct NoCLIResolver: ProviderLoginCommandResolving {
+    func command(for provider: ProviderID) throws -> ProviderLoginCommand {
+        throw ProviderLoginCommandResolutionError.cliNotInstalled
+    }
+}
+
+@MainActor
+private final class NoSavePanelPresenter: SavePanelPresenter {
+    func selectDestination(defaultFilename _: String) -> URL? { nil }
 }
 
 @MainActor
@@ -1374,6 +1493,7 @@ private func makeMenuBarController(
     onProviderLoginRequested: @escaping @MainActor (ProviderID) -> Void = { _ in },
     onSettingsRequested: @escaping @MainActor () -> Void = {},
     onAnalyticsRequested: @escaping @MainActor () -> Void = {},
+    onQuitRequested: @escaping @MainActor () -> Void = {},
     openCursorSpending: @escaping @MainActor () -> Void = {},
     openClaudeUsage: @escaping @MainActor () -> Bool = { false },
     openAPIBilling: @escaping @MainActor (ProviderAPIBillingAction) -> Bool = { _ in false }
@@ -1405,6 +1525,7 @@ private func makeMenuBarController(
         onProviderLoginRequested: onProviderLoginRequested,
         onSettingsRequested: onSettingsRequested,
         onAnalyticsRequested: onAnalyticsRequested,
+        onQuitRequested: onQuitRequested,
         openCursorSpending: openCursorSpending,
         openClaudeUsage: openClaudeUsage,
         openAPIBilling: openAPIBilling
@@ -1533,6 +1654,8 @@ private final class FakeMenuPanelPresenter: MenuPanelPresenting {
     private(set) var resizedAnchors: [StatusItemPresentationAnchor] = []
     private(set) var isShown = false
     var resizeResult = true
+    /// Called as a resize begins, before it reports its result.
+    var onResize: (@MainActor () -> Void)?
     var onDismiss: (@MainActor () -> Void)?
 
     init(presentResult: Bool = true, eventLog: FakeEventLog? = nil) {
@@ -1567,6 +1690,7 @@ private final class FakeMenuPanelPresenter: MenuPanelPresenting {
         guard isShown else { return false }
         resizedSizes.append(contentSize)
         resizedAnchors.append(anchor)
+        onResize?()
         return resizeResult
     }
 

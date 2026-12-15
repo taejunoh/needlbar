@@ -157,7 +157,7 @@ enum ClaudeUsageProbeSwitch {
 }
 
 @MainActor
-public final class AppDelegate: NSObject, NSApplicationDelegate {
+public final class AppDelegate: NSObject, NSApplicationDelegate, ApplicationMenuActions {
     private let snapshotStore: ProviderSnapshotStore
     private let combinedSnapshotStore: CombinedSnapshotStore
     private let moduleConfiguration: ModuleConfiguration
@@ -217,6 +217,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             let bridge = RustBridge()
             let claudeFailureDiagnosticsReporter = ClaudeQuotaFailureDiagnosticsReporter(bridge: bridge)
             let quotaRefreshDiagnosticsReporter = QuotaRefreshDiagnosticsReporter()
+            // Created before the coordinator so no attempt event is missed. `yield`
+            // is safe under the ledger's lock and keeps the events in order.
+            let (claudeCheckEvents, claudeCheckEventsContinuation) = AsyncStream<QuotaAttemptEvent>.makeStream()
             let refreshCoordinator = RefreshCoordinator(
                 usageRepository: RustUsageRepository(bridge: bridge),
                 quotaRepository: RustQuotaRepository(bridge: bridge),
@@ -229,7 +232,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 usageFileWatcher: usageFileWatcher,
                 statusLineRepository: ClaudeStatusLineCacheRepository(),
                 claudeQuotaDiagnostics: claudeFailureDiagnosticsReporter.completionDiagnostics,
-                quotaAttemptObserver: { quotaRefreshDiagnosticsReporter.record($0) }
+                quotaAttemptObserver: {
+                    quotaRefreshDiagnosticsReporter.record($0)
+                    claudeCheckEventsContinuation.yield($0)
+                }
             )
             let loginCoordinator = ProviderLoginCoordinator(
                 refreshQuota: { provider in
@@ -252,7 +258,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 loginCoordinator: loginCoordinator,
                 snapshotExportController: snapshotExportController,
                 claudeCheckNow: { Task { await refreshCoordinator.manualRefresh() } },
-                claudeAutomaticChecks: claudeAutomaticChecks
+                claudeAutomaticChecks: claudeAutomaticChecks,
+                claudeCheckEvents: claudeCheckEvents
             )
             // Sends every later change of `claudeAutomaticRunsAllowed` (setting on and Claude shown) to the coordinator, in order.
             self.claudeAutomaticRunsRelay = ClaudeAutomaticRunsRelay(
@@ -309,7 +316,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 },
                 onAnalyticsRequested: { [weak analyticsWindowController] in
                     analyticsWindowController?.showAnalytics()
-                }
+                },
+                onQuitRequested: { NSApp.terminate(nil) }
             )
 #if NEEDLBAR_ACCEPTANCE_DRIVER
             self.acceptanceDriver = nil
@@ -344,6 +352,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             acceptanceLifecycle = AcceptanceLifecycleController(services: self)
         }
 #endif
+    }
+
+    @objc func showNeedlbarSettings(_ sender: Any?) {
+        menuBarController.performSettingsAction()
     }
 
     public func applicationDidFinishLaunching(_ notification: Notification) {

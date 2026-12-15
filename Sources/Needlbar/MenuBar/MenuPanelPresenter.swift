@@ -23,6 +23,9 @@ public protocol MenuPanelWindowing: AnyObject {
     var contentViewController: NSViewController? { get set }
     func setFrame(_ frame: NSRect, display: Bool)
     func orderFrontRegardless()
+    /// Gives the panel key status so Esc, Tab and VoiceOver work at once. The panel is
+    /// non-activating, so this does not activate the app.
+    func makeKey()
     func orderOut(_ sender: Any?)
 }
 
@@ -123,6 +126,8 @@ public final class AppKitMenuPanelPresenter: MenuPanelPresenting {
         window.contentViewController = wrappedViewController
         window.setFrame(frame, display: true)
         window.orderFrontRegardless()
+        // After the order-front: the panel is created deferred and has no window server window before it.
+        window.makeKey()
         shown = true
         dismissalMonitoringToken = dismissalMonitor.start(
             panelFrame: { [weak self] in self?.window.frame ?? .zero },
@@ -173,14 +178,30 @@ private final class AppKitMenuPanelWindow: NSPanel, MenuPanelWindowing {
         backgroundColor = .clear
         isOpaque = false
         hasShadow = false
-        becomesKeyOnlyIfNeeded = true
+        // A click on the panel re-keys it after the user returns from another app.
+        becomesKeyOnlyIfNeeded = false
         isReleasedWhenClosed = false
+        title = "Needlbar"
     }
 
     override var canBecomeKey: Bool { true }
 
     override func cancelOperation(_ sender: Any?) {
         onCancelOperation?()
+    }
+
+    /// Keys nothing handles are dropped instead of beeping while the panel is key.
+    override func noResponder(for eventSelector: Selector) {}
+
+    /// File > Close Window (⌘W) dismisses the panel. A borderless panel is not closable, so
+    /// the menu item would otherwise stay disabled.
+    override func performClose(_ sender: Any?) {
+        onCancelOperation?()
+    }
+
+    override func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(NSWindow.performClose(_:)) { return true }
+        return super.validateMenuItem(menuItem)
     }
 }
 

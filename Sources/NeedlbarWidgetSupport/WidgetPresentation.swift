@@ -29,15 +29,52 @@ public enum WidgetCountdown: Equatable, Sendable {
     }
 }
 
-/// The colour of a shown percent. A column without a value has no level and no colour.
+/// The level of a shown percent. A column without a value has no level. The widget marks
+/// low and critical with a word and a symbol as well as colour.
 public enum WidgetRemainingLevel: Equatable, Sendable {
     case normal
-    /// Below 20 percent: system orange.
+    /// Below 20 percent.
     case low
-    /// Below 10 percent: system red.
+    /// Below 10 percent.
     case critical
 }
 
+
+/// An sRGB colour in whole 0...255 channels.
+public struct WidgetStatusRGB: Equatable, Sendable {
+    public let red: Int
+    public let green: Int
+    public let blue: Int
+
+    public init(_ red: Int, _ green: Int, _ blue: Int) {
+        self.red = red
+        self.green = green
+        self.blue = blue
+    }
+}
+
+/// The warning and error text colours, fixed sRGB so they do not drift with the OS system
+/// colours. The widget extension compiles this file and cannot link the app module, so this
+/// is the single place the literals live: the app's `StatusPalette` and the widget's tint
+/// both read them from here.
+public enum WidgetStatusPalette {
+    public static func warning(dark: Bool) -> WidgetStatusRGB {
+        dark ? WidgetStatusRGB(0xFF, 0x9F, 0x0A) : WidgetStatusRGB(0x8F, 0x44, 0x00)
+    }
+
+    public static func error(dark: Bool) -> WidgetStatusRGB {
+        dark ? WidgetStatusRGB(0xFF, 0x9A, 0x90) : WidgetStatusRGB(0xA8, 0x23, 0x1C)
+    }
+
+    /// Low is a warning and critical an error; a normal level has no status colour.
+    public static func rgb(for level: WidgetRemainingLevel, dark: Bool) -> WidgetStatusRGB? {
+        switch level {
+        case .low: warning(dark: dark)
+        case .critical: error(dark: dark)
+        case .normal: nil
+        }
+    }
+}
 
 /// What a quota column shows, before any text is made.
 public enum WidgetQuotaStatus: Equatable, Sendable {
@@ -53,8 +90,8 @@ public enum WidgetQuotaStatus: Equatable, Sendable {
 public struct WidgetFableText: Equatable, Sendable {
     /// `Fable 71%`, or `Fable —` once Fable's own reset has passed.
     public let text: String
-    /// The level of the shown percent, or `nil` for the dash. Low is orange and critical is
-    /// red; anything else uses the secondary colour.
+    /// The level of the shown percent, or `nil` for the dash. Low and critical are drawn
+    /// semibold in the primary colour; anything else uses the secondary colour.
     public let level: WidgetRemainingLevel?
 }
 
@@ -74,6 +111,18 @@ public struct WidgetQuotaColumn: Equatable, Sendable {
     /// `nil` hides the text: no Fable value, or the column shows no figure.
     public let fable: WidgetFableText?
     public let accessibilityLabel: String
+
+    /// `Low` or `Critical`, so the level never rests on colour alone. `nil` when the level
+    /// is normal, there is no figure, or the reading is dimmed (a reading past its reset
+    /// must not say `Critical`).
+    public var levelText: String? {
+        guard !isDimmed else { return nil }
+        switch level {
+        case .low: return "Low"
+        case .critical: return "Critical"
+        case .normal, nil: return nil
+        }
+    }
 
     init(
         title: String,
@@ -284,16 +333,23 @@ public enum WidgetPresentation {
         // Reached only when the column shows a figure, so Fable never sits beside a dash.
         // The row type already refuses Fable on Codex; the check keeps that true here too.
         let fable = provider == .claude ? fableReadout(row?.fable, now: now) : nil
+        let level = remainingLevel(percent: percent)
+        let spokenLevel: String
+        switch (isDimmed, level) {
+        case (false, .low): spokenLevel = ", low"
+        case (false, .critical): spokenLevel = ", critical"
+        default: spokenLevel = ""
+        }
         return WidgetQuotaColumn(
             title: title,
             figure: "\(percent)%",
             fraction: min(max(headline.remainingPercent, 0), 100) / 100,
-            level: remainingLevel(percent: percent),
+            level: level,
             isDimmed: isDimmed,
             detail: detail,
             compactDetail: compactDetail,
             fable: fable?.text,
-            accessibilityLabel: "\(title), \(percent) percent remaining, \(spokenDetail)"
+            accessibilityLabel: "\(title), \(percent) percent remaining\(spokenLevel), \(spokenDetail)"
                 + (fable.map { ", \($0.spoken)" } ?? "")
         )
     }

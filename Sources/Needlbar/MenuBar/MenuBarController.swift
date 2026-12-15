@@ -104,12 +104,15 @@ public final class MenuBarController: NSObject {
     private let onProviderLoginRequested: @MainActor (ProviderID) -> Void
     private let onSettingsRequested: @MainActor () -> Void
     private let onAnalyticsRequested: @MainActor () -> Void
+    private let onQuitRequested: @MainActor () -> Void
     private let openCursorSpending: @MainActor () -> Void
     private let openClaudeUsage: @MainActor () -> Bool
     private let openAPIBilling: @MainActor (ProviderAPIBillingAction) -> Bool
     private let settingsWindowController: SettingsWindowController
     private let actions: SettingsActions
     private var claudeAutomaticChecksObservation: AnyCancellable?
+    private var claudeCheckInFlightObservation: AnyCancellable?
+    private var loginStatesObservation: AnyCancellable?
     private var statusItem: (any StatusItemHandle)?
     private var deepLinkStatusItem: (any StatusItemHandle)?
     private var cachedCombinedSnapshot: CombinedUsageSnapshot
@@ -137,6 +140,14 @@ public final class MenuBarController: NSObject {
     private var displayedClaudeUsageState = DashboardClaudeUsageLinkState()
 
     var settingsPreviewResult: MenuBarDashboardRenderResult { settingsWindowController.previewResult }
+    /// Whether the dashboard model currently shows Check now as in flight.
+    var dashboardShowsClaudeCheckInFlight: Bool {
+        dashboardModel?.presentation.ai.contains { $0.checkNowAction?.isInFlight == true } ?? false
+    }
+    /// The height the displayed dashboard content currently takes.
+    var displayedDashboardHeight: CGFloat? { displayedDashboardLayout?.height }
+    /// The provider rows the dashboard model currently carries.
+    var dashboardProviderRows: [SystemDashboardPresentation.AIProvider] { dashboardModel?.presentation.ai ?? [] }
     /// Whether the dashboard model currently carries the automatic checks prompt.
     var dashboardShowsClaudeAutomaticChecksPrompt: Bool {
         dashboardModel?.presentation.ai.contains { $0.automaticChecksPrompt != nil } ?? false
@@ -159,6 +170,7 @@ public final class MenuBarController: NSObject {
         onProviderLoginRequested: @escaping @MainActor (ProviderID) -> Void = { _ in },
         onSettingsRequested: @escaping @MainActor () -> Void = {},
         onAnalyticsRequested: @escaping @MainActor () -> Void = {},
+        onQuitRequested: @escaping @MainActor () -> Void = {},
         openCursorSpending: @escaping @MainActor () -> Void = { _ = CursorSpendingAction.open() },
         openClaudeUsage: @escaping @MainActor () -> Bool = { ClaudeUsageAction.open() },
         openAPIBilling: @escaping @MainActor (ProviderAPIBillingAction) -> Bool = { ProviderAPIBillingActionRouter.open($0) },
@@ -177,6 +189,7 @@ public final class MenuBarController: NSObject {
         self.onProviderLoginRequested = onProviderLoginRequested
         self.onSettingsRequested = onSettingsRequested
         self.onAnalyticsRequested = onAnalyticsRequested
+        self.onQuitRequested = onQuitRequested
         self.openCursorSpending = openCursorSpending
         self.openClaudeUsage = openClaudeUsage
         self.openAPIBilling = openAPIBilling
@@ -224,6 +237,7 @@ public final class MenuBarController: NSObject {
         onProviderLoginRequested: @escaping @MainActor (ProviderID) -> Void = { _ in },
         onSettingsRequested: @escaping @MainActor () -> Void = {},
         onAnalyticsRequested: @escaping @MainActor () -> Void = {},
+        onQuitRequested: @escaping @MainActor () -> Void = {},
         openCursorSpending: @escaping @MainActor () -> Void = { _ = CursorSpendingAction.open() },
         openClaudeUsage: @escaping @MainActor () -> Bool = { ClaudeUsageAction.open() },
         openAPIBilling: @escaping @MainActor (ProviderAPIBillingAction) -> Bool = { ProviderAPIBillingActionRouter.open($0) }
@@ -248,6 +262,7 @@ public final class MenuBarController: NSObject {
             onProviderLoginRequested: onProviderLoginRequested,
             onSettingsRequested: onSettingsRequested,
             onAnalyticsRequested: onAnalyticsRequested,
+            onQuitRequested: onQuitRequested,
             openCursorSpending: openCursorSpending,
             openClaudeUsage: openClaudeUsage,
             openAPIBilling: openAPIBilling
@@ -289,6 +304,20 @@ public final class MenuBarController: NSObject {
                 self.reconcile(using: self.cachedCombinedSnapshot)
             }
         }
+        // "Check now" reads "Checking…" while a Claude quota check is running.
+        claudeCheckInFlightObservation = actions.$claudeCheckInFlight.dropFirst().sink { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.observationGeneration == generation else { return }
+                self.reconcile(using: self.cachedCombinedSnapshot)
+            }
+        }
+        // The Codex row's sign-in button follows the sign-in state.
+        loginStatesObservation = actions.$loginStates.dropFirst().sink { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.observationGeneration == generation else { return }
+                self.reconcile(using: self.cachedCombinedSnapshot)
+            }
+        }
         if let providerUpdates {
             providerObservationTask = Task { @MainActor [weak self] in
                 for await snapshots in providerUpdates {
@@ -315,6 +344,8 @@ public final class MenuBarController: NSObject {
         combinedObservationTask?.cancel()
         combinedObservationTask = nil
         claudeAutomaticChecksObservation = nil
+        claudeCheckInFlightObservation = nil
+        loginStatesObservation = nil
         if let configurationObserver {
             NotificationCenter.default.removeObserver(configurationObserver)
             self.configurationObserver = nil
@@ -353,11 +384,15 @@ public final class MenuBarController: NSObject {
         if let dashboardModel {
             dashboardModel.update(
                 snapshot: snapshot, configuration: monitorConfiguration,
-                claudeAutomaticChecksOff: claudeAutomaticChecksOff)
+                claudeAutomaticChecksOff: claudeAutomaticChecksOff,
+                claudeCheckInFlight: actions.claudeCheckInFlight,
+                loginStates: actions.loginStates)
         } else {
             dashboardModel = SystemDashboardModel(
                 snapshot: snapshot, configuration: monitorConfiguration,
-                claudeAutomaticChecksOff: claudeAutomaticChecksOff)
+                claudeAutomaticChecksOff: claudeAutomaticChecksOff,
+                claudeCheckInFlight: actions.claudeCheckInFlight,
+                loginStates: actions.loginStates)
         }
         resizeDisplayedDashboardIfNeeded()
         let item: any StatusItemHandle
@@ -424,7 +459,9 @@ public final class MenuBarController: NSObject {
         } else {
             model = SystemDashboardModel(
                 snapshot: snapshot, configuration: monitorConfiguration,
-                claudeAutomaticChecksOff: claudeAutomaticChecksOff)
+                claudeAutomaticChecksOff: claudeAutomaticChecksOff,
+                claudeCheckInFlight: actions.claudeCheckInFlight,
+                loginStates: actions.loginStates)
             dashboardModel = model
         }
         displayedBillingState = .init()
@@ -446,6 +483,7 @@ public final class MenuBarController: NSObject {
             layout: layout,
             onShowSettings: { [weak self] in self?.performSettingsAction() },
             onShowAnalytics: { [weak self] in self?.performAnalyticsAction() },
+            onQuitRequested: { [weak self] in self?.performQuitAction() },
             onProviderAction: { [weak self] provider in
                 self?.performAuthenticationAction(for: provider)
             },
@@ -551,11 +589,21 @@ public final class MenuBarController: NSObject {
         )
         guard SystemDashboardPanelSizing.shouldResize(current: layout.height, proposed: proposedHeight) else { return }
 
-        if panelPresenter.resize(
+        // The content takes its new height first, so it and the window change in the
+        // same pass; a refused resize puts the old height back.
+        // Neither assignment animates: the window snaps, so the panel's frame and
+        // footer must not ease toward the new height afterwards.
+        let previousHeight = layout.height
+        withTransaction(Transaction(animation: nil)) {
+            layout.height = proposedHeight
+        }
+        if !panelPresenter.resize(
             to: NSSize(width: SystemDashboardPanelSizing.width, height: proposedHeight),
             anchoredAt: anchor
         ) {
-            layout.height = proposedHeight
+            withTransaction(Transaction(animation: nil)) {
+                layout.height = previousHeight
+            }
         }
     }
 
@@ -604,6 +652,11 @@ public final class MenuBarController: NSObject {
     func performAnalyticsAction() {
         panelPresenter.dismiss()
         onAnalyticsRequested()
+    }
+
+    func performQuitAction() {
+        panelPresenter.dismiss()
+        onQuitRequested()
     }
 
     func performAuthenticationAction(for provider: ProviderID) {

@@ -202,11 +202,12 @@ struct ClaudeRowLayoutTests {
         let aged = try Self.height(Self.model(try Fixtures.claude(age: 3_600, now: now)), expanded: false)
         let failed = try Self.height(Self.model(try Fixtures.claude(
             age: 3_600, status: .error(message: "failed", lastSuccessfulAt: now.addingTimeInterval(-3_600)),
-            reason: .couldNotUpdateQuota, now: now)), expanded: false)
+            reason: .claudeCodeCheckFailed, now: now)), expanded: false)
         let off = try Self.height(
             Self.model(try Fixtures.claude(age: 3_600, now: now), checksOff: true), expanded: false)
-        #expect(failed > aged, "Check now takes a line")
-        #expect(off > failed, "and the checks-off caption another")
+        #expect(failed > aged, "Check now takes a line, and the reason another")
+        #expect(off > aged, "the checks-off caption takes one beside Check now")
+        #expect(failed > off, "a failure takes the reason and its recovery line on top of the Check now row")
     }
 
     // MARK: - Fable
@@ -227,7 +228,7 @@ struct ClaudeRowLayoutTests {
                 // No line of its own: that form is a plain "Fable" text.
                 #expect(!hosted.staticTexts.contains("Fable"), "\(name) \(hosted.staticTexts)")
                 // It sits on the caption line, above the disclosure.
-                let caption = try #require(Self.index(hosted) { $0.value == row.compactQuotaLabel })
+                let caption = try #require(Self.index(hosted) { $0.value.hasPrefix(row.compactQuotaLabel) })
                 let shared = try #require(Self.index(hosted) { $0.label == "Fable" })
                 let disclosure = try #require(Self.index(hosted) { $0.role == "AXDisclosureTriangle" })
                 #expect(caption < shared, "\(name)")
@@ -270,6 +271,26 @@ struct ClaudeRowLayoutTests {
         // The measuring host makes the same choice, so the panel is sized for it.
         let aged = try Self.height(Self.model(try Fixtures.claude(age: 3_600, now: now)), expanded: false)
         #expect(try Self.height(Self.model(long), expanded: false) > aged)
+    }
+
+    @Test func theStatusBesideAFailureCaptionIsSetApartFromTheReason() throws {
+        let now = Date()
+        let snapshot = try Fixtures.claude(
+            reason: .claudeCodeNotInstalled, fable: false, hasQuota: false,
+            usageStatus: .stale(lastSuccessfulAt: now), now: now)
+        try Self.hosted(snapshot, expanded: false) { hosted, _, row in
+            let reason = try #require(row.compactQuotaLabelTone == nil ? nil : row.compactQuotaLabel)
+            let status = try #require(row.statusText)
+            #expect(!row.statusShowsSymbolBesideCaption, "the caption's symbol leads the line")
+            let texts = hosted.staticTexts
+            let reasonAt = try #require(texts.firstIndex(of: reason), "\(texts)")
+            let statusAt = try #require(texts.firstIndex(of: status), "\(texts)")
+            #expect(reasonAt < statusAt, "\(texts)")
+            // The separator is hidden from VoiceOver, so it is not in the tree;
+            // reason and status stay two separate elements either side of it.
+            #expect(reason != status)
+            #expect(!texts.contains("·"), "the separator is decoration: \(texts)")
+        }
     }
 
     @Test func sharingTheCaptionLineKeepsTheRowTheSameHeightAsItAges() throws {
