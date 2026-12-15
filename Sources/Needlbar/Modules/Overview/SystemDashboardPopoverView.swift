@@ -73,6 +73,7 @@ public struct SystemDashboardPopoverView: View {
     @ObservedObject private var layout: SystemDashboardPopoverLayout
     @State private var billingState: DashboardAPIBillingLinkState
     @State private var claudeUsageState: DashboardClaudeUsageLinkState
+    @State private var additionalAddressesExpanded = false
     private let isMeasuring: Bool
     private let onShowSettings: () -> Void
     private let onShowAnalytics: () -> Void
@@ -320,7 +321,7 @@ public struct SystemDashboardPopoverView: View {
                 .padding(.top, 5)
         }
         if !model.presentation.network.additionalLocalAddresses.isEmpty {
-            DisclosureGroup("Additional addresses") {
+            DisclosureGroup(isExpanded: $additionalAddressesExpanded) {
                 ForEach(model.presentation.network.additionalLocalAddresses, id: \.self) { address in
                     DashboardMetricText(value: .init(address, truncation: .middle))
                         .font(.caption.monospaced())
@@ -329,6 +330,9 @@ public struct SystemDashboardPopoverView: View {
                         .help(address)
                         .accessibilityLabel("Additional local IP, \(address)")
                 }
+            } label: {
+                Text("Additional addresses")
+                    .disclosureLabelTap { additionalAddressesExpanded.toggle() }
             }
             .font(.caption)
             .padding(.top, 4)
@@ -428,11 +432,8 @@ public struct SystemDashboardPopoverView: View {
             DisclosureGroup(
                 isExpanded: Binding(
                     get: { layout.quotaDetailsExpanded },
-                    set: { expanded in
-                        guard layout.quotaDetailsExpanded != expanded else { return }
-                        layout.quotaDetailsExpanded = expanded
-                        onQuotaDetailsExpansionChanged()
-                    }
+                    // A closure, not the method itself: Swift 6.0 (Xcode 16.2) crashes compiling that.
+                    set: { setQuotaDetailsExpanded($0) }
                 )
             ) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -468,6 +469,7 @@ public struct SystemDashboardPopoverView: View {
                 // spoken again by every line and control inside it.
                 Text("Quota details")
                     .accessibilityHint("Shows when quota was checked, when it resets, and more actions.")
+                    .disclosureLabelTap { setQuotaDetailsExpanded(!layout.quotaDetailsExpanded) }
             }
             .font(.caption2)
         }
@@ -788,6 +790,10 @@ public struct SystemDashboardPopoverView: View {
         )
     }
 
+    private func setQuotaDetailsExpanded(_ expanded: Bool) {
+        if layout.setQuotaDetailsExpanded(expanded) { onQuotaDetailsExpansionChanged() }
+    }
+
     private func performClaudeUsageAction() {
         claudeUsageState.recordOpenResult(onClaudeUsageAction())
         onClaudeUsageStateChanged(claudeUsageState)
@@ -801,6 +807,7 @@ public struct SystemDashboardPopoverView: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Needlbar").font(.headline.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
                 Text("System dashboard")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -812,7 +819,7 @@ public struct SystemDashboardPopoverView: View {
     }
 
     private var footer: some View {
-        HStack {
+        HStack(spacing: 4) {
             Button("Settings…", action: onShowSettings)
                 .keyboardShortcut(",", modifiers: .command)
             Button("Analytics…", action: onShowAnalytics)
@@ -820,11 +827,10 @@ public struct SystemDashboardPopoverView: View {
             Button("Quit Needlbar", action: onQuitRequested)
                 .keyboardShortcut("q", modifiers: .command)
         }
-        .buttonStyle(.borderless)
-        .controlSize(.small)
+        .buttonStyle(DashboardFooterButtonStyle())
         .font(.caption)
-        .padding(.horizontal, 18)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
     }
 
     nonisolated internal static func visibleActionTitle(for action: ProviderAuthenticationAction) -> String {

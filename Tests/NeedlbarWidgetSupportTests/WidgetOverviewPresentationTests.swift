@@ -114,17 +114,17 @@ struct WidgetOverviewPresentationTests {
             figure: "77%",
             fraction: 0.77,
             level: .normal,
-            isDimmed: false,
-            detail: "Last checked \(time)",
-            accessibilityLabel: "Claude, 77 percent remaining, last checked \(time)"
+            isDimmed: true,
+            detail: "Last known · \(time)",
+            accessibilityLabel: "Claude, 77 percent remaining, last known, checked \(time)"
         ))
-        #expect(column(.codex, projection).detail.hasPrefix("Last checked "))
+        #expect(column(.codex, projection).detail.hasPrefix("Last known · "))
 
         let justFresh = try overview(codex: quota(.codex, age: 15 * minute - 1, headline: primary(85, resetIn: day)))
         #expect(column(.codex, justFresh).detail == "Primary · resets in 1d")
 
         let staleStream = try overview(claude: quota(.claude, age: minute, stream: .stale, headline: weekly(77, resetIn: day)))
-        #expect(column(.claude, staleStream).detail.hasPrefix("Last checked "))
+        #expect(column(.claude, staleStream).detail.hasPrefix("Last known · "))
     }
 
     @Test
@@ -133,7 +133,7 @@ struct WidgetOverviewPresentationTests {
         let projection = try overview(claude: quota(.claude, age: 9 * hour, headline: weekly(77, resetIn: day)))
         let expected = shortText(checkedAt, includingDate: true)
         #expect(expected != shortText(checkedAt, includingDate: false))
-        #expect(column(.claude, projection).detail == "Last checked \(expected)")
+        #expect(column(.claude, projection).detail == "Last known · \(expected)")
     }
 
     @Test
@@ -144,6 +144,7 @@ struct WidgetOverviewPresentationTests {
             fraction: 0.77,
             level: .normal,
             isDimmed: true,
+            showsLevel: false,
             detail: "Awaiting fresh reading",
             accessibilityLabel: "Claude, 77 percent remaining, awaiting fresh reading"
         )
@@ -204,13 +205,34 @@ struct WidgetOverviewPresentationTests {
     }
 
     @Test
+    func aLastKnownReadingIsDimmedAndStillNamesItsLevel() throws {
+        let age = 20 * minute
+        let projection = try overview(claude: quota(.claude, age: age, headline: weekly(15, resetIn: day)))
+        let time = shortText(referenceDate.addingTimeInterval(-age), includingDate: false)
+        let value = column(.claude, projection)
+        #expect(value.isDimmed)
+        #expect(value.showsLevel)
+        #expect(value.levelText == "Low")
+        #expect(value.accessibilityLabel == "Claude, 15 percent remaining, low, last known, checked \(time)")
+    }
+
+    @Test
+    func aReadingAwaitingAFreshValueStaysSilentAboutItsLevel() throws {
+        let projection = try overview(claude: quota(.claude, age: minute, headline: weekly(5, resetIn: -1)))
+        let value = column(.claude, projection)
+        #expect(value.isDimmed)
+        #expect(!value.showsLevel)
+        #expect(value.levelText == nil)
+    }
+
+    @Test
     func theSpokenLevelFollowsThePercentAheadOfTheWindowAndFable() throws {
         let projection = try overview(claude: quota(
             .claude, age: minute, headline: weekly(9, resetIn: day), fable: fable(71.4, resetIn: day)))
         #expect(column(.claude, projection).accessibilityLabel
             == "Claude, 9 percent remaining, critical, weekly, resets in 1 day, Fable 71 percent remaining")
         let stale = try overview(claude: quota(.claude, age: hour, headline: weekly(15, resetIn: day)))
-        #expect(column(.claude, stale).accessibilityLabel.hasPrefix("Claude, 15 percent remaining, low, last checked "))
+        #expect(column(.claude, stale).accessibilityLabel.hasPrefix("Claude, 15 percent remaining, low, last known, checked "))
     }
 
     @Test
@@ -255,6 +277,32 @@ struct WidgetOverviewPresentationTests {
         #expect(WidgetPresentation.wholePercent(0) == 0)
     }
 
+    // MARK: Empty state
+
+    @Test
+    func theEmptyStateShowsWithoutAProjectionOrWithNothingToShow() throws {
+        let expected = WidgetEmptyState(
+            title: "Nothing to show yet",
+            message: "Open Needlbar to check your AI quota.",
+            accessibilityLabel: "Needlbar. Nothing to show yet. Open Needlbar to check your AI quota."
+        )
+        #expect(WidgetPresentation.emptyState(nil, now: referenceDate) == expected)
+        #expect(WidgetPresentation.emptyState(try overview(), now: referenceDate) == expected)
+    }
+
+    @Test
+    func theEmptyStateStaysHiddenWhileAnythingCanBeShown() throws {
+        let claudeOnly = try overview(claude: quota(.claude, age: minute, headline: weekly(77, resetIn: day)))
+        #expect(WidgetPresentation.emptyState(claudeOnly, now: referenceDate) == nil)
+        let codexOnly = try overview(codex: quota(.codex, age: minute, headline: primary(85, resetIn: day)))
+        #expect(WidgetPresentation.emptyState(codexOnly, now: referenceDate) == nil)
+        let lastKnown = try overview(claude: quota(.claude, age: hour, headline: weekly(77, resetIn: day)))
+        #expect(WidgetPresentation.emptyState(lastKnown, now: referenceDate) == nil)
+        let footerOnly = try footerProjection(additional: todayUsage(.gemini, tokens: 700, cost: "2.00"))
+        #expect(WidgetPresentation.todayFooter(footerOnly, now: referenceDate) != nil)
+        #expect(WidgetPresentation.emptyState(footerOnly, now: referenceDate) == nil)
+    }
+
     // MARK: Fable text
 
     @Test
@@ -292,9 +340,9 @@ struct WidgetOverviewPresentationTests {
         let projection = try overview(claude: quota(.claude, age: age, headline: weekly(77, resetIn: day), fable: fable(71, resetIn: day)))
         let time = shortText(referenceDate.addingTimeInterval(-age), includingDate: false)
         let value = column(.claude, projection)
-        #expect(value.detail == "Last checked \(time)")
+        #expect(value.detail == "Last known · \(time)")
         #expect(value.fable == WidgetFableText(text: "Fable 71%", level: .normal))
-        #expect(value.accessibilityLabel == "Claude, 77 percent remaining, last checked \(time), Fable 71 percent remaining")
+        #expect(value.accessibilityLabel == "Claude, 77 percent remaining, last known, checked \(time), Fable 71 percent remaining")
     }
 
     @Test
@@ -482,6 +530,7 @@ struct WidgetOverviewPresentationTests {
             fraction: 0.77,
             level: .normal,
             isDimmed: true,
+            showsLevel: false,
             detail: "Sign in to Claude Code · \(time)",
             compactDetail: "Sign in to Claude Code",
             accessibilityLabel: "Claude, 77 percent remaining, not updating, sign in to Claude Code, last checked \(time)"

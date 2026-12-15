@@ -49,7 +49,7 @@ final class ClaudeUsageOnboardingWindowController: NSObject, ClaudeUsageOnboardi
     private func makeContent() -> (view: NSView, notNow: NSButton) {
         let title = NSTextField(labelWithString: ClaudeUsageOnboardingCopy.title)
         title.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
-        let body = NSTextField(wrappingLabelWithString: ClaudeUsageOnboardingCopy.body)
+        let body = NSTextField(wrappingLabelWithString: ClaudeUsageOnboardingCopy.windowBody)
         body.preferredMaxLayoutWidth = Self.textWidth
 
         let turnOn = NSButton(title: ClaudeUsageOnboardingCopy.turnOn, target: self, action: #selector(turnOnClicked))

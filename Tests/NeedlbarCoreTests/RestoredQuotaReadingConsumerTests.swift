@@ -150,7 +150,7 @@ struct RestoredQuotaReadingConsumerTests {
         let column = WidgetPresentation.quotaColumn(
             for: .claude, in: projection, now: now, calendar: utcCalendar, locale: Locale(identifier: "en_US_POSIX"))
         #expect(column.figure == "64%")
-        #expect(column.detail.hasPrefix("Last checked "))
+        #expect(column.detail.hasPrefix("Last known · "))
         #expect(column.fable?.text == "Fable 50%")
 
         let afterReset = sessionReset.addingTimeInterval(1)

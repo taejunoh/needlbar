@@ -56,17 +56,53 @@ struct DashboardMetricValue {
     var accessibilityValue: String { fullValue }
 }
 
+enum DashboardSurfaceTint {
+    /// Over the panel's `.popover` material. 0.85 is the lowest value that keeps the status text
+    /// at 4.5:1 on the worst backdrops measured (a white or a black window behind the panel on
+    /// macOS 27.2.1: light #F2F2F2, dark #393939; warning and error text 6.3 and 5.6 or better).
+    /// `MenuPanelChromeTests` recomputes this, so lowering it needs a new measurement.
+    static let opacity: Double = 0.85
+}
+
 struct DashboardSurface<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         content()
             .background {
-                ZStack {
-                    Rectangle().fill(.regularMaterial)
-                    Rectangle().fill(Color(nsColor: .windowBackgroundColor).opacity(0.94))
-                }
+                Rectangle().fill(Color(nsColor: .windowBackgroundColor).opacity(DashboardSurfaceTint.opacity))
             }
+    }
+}
+
+extension View {
+    /// SwiftUI's macOS DisclosureGroup reacts only on its triangle (about 8 pt wide).
+    func disclosureLabelTap(_ toggle: @escaping () -> Void) -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: toggle)
+    }
+}
+
+/// The footer's text buttons: a 24 pt tall target with a rounded hover and pressed background.
+struct DashboardFooterButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        DashboardFooterButtonBody(configuration: configuration)
+    }
+}
+
+struct DashboardFooterButtonBody: View {
+    let configuration: ButtonStyleConfiguration
+    @State private var isHovered = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        configuration.label
+            .padding(.horizontal, 8)
+            .frame(minHeight: 24)
+            .contentShape(shape)
+            .background(shape.fill(Color.primary.opacity(configuration.isPressed ? 0.14 : (isHovered ? 0.08 : 0))))
+            .onHover { isHovered = $0 }
     }
 }
 
@@ -94,6 +130,7 @@ struct DashboardSection<Content: View>: View {
             .accessibilityLabel(
                 freshness.flatMap(DashboardReadabilityPolicy.systemStatus).map { "\(title), \($0)" } ?? title
             )
+            .accessibilityAddTraits(.isHeader)
             content()
         }
         .padding(.horizontal, 18)
@@ -180,12 +217,23 @@ struct MetricGauge: View {
     }
 }
 
+/// What VoiceOver reads for the per-core bars: one summary instead of one stop per core.
+enum PerCoreActivitySummary {
+    static func value(_ values: [Double]) -> String {
+        let percents = values.filter(\.isFinite).map { Int(max(0, min(100, $0)).rounded()) }
+        guard let highest = percents.max() else { return "No per-core data" }
+        if percents.count == 1 { return "1 core, \(percents[0])%" }
+        let average = Int((Double(percents.reduce(0, +)) / Double(percents.count)).rounded())
+        return "\(percents.count) cores, average \(average)%, highest \(highest)%"
+    }
+}
+
 struct PerCoreActivityBars: View {
     let values: [Double]
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 3) {
-            ForEach(Array(values.enumerated()), id: \.offset) { index, value in
+            ForEach(Array(values.enumerated()), id: \.offset) { _, value in
                 GeometryReader { proxy in
                     ZStack(alignment: .bottom) {
                         RoundedRectangle(cornerRadius: 3, style: .continuous)
@@ -196,12 +244,13 @@ struct PerCoreActivityBars: View {
                     }
                 }
                 .frame(maxWidth: .infinity, minHeight: 28, maxHeight: 28)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("CPU core \(index + 1), \(Int(value.rounded()))%")
             }
         }
         .frame(maxWidth: .infinity, minHeight: 28, maxHeight: 28)
-        .accessibilityElement(children: .contain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isImage)
+        .accessibilityLabel("CPU cores")
+        .accessibilityValue(PerCoreActivitySummary.value(values))
     }
 }
 

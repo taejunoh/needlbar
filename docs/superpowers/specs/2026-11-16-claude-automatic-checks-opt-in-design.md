@@ -129,6 +129,9 @@ the resolved configuration, so it always agrees with what is drawn.
   - Buttons: "Turn on" and "Not now", with "Not now" as the default button, because the window can
     appear at login and Return must not opt in. Closing the window counts as "Not now".
   - The copy does not say whether a run uses quota or sends a model request; neither is verified.
+  - Amendment (2026-12-15): the window shows the body as three paragraphs (the schedule sentence,
+    "Needlbar does not read your Claude sign-in.", and the off-state sentence), with the same
+    words as the approved text.
 - **Single purpose.** It does not offer the status-line connection.
 
 ## 6. Off state

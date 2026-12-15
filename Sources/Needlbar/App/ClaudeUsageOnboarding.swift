@@ -20,10 +20,16 @@ enum ClaudeUsageOnboarding {
 /// request; neither is verified.
 enum ClaudeUsageOnboardingCopy {
     static let title = "Check Claude quota automatically?"
-    static let body = "Needlbar can run /usage in the Claude Code you installed, under your own sign-in: "
-        + "when Needlbar starts, when you open the dashboard and after a limit resets. "
-        + "Needlbar does not read your Claude sign-in. "
-        + "If you leave this off, it runs only when you click Check now. You can change this in Settings."
+    static let paragraphs = [
+        "Needlbar can run /usage in the Claude Code you installed, under your own sign-in: "
+            + "when Needlbar starts, when you open the dashboard and after a limit resets.",
+        "Needlbar does not read your Claude sign-in.",
+        "If you leave this off, it runs only when you click Check now. You can change this in Settings.",
+    ]
+    /// The approved text, as one block.
+    static let body = paragraphs.joined(separator: " ")
+    /// The window shows the same words as three paragraphs.
+    static let windowBody = paragraphs.joined(separator: "\n\n")
     static let turnOn = "Turn on"
     static let notNow = "Not now"
 }

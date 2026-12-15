@@ -82,6 +82,12 @@ final class AccessibilityHostedView {
         settle()
     }
 
+    /// The accessibility frame (screen coordinates) of the first element with this role and label.
+    func frame(role: String, label: String) -> NSRect? {
+        guard let match = nodes.first(where: { $0.item.role == role && $0.item.label == label }) else { return nil }
+        return (match.node.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue
+    }
+
     /// Sends a ⌘-key to the hosting window the way a keyboard would, so a SwiftUI
     /// `.keyboardShortcut` can be checked without reading it back. True when a control took it.
     func pressKeyEquivalent(_ characters: String, modifiers: NSEvent.ModifierFlags = .command) -> Bool {

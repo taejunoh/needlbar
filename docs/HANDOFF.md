@@ -323,7 +323,7 @@ reading within milliseconds.
   unknown provider or window, and a time in the future are dropped.
 - **Shown.** Claude: **Last known** in the popover, dashboard and Settings, even for a reading a
   minute old. Codex: the **Stale** label until its startup check (*superseded 2026-11-30:*
-  **Last known** with its checked time beside it; see the next section). Widget: "Last checked", then
+  **Last known** with its checked time beside it; see the next section). Widget: the reading dimmed as "Last known" with its checked time, then
   "Awaiting fresh reading" after the reset, and "Sign in to Claude Code" after a signed-out check.
   Export: state `stale`. Alerts ignore it. The Claude schedule treats a restored reset like any
   shown reset, and while automatic checks are off nothing runs. No age limit (user decision,
@@ -354,8 +354,11 @@ showed a fresh, an aged, a restored and a since-reset percent as the same figure
   `QuotaFigureTexts` (app target) turns the figure into the words the dashboard row and Settings
   share.
 - **Menu bar.** A last-known figure is drawn at 55% strength inside the template image, with no
-  change of width. The tooltip, which is also the VoiceOver label, reads like "Claude 64%, last
-  known, checked 14:05", or "Claude —, awaiting fresh reading" after every shown limit has reset.
+  change of width. The hover help reads like "Claude 64%, last known, checked 14:05", or
+  "Claude —, awaiting fresh reading" after every shown limit has reset. It is not the VoiceOver
+  label: the label is the separate full tooltip text, which lists every module (2026-12-15: the hover
+  help also gains a "Not shown: …" line naming what the two-line image leaves out, only when
+  something is left out).
   The rare plain-text title marks the figure with a trailing "?".
 - **Dashboard.** The Codex row says **Last known** in place of "Quota remaining", with **Last
   checked** and the time. Both rows gain an **Awaiting fresh reading** line under the caption, with

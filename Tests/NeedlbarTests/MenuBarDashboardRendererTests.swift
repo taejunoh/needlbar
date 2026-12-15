@@ -12,8 +12,9 @@ import Testing
     )
 
     #expect(value.layout == .compact)
-    #expect(value.title.contains("CPU"))
-    #expect(value.title.contains("24%"))
+    // On a budget this narrow only one module fits, and AI is the last one left out.
+    #expect(value.moduleIDs == [.ai])
+    #expect(value.title.hasPrefix("AI "))
 }
 
 @Test func rendererUsesCompactLayoutWhenAWideCallerBudgetIsCappedConservatively() {
@@ -361,4 +362,108 @@ private func rendererProviderSnapshot(provider: ProviderID, usedPercent: Double,
         updatedAt: fixtureNow,
         quotaLastSuccessfulAt: fixtureNow
     )
+}
+
+// MARK: AI keeps its place in a crowded menu bar
+
+private func crowdedConfiguration(providers: Set<ProviderID>) -> SystemMonitorConfiguration {
+    var configuration = SystemMonitorConfiguration()
+    configuration.visibleModules = Set(MonitorModuleID.allCases)
+    for provider in ProviderID.allCases {
+        var preference = configuration.ai[provider] ?? .defaults(for: provider)
+        preference.menuBarVisible = providers.contains(provider)
+        configuration.ai[provider] = preference
+    }
+    return configuration
+}
+
+@Test func aiIsTheLastModuleLeftOutWhenMoreModulesAreOnThanFit() {
+    let value = MenuBarDashboardRenderer.render(
+        snapshot: fixtureCombinedSnapshot(),
+        configuration: crowdedConfiguration(providers: [.claude]),
+        availableWidth: 240,
+        now: fixtureNow
+    )
+
+    #expect(value.moduleIDs.last == .ai)
+    #expect(value.moduleIDs.count == 3)
+    #expect(value.title.hasSuffix("+3"))
+    #expect(value.configuredModuleIDs == MonitorModuleID.allCases)
+    #expect(value.segments.first { $0.moduleID == .ai }?.isKeptWhenCrowded == true)
+    #expect(value.segments.filter(\.isKeptWhenCrowded).count == 1)
+}
+
+@Test func aPlaceholderAIDoesNotDisplaceARealModule() {
+    let value = MenuBarDashboardRenderer.render(
+        snapshot: fixtureCombinedSnapshot(),
+        configuration: crowdedConfiguration(providers: []),
+        availableWidth: 240,
+        now: fixtureNow
+    )
+
+    #expect(value.moduleIDs == [.cpu, .memory, .disk])
+    #expect(value.segments.contains { $0.isKeptWhenCrowded } == false)
+    #expect(value.overflowProviderNames.isEmpty)
+}
+
+@Test func theProvidersTheAIColumnNeverShowsAreNamedInOrder() {
+    let value = MenuBarDashboardRenderer.render(
+        snapshot: fixtureCombinedSnapshot(),
+        configuration: crowdedConfiguration(providers: [.claude, .codex]),
+        availableWidth: 240,
+        now: fixtureNow
+    )
+    #expect(value.overflowProviderNames == ["Codex"])
+
+    var withoutAI = crowdedConfiguration(providers: [.claude, .codex])
+    withoutAI.visibleModules = [.cpu, .memory]
+    let hidden = MenuBarDashboardRenderer.render(
+        snapshot: fixtureCombinedSnapshot(), configuration: withoutAI, availableWidth: 240, now: fixtureNow
+    )
+    #expect(hidden.overflowProviderNames.isEmpty)
+}
+
+@Test func theHoverHelpIsNotChangedByTheOverflowRule() {
+    let crowded = MenuBarDashboardRenderer.render(
+        snapshot: fixtureCombinedSnapshot(),
+        configuration: crowdedConfiguration(providers: [.claude, .codex]),
+        availableWidth: 240,
+        now: fixtureNow
+    )
+    #expect(crowded.hoverHelp == nil)
+}
+
+@Test func theTextFallbackKeepsAIAtEveryCountAndCountsTheRest() {
+    let value = MenuBarDashboardRenderer.render(
+        snapshot: fixtureCombinedSnapshot(),
+        configuration: crowdedConfiguration(providers: [.claude]),
+        availableWidth: 240,
+        now: fixtureNow
+    )
+
+    // Compact then expanded at each count: 3, 2 and 1 modules shown.
+    #expect(value.textCandidates.count == 6)
+    for (index, omitted) in [3, 3, 4, 4, 5, 5].enumerated() {
+        let candidate = value.textCandidates[index]
+        #expect(candidate.hasSuffix("+\(omitted)"), "\(candidate)")
+        #expect(candidate.contains(index % 2 == 0 ? "CL" : "Claude"), "\(candidate)")
+    }
+}
+
+@Test @MainActor func anAIColumnWithNoProviderIsNamedAmongTheModulesLeftOut() {
+    let value = MenuBarDashboardRenderer.render(
+        snapshot: fixtureCombinedSnapshot(),
+        configuration: crowdedConfiguration(providers: []),
+        availableWidth: 240,
+        now: fixtureNow
+    )
+    #expect(value.moduleIDs == [.cpu, .memory, .disk])
+
+    let button = NSButton(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+    button.isBordered = false
+    let presenter = MenuBarDashboardButtonPresenter(button: button, width: { 240 }, setLength: { _ in })
+    presenter.present(value)
+
+    #expect(button.image != nil)
+    #expect(button.toolTip == "Not shown: Network, Battery, AI usage")
 }

@@ -154,3 +154,17 @@ The feature is accepted when the current Mac's native menu bar reproduces A's
 readability within these constraints and automated gates pass. Native macOS 14
 acceptance remains a separately deferred item, not a reason to expand this
 task or claim an unperformed OS test.
+
+## Amendment (2026-12-15)
+
+- **AI keeps its place.** The two-line image and the text fallback show at most three
+  modules. When more are on than fit, the AI module is the last one left out: it takes the last
+  shown place, after every module it displaces, so the configured order is kept. This holds only
+  when at least one AI provider is shown on the menu bar; an "AI —" placeholder never displaces a
+  real module. No saved or default order changes.
+- **Hover help names what is hidden.** When the two-line image leaves a module out, its hover help
+  adds a line `Not shown: <names>` after the quota phrase (if any), with module titles first and then
+  the AI providers the AI column does not draw. Names only, no figures, so it changes only when
+  the configuration, the screen or a quota state changes. With nothing left out the hover help is
+  the quota phrase alone, as before. The text and icon fallbacks keep the quota phrase alone. The
+  VoiceOver label (the full tooltip) is unchanged.

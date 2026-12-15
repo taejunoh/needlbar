@@ -67,6 +67,25 @@ struct MenuBarTwoLineLayoutTests {
         #expect(candidate.runs.contains { $0.text == "Claude +2" })
     }
 
+    @Test func aKeptSegmentTakesTheLastShownPlaceAndTheRestAreCounted() throws {
+        func crowded(keepAI: Bool) -> [MenuBarDashboardSegment] {
+            [
+                segment(.cpu, "CPU", "24%", samples: ["100%", "—"]),
+                segment(.memory, "RAM", "72%", samples: ["100%", "—"]),
+                segment(.disk, "Disk", "96%", samples: ["100%", "—"], compact: "DSK"),
+                MenuBarDashboardSegment(
+                    .ai, label: "AI", primary: .init("8%", samples: ["100%", "—"]), isKeptWhenCrowded: keepAI),
+            ]
+        }
+        let kept = try #require(layout(crowded(keepAI: true), width: 240, height: 24))
+        #expect(kept.moduleIDs == [.cpu, .memory, .ai])
+        #expect(kept.runs.contains { $0.text == "+1" })
+
+        let plain = try #require(layout(crowded(keepAI: false), width: 240, height: 24))
+        #expect(plain.moduleIDs == [.cpu, .memory, .disk])
+        #expect(plain.runs.contains { $0.text == "+1" })
+    }
+
     @Test func heightAndWidthGuardsRespectIconException() {
         #expect(layout([segment(.cpu, "CPU", "24%", samples: ["100%", "—"])], width: 21, height: 24) == nil)
         #expect(layout([segment(.cpu, "CPU", "24%", samples: ["100%", "—"])], width: 240, height: 12) == nil)

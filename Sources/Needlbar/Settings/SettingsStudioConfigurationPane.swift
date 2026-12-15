@@ -34,6 +34,10 @@ struct SettingsStudioConfigurationPane: View {
             case .layout:
                 Text("Visibility is independent. Order is shared by both surfaces.")
                     .foregroundStyle(.secondary)
+                if surface == .menuBar {
+                    Text("The menu bar shows up to three modules. When more are on, AI usage keeps its place if a provider is shown, and the rest are counted as +N.")
+                        .foregroundStyle(.secondary)
+                }
                 List {
                     ForEach(Array(model.orderedModules.enumerated()), id: \.element) { index, id in
                         HStack {
@@ -44,7 +48,7 @@ struct SettingsStudioConfigurationPane: View {
                     }.onMove(perform: model.moveModules)
                 }.frame(height: 370)
                 Button("Use compact defaults for this surface") { model.useCompactDefaults(surface: surface) }
-                Text("AI provider order").font(.headline)
+                Text("AI provider order").font(.headline).accessibilityAddTraits(.isHeader)
                 List {
                     ForEach(Array(model.orderedProviders.enumerated()), id: \.element) { index, id in
                         HStack {

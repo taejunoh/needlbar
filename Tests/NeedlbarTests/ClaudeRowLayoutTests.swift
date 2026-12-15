@@ -64,6 +64,23 @@ struct ClaudeRowLayoutTests {
         }
     }
 
+    @Test func theQuotaDetailsDisclosureIsWiderThanItsTriangle() throws {
+        try Self.hosted(try Fixtures.claude(now: Date()), expanded: false, apiBillingLink: true) { hosted, _, _ in
+            let frame = try #require(hosted.frame(role: "AXDisclosureTriangle", label: "Quota details"))
+            #expect(frame.width >= 250, "the disclosure is \(frame.width) pt wide")
+        }
+    }
+
+    @Test func settingTheQuotaDetailsToItsCurrentValueReportsNoChange() {
+        let layout = SystemDashboardPopoverLayout(height: 900)
+        #expect(layout.setQuotaDetailsExpanded(true))
+        #expect(layout.quotaDetailsExpanded)
+        #expect(!layout.setQuotaDetailsExpanded(true))
+        #expect(layout.quotaDetailsExpanded)
+        #expect(layout.setQuotaDetailsExpanded(false))
+        #expect(!layout.quotaDetailsExpanded)
+    }
+
     @Test func onlyTheDisclosureCarriesTheQuotaDetailsHint() throws {
         try Self.hosted(try Fixtures.claude(now: Date()), expanded: true, apiBillingLink: true) { hosted, _, _ in
             // Other rows carry their own help (a tooltip), so look for this hint.

@@ -127,18 +127,18 @@ struct InstallLocationTests {
         let alone = try #require(InstallLocationNoticeCopy.content(for: .elsewhere(installedCopyExists: false)))
         #expect(alone.title == "Move Needlbar to Applications")
         #expect(alone.body == "Needlbar works best from the Applications folder. From here, Spotlight and the widget may not find it. Quit, drag Needlbar into Applications, and open it from there.")
-        #expect(alone.quitTitle == "Quit and Show in Finder")
+        #expect(alone.quitTitle == "Quit and show in Finder")
         let duplicate = try #require(InstallLocationNoticeCopy.content(for: .elsewhere(installedCopyExists: true)))
         #expect(duplicate.title == "Another Needlbar is in Applications")
-        #expect(duplicate.body == "Open the Needlbar in the Applications folder and delete this copy. Two copies can make the widget use the wrong one.")
-        #expect(duplicate.quitTitle == "Quit and Show in Finder")
+        #expect(duplicate.body == "Needlbar is also in your Applications folder. Quit, delete this copy, and open the one in Applications. Two copies can make the widget use the wrong one.")
+        #expect(duplicate.quitTitle == "Quit and show in Finder")
         let translocated = try #require(InstallLocationNoticeCopy.content(for: .translocated))
         #expect(translocated.title == "Move Needlbar to Applications")
         #expect(translocated.body == "macOS is running a temporary copy of Needlbar. Quit, drag Needlbar into the Applications folder in Finder, and open it from there.")
         #expect(translocated.quitTitle == "Quit Needlbar")
         #expect(InstallLocationNoticeCopy.content(for: .installed) == nil)
         #expect(InstallLocationNoticeCopy.content(for: .notAppBundle) == nil)
-        #expect(InstallLocationNoticeCopy.notNow == "Not Now")
+        #expect(InstallLocationNoticeCopy.notNow == "Not now")
     }
 
     @Test func theSettingsLineShowsOnlyWhileTheLocationIsNotOK() {

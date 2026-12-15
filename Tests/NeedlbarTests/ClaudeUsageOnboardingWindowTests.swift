@@ -20,7 +20,7 @@ struct ClaudeUsageOnboardingWindowTests {
         #expect(buttons.filter { $0.keyEquivalent == "\r" }.map(\.title) == ["Not now"], "Return must not opt in")
         let notNow = try #require(buttons.first { $0.title == "Not now" })
         #expect(window.initialFirstResponder === notNow, "Space with keyboard navigation must not opt in")
-        #expect(Self.labels(in: content) == [ClaudeUsageOnboardingCopy.title, ClaudeUsageOnboardingCopy.body])
+        #expect(Self.labels(in: content) == [ClaudeUsageOnboardingCopy.title, ClaudeUsageOnboardingCopy.windowBody])
         #expect(content.fittingSize.width == 460)
 
         try #require(buttons.first { $0.title == "Turn on" }).performClick(nil)

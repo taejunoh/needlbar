@@ -1,5 +1,52 @@
 # Needlbar Development Status
 
+## 2026-12-15 Native panel behaviour (branch claude/panel-polish, not released)
+
+Spec: PR 2 section 2 of the 2026-12 UI review. Not released. A local build was
+installed and checked by hand on 2026-12-15; see the end of this entry.
+
+Items by P-number
+- P1 panel surface: one `.popover` material under one window-colour tint at 0.85 (was a
+  material plus a second material plus 0.94), the window shadow on, and a stretchable rounded
+  `maskImage` so the shadow follows the corners. `invalidateShadow()` after each `setFrame`
+  (not needed on macOS 27, kept for 14 and 15, which could not be measured). AppKit turns
+  `masksToBounds` on itself when the corner radius is set; the spec's "masksToBounds is false"
+  assertion was dropped for that reason.
+- P1c status item highlight: no effect on the remotely hosted menu bar, deferred. It was built,
+  installed and reverted: on macOS 27 the item stayed plain black with the panel open.
+- P2 menu bar: AI keeps its place when more than three modules are on (only when a provider is
+  shown on the menu bar), and the hover help adds "Not shown: <names>" only when a module is
+  hidden. Settings sentence updated. No saved or default order changes.
+- P3a click target on the Quota details and Additional addresses labels; P3b footer buttons
+  as 24 pt targets with hover and pressed backgrounds.
+- P4 widget: last-known reading dimmed with "Last known · <time>" and its level word kept; empty
+  state "Nothing to show yet" (not for WidgetKit's redacted placeholder).
+- P5 VoiceOver: section titles and Settings titles are headings; the per-core bars are one
+  "CPU cores" image with a summary value.
+- P6 window copy: install notice duplicate-case wording and sentence-case buttons; onboarding
+  text split into three paragraphs with the same words.
+
+Tests: `make test` exit 0 on macOS 27.2 before two later fixes and the P1c revert; after each of
+those the app tests were rerun and pass (701 in 59 suites after the revert). The macOS 15 runner
+passed at `4143f73`, so the AXHeading and AXImage role assertions hold there too.
+
+Two fixes came from review and CI: the panel mask's drawing handler is `@Sendable`, because AppKit
+may draw it off the main thread (a test crashed without it), and the Quota details binding passes a
+closure, because Swift 6.0 (Xcode 16.2) crashes compiling the method reference.
+
+Hand checks on the installed build (local-only receipt): commit `4143f73`, Developer ID signed,
+replaced public v0.3.17 in `/Applications` (backup `needlbar-runtime/backups/pre-pr100-v0317.1JdF4e`).
+Seen on macOS 27 in light mode: shadow and rounded corners; text legible; Esc, an outside click, the
+item and Settings… close the panel; Quota details toggles from its label and the empty row, and the
+window follows; footer buttons react to hover; with all six modules on, Claude stays and the rest
+read "+3"; "Not shown: …" appears on hover and does not follow the pointer; the widget marks Claude
+at 18% as Low with a symbol.
+
+Not checked: dark mode, Reduce Transparency and Increase Contrast, footer Tab focus, VoiceOver, the
+tooltip while a figure is last known, every provider hidden from the menu bar, the dimmed last-known
+widget and its tinted style. Covered by tests only: the widget empty state, the install notice and
+the onboarding window.
+
 ## 2026-12-15 v0.3.17 public artifact verified
 
 The independent tagged Release run `49536683425` (push of tag `v0.3.17`)
