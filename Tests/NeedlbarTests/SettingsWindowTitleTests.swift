@@ -226,7 +226,9 @@ struct SettingsWindowTitleTests {
                 #expect(sidebarInk == nil, "\(label): ink over the sidebar \(String(describing: sidebarInk))")
                 // Over the page: the title, one line, from the page content's left edge.
                 let textWidth = (page.title as NSString).size(withAttributes: [.font: font]).width
-                let strip = NSRect(x: Self.paneLeft + 2, y: 1, width: Self.paneWidth - 4, height: bar - 2)
+                // Short of the window's rounded top right corner, which macOS 15 draws in the picture;
+                // still past the page's right padding, so a title that runs on is seen.
+                let strip = NSRect(x: Self.paneLeft + 2, y: 1, width: Self.paneWidth - 2 - 14, height: bar - 2)
                 let ink = try #require(Self.inkBounds(bitmap, in: strip), "\(label): no title over the page")
                 let leftEdge = Self.paneLeft + SettingsWindowMetrics.padding
                 #expect(abs(ink.minX - leftEdge) <= 3, "\(label): starts at \(ink.minX), want \(leftEdge)")
