@@ -100,8 +100,14 @@ public final class AnalyticsViewModel: ObservableObject {
 @MainActor
 public final class AnalyticsWindowController: NSWindowController {
     public let viewModel: AnalyticsViewModel
+    private let show: WindowPresentation.Show
 
-    public init(store: AnalyticsSnapshotStore, repository: any AnalyticsRepository) {
+    public init(
+        store: AnalyticsSnapshotStore,
+        repository: any AnalyticsRepository,
+        show: @escaping WindowPresentation.Show = WindowPresentation.onScreen
+    ) {
+        self.show = show
         viewModel = AnalyticsViewModel(store: store, repository: repository)
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 760, height: 520),
@@ -122,9 +128,7 @@ public final class AnalyticsWindowController: NSWindowController {
     }
 
     public func showAnalytics() {
-        showWindow(nil)
-        window?.makeKeyAndOrderFront(nil)
-        NSApp?.activate(ignoringOtherApps: true)
+        show(self)
         viewModel.loadIfNeeded()
     }
 

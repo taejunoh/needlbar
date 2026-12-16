@@ -16,6 +16,7 @@ public final class SettingsWindowController: NSWindowController {
     private let networkInformationPresentation: SettingsNetworkInformationPresentation
     private var screenObservation: SettingsScreenObservation?
     private let navigation: SettingsNavigation
+    private let show: WindowPresentation.Show
     private var titleSubscription: AnyCancellable?
     /// True until the window has been placed once: when no saved frame came back, the first show
     /// centres it. Later shows leave it where the user put it.
@@ -42,10 +43,12 @@ public final class SettingsWindowController: NSWindowController {
         openClaudeUsage: @escaping () -> Bool = { ClaudeUsageAction.open() },
         claudeStatusLineManager: ClaudeStatusLineConnectionManager = ClaudeStatusLineConnectionManager(),
         onClaudeStatusLineDisconnected: @escaping @MainActor () -> Void = {},
-        frameAutosaveName: String? = SettingsWindowController.frameAutosaveName
+        frameAutosaveName: String? = SettingsWindowController.frameAutosaveName,
+        show: @escaping WindowPresentation.Show = WindowPresentation.onScreen
     ) {
         let navigation = SettingsNavigation()
         self.navigation = navigation
+        self.show = show
         let preview = SettingsPreviewModel()
         let claudeQuotaPresentation = SettingsClaudeQuotaPresentation()
         let cpuInformationPresentation = SettingsCPUInformationPresentation()
@@ -133,7 +136,8 @@ public final class SettingsWindowController: NSWindowController {
         openClaudeUsage: @escaping () -> Bool = { ClaudeUsageAction.open() },
         claudeStatusLineManager: ClaudeStatusLineConnectionManager = ClaudeStatusLineConnectionManager(),
         onClaudeStatusLineDisconnected: @escaping @MainActor () -> Void = {},
-        frameAutosaveName: String? = SettingsWindowController.frameAutosaveName
+        frameAutosaveName: String? = SettingsWindowController.frameAutosaveName,
+        show: @escaping WindowPresentation.Show = WindowPresentation.onScreen
     ) {
         self.init(
             configuration: configuration,
@@ -147,7 +151,8 @@ public final class SettingsWindowController: NSWindowController {
             openClaudeUsage: openClaudeUsage,
             claudeStatusLineManager: claudeStatusLineManager,
             onClaudeStatusLineDisconnected: onClaudeStatusLineDisconnected,
-            frameAutosaveName: frameAutosaveName
+            frameAutosaveName: frameAutosaveName,
+            show: show
         )
     }
 
@@ -159,9 +164,7 @@ public final class SettingsWindowController: NSWindowController {
     public func showSettings() {
         fitToCurrentScreen()
         centerOnFirstShow()
-        showWindow(nil)
-        window?.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        show(self)
     }
 
     /// Centres the window the first time it is shown without a saved frame, and never again.

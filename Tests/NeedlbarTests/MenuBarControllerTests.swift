@@ -1125,18 +1125,25 @@ struct MenuBarControllerTests {
         let configuration = ModuleConfiguration(defaults: freshMenuBarDefaults())
         let eventLog = FakeEventLog()
         let presenter = FakeMenuPanelPresenter(eventLog: eventLog)
+        let presentations = WindowPresentationRecorder()
         let controller = makeMenuBarController(
             configuration: configuration,
             snapshotStore: ProviderSnapshotStore(),
             loginCoordinator: testLoginCoordinator(),
             panelPresenter: presenter,
-            onSettingsRequested: { eventLog.events.append("settings") }
+            onSettingsRequested: { eventLog.events.append("settings") },
+            showSettingsWindow: { controller in
+                eventLog.events.append("present")
+                presentations.show(controller)
+            }
         )
 
         controller.openOverview()
         controller.performSettingsAction()
 
-        #expect(eventLog.events.suffix(2) == ["dismiss", "settings"])
+        #expect(eventLog.events.suffix(3) == ["dismiss", "settings", "present"])
+        #expect(presentations.presented.count == 1, "the Settings window is asked for, and never put on screen")
+        #expect(presentations.presented.first?.window?.isVisible == false)
     }
 
     @Test func quitDismissesThePanelBeforeInvokingItsCallbackExactlyOnce() {
@@ -1461,7 +1468,8 @@ private func makeMenuBarController(
     defaults: UserDefaults,
     actions: SettingsActions,
     panelPresenter: any MenuPanelPresenting = FakeMenuPanelPresenter(),
-    onRetryRequested: @escaping @MainActor () -> Void = {}
+    onRetryRequested: @escaping @MainActor () -> Void = {},
+    showSettingsWindow: @escaping WindowPresentation.Show = { _ in }
 ) -> MenuBarController {
     let snapshotStore = ProviderSnapshotStore()
     let notificationPreferences = QuotaNotificationPreferences(defaults: defaults)
@@ -1474,7 +1482,8 @@ private func makeMenuBarController(
         statusItemFactory: FakeStatusItemFactory(),
         globalMouseDownMonitor: FakeGlobalMouseDownMonitor(),
         panelPresenter: panelPresenter,
-        onRetryRequested: onRetryRequested
+        onRetryRequested: onRetryRequested,
+        showSettingsWindow: showSettingsWindow
     )
 }
 
@@ -1484,7 +1493,7 @@ private func makeMenuBarController(
     snapshotStore: ProviderSnapshotStore,
     combinedSnapshotStore: CombinedSnapshotStore? = nil,
     loginCoordinator: ProviderLoginCoordinator,
-    statusItemFactory: any StatusItemFactory = AppKitStatusItemFactory(),
+    statusItemFactory: any StatusItemFactory = FakeStatusItemFactory(),
     globalMouseDownMonitor: any GlobalMouseDownMonitoring = FakeGlobalMouseDownMonitor(),
     panelPresenter: any MenuPanelPresenting = FakeMenuPanelPresenter(),
     onModuleActivated: @escaping @MainActor (MenuModuleID) -> Void = { _ in },
@@ -1496,7 +1505,8 @@ private func makeMenuBarController(
     onQuitRequested: @escaping @MainActor () -> Void = {},
     openCursorSpending: @escaping @MainActor () -> Void = {},
     openClaudeUsage: @escaping @MainActor () -> Bool = { false },
-    openAPIBilling: @escaping @MainActor (ProviderAPIBillingAction) -> Bool = { _ in false }
+    openAPIBilling: @escaping @MainActor (ProviderAPIBillingAction) -> Bool = { _ in false },
+    showSettingsWindow: @escaping WindowPresentation.Show = { _ in }
 ) -> MenuBarController {
     let notificationPreferences = QuotaNotificationPreferences(defaults: freshMenuBarDefaults())
     let notificationService = QuotaNotificationService(
@@ -1528,7 +1538,8 @@ private func makeMenuBarController(
         onQuitRequested: onQuitRequested,
         openCursorSpending: openCursorSpending,
         openClaudeUsage: openClaudeUsage,
-        openAPIBilling: openAPIBilling
+        openAPIBilling: openAPIBilling,
+        showSettingsWindow: showSettingsWindow
     )
 }
 

@@ -100,7 +100,6 @@ struct DesignStyleTests {
         let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = hosting
-        window.makeKeyAndOrderFront(nil)
         defer { window.close() }
         for _ in 0..<6 {
             window.display()

@@ -43,7 +43,8 @@ struct AnalyticsWindowControllerTests {
 
     @Test func viewDiagnosticsExpandsThenScrollsWithoutFetching() async {
         let repository = TestAnalyticsRepository()
-        let controller = AnalyticsWindowController(store: AnalyticsSnapshotStore(), repository: repository)
+        let presentations = WindowPresentationRecorder()
+        let controller = AnalyticsWindowController(store: AnalyticsSnapshotStore(), repository: repository, show: presentations.show)
         controller.showAnalytics()
         await repository.waitForCall(1)
         await repository.completeNext(with: .success(populatedAnalyticsSnapshot()))
@@ -64,9 +65,11 @@ struct AnalyticsWindowControllerTests {
 
     @Test func createsTheNativeAnalyticsWindowWithStablePresentationContract() {
         let repository = TestAnalyticsRepository()
+        let presentations = WindowPresentationRecorder()
         let controller = AnalyticsWindowController(
             store: AnalyticsSnapshotStore(),
-            repository: repository
+            repository: repository,
+            show: presentations.show
         )
 
         let window = controller.window
@@ -78,14 +81,18 @@ struct AnalyticsWindowControllerTests {
         #expect(window?.styleMask.contains(.miniaturizable) == true)
         #expect(window?.styleMask.contains(.resizable) == true)
         #expect(window?.isReleasedWhenClosed == false)
+        #expect(window?.isVisible == false)
+        #expect(presentations.presented.isEmpty, "creating the controller does not present it")
         #expect(controller.viewModel.presentationState == .idle)
     }
 
     @Test func repeatedPresentationReusesTheWindowAndStartsOneInitialRefresh() async {
         let repository = TestAnalyticsRepository()
+        let presentations = WindowPresentationRecorder()
         let controller = AnalyticsWindowController(
             store: AnalyticsSnapshotStore(),
-            repository: repository
+            repository: repository,
+            show: presentations.show
         )
 
         controller.showAnalytics()
@@ -95,6 +102,8 @@ struct AnalyticsWindowControllerTests {
         await Task.yield()
 
         #expect(controller.window === firstWindow)
+        #expect(presentations.presented.count == 2, "each request asks for the window to be presented")
+        #expect(presentations.presented.allSatisfy { $0 === controller })
         #expect(await repository.callCount == 1)
 
         await repository.completeNext(with: .success(testAnalyticsSnapshot()))
@@ -103,9 +112,11 @@ struct AnalyticsWindowControllerTests {
 
     @Test func refreshIsDisabledWhileLoadingAndRunsOnceAfterThePriorCallCompletes() async {
         let repository = TestAnalyticsRepository()
+        let presentations = WindowPresentationRecorder()
         let controller = AnalyticsWindowController(
             store: AnalyticsSnapshotStore(),
-            repository: repository
+            repository: repository,
+            show: presentations.show
         )
 
         controller.showAnalytics()
@@ -128,9 +139,11 @@ struct AnalyticsWindowControllerTests {
 
     @Test func closeAndReopenDoesNotStartAnotherInitialRefreshOrDuplicateObservers() async {
         let repository = TestAnalyticsRepository()
+        let presentations = WindowPresentationRecorder()
         let controller = AnalyticsWindowController(
             store: AnalyticsSnapshotStore(),
-            repository: repository
+            repository: repository,
+            show: presentations.show
         )
 
         controller.showAnalytics()
@@ -147,9 +160,11 @@ struct AnalyticsWindowControllerTests {
 
     @Test func failedRefreshUsesFixedSafeStaleCopyWithoutRawErrorText() async {
         let repository = TestAnalyticsRepository()
+        let presentations = WindowPresentationRecorder()
         let controller = AnalyticsWindowController(
             store: AnalyticsSnapshotStore(),
-            repository: repository
+            repository: repository,
+            show: presentations.show
         )
 
         controller.showAnalytics()
@@ -453,7 +468,6 @@ struct AnalyticsWindowControllerTests {
         window.isReleasedWhenClosed = false
         window.contentView = hosted
         defer { window.close() }
-        window.makeKeyAndOrderFront(nil)
         window.display()
         hosted.layoutSubtreeIfNeeded()
 
@@ -625,7 +639,7 @@ struct AnalyticsWindowControllerTests {
         model.loadIfNeeded()
         #expect(await eventually { model.presentationState == .fresh && !model.isLoading })
 
-        let host = try AnalyticsShellFixtureHost(viewModel: model, title: "Needlbar Analytics Fixture")
+        let host = try AnalyticsShellFixtureHost(viewModel: model, title: "Needlbar Analytics Fixture", isOnScreen: true)
         defer { host.close() }
         try host.setContentSize(NSSize(width: 760, height: 520), appearance: try #require(NSAppearance(named: .aqua)))
         try host.writeCaptureReady(in: captureDirectory)
@@ -735,8 +749,12 @@ private func settleAnalyticsFixtureBottomGeometry(
 private final class AnalyticsShellFixtureHost {
     private let hosted: NSHostingView<AnalyticsView>
     private let window: NSWindow
+    /// Only the opt-in capture puts the window on screen, for the screenshot tool to find. Every
+    /// other use draws it offscreen.
+    private let isOnScreen: Bool
 
-    init(viewModel: AnalyticsViewModel, title: String = "Needlbar Analytics Fixture") throws {
+    init(viewModel: AnalyticsViewModel, title: String = "Needlbar Analytics Fixture", isOnScreen: Bool = false) throws {
+        self.isOnScreen = isOnScreen
         _ = NSApplication.shared
         hosted = NSHostingView(rootView: AnalyticsView(viewModel: viewModel))
         hosted.frame = NSRect(x: 0, y: 0, width: 760, height: 520)
@@ -749,7 +767,7 @@ private final class AnalyticsShellFixtureHost {
         window.isReleasedWhenClosed = false
         window.title = title
         window.contentView = hosted
-        window.makeKeyAndOrderFront(nil)
+        if isOnScreen { window.makeKeyAndOrderFront(nil) }
         try drainLayout()
     }
 
@@ -765,7 +783,7 @@ private final class AnalyticsShellFixtureHost {
         window.appearance = appearance
         hosted.appearance = appearance
         window.setContentSize(size)
-        window.makeKeyAndOrderFront(nil)
+        if isOnScreen { window.makeKeyAndOrderFront(nil) }
         try drainLayout()
     }
 
@@ -844,7 +862,6 @@ private func renderMountedAnalyticsViewPNG<V: View>(
     window.appearance = appearance
     window.contentView = hosted
     defer { window.close() }
-    window.makeKeyAndOrderFront(nil)
     try drainAnalyticsFixtureLayout(window: window, hosted: hosted)
 
     if scrollPosition == .bottom {
