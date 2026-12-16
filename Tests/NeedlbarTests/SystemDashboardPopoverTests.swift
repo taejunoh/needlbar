@@ -17,7 +17,7 @@ import NeedlbarWidgetSupport
     #expect(configuration.visibleModules == Set([.cpu, .memory, .ai]))
     #expect(presentation.moduleIDs == [.ai, .cpu, .memory])
     #expect(presentation.cpu.usage == "24%")
-    #expect(presentation.memory.used == "7.5 GiB")
+    #expect(presentation.memory.usedOfTotal == "7.5 GiB used of 9.3 GiB")
 }
 
 @Test @MainActor func dashboardBillingLinkIsVisibleOnlyWhenOptedInAndMeasured() throws {
@@ -125,7 +125,8 @@ import NeedlbarWidgetSupport
 
     #expect(presentation.network.upload == "1.0 KB/s")
     #expect(presentation.network.download == "2.0 KB/s")
-    #expect(presentation.network.localIPAddresses == ["192.0.2.10"])
+    #expect(presentation.network.primaryLocalAddress == "192.0.2.10")
+    #expect(presentation.network.additionalLocalAddresses.isEmpty)
     #expect(presentation.network.publicIPAddress == nil)
 }
 
@@ -836,7 +837,7 @@ import NeedlbarWidgetSupport
     }
 }
 
-@Test @MainActor func everyDashboardSectionTitleIsAHeadingAndTheCoresAreOneImage() throws {
+@Test @MainActor func theDashboardHasTwoZoneHeadingsAndEachSystemRowIsOneElement() throws {
     var configuration = SystemMonitorConfiguration()
     configuration.visibleModules = Set(MonitorModuleID.allCases)
     let perCore = [10.0, 20, 30, 40].map { MetricPercentage($0)! }
@@ -844,14 +845,17 @@ import NeedlbarWidgetSupport
         snapshot: dashboardFixtureSnapshot(perCoreUsage: perCore), configuration: configuration)
     let view = SystemDashboardPopoverView(model: model, layout: SystemDashboardPopoverLayout(height: 2_000))
     try AccessibilityHostedView(view) { hosted in
+        // "Needlbar", then the two headings that have no visible label (spec section 7).
         let headings = hosted.items.filter { $0.role == "AXHeading" }.map(\.label)
-        for title in ["Needlbar", "CPU", "RAM", "Disk", "Network", "Battery", "AI usage"] {
-            #expect(headings.contains(title), "\(title) is not a heading: \(headings)")
+        #expect(headings == ["Needlbar", "AI quota", "System"], "\(headings)")
+        // One element per system row, carrying the summary the old cores image carried.
+        for title in ["CPU", "RAM", "Disk", "Network", "Battery"] {
+            let rows = hosted.items.filter { $0.label == title }
+            #expect(rows.count == 1, "\(title): \(rows)")
         }
-        let cores = hosted.items.filter { $0.label == "CPU cores" }
-        #expect(cores.count == 1, "\(cores)")
-        #expect(cores.first?.role == "AXImage", "\(cores)")
-        #expect(cores.first?.value == PerCoreActivitySummary.value([10, 20, 30, 40]), "\(cores)")
+        let cpu = try #require(hosted.items.first { $0.label == "CPU" })
+        #expect(cpu.value == "24 percent. \(PerCoreActivitySummary.value([10, 20, 30, 40]))", "\(cpu)")
+        #expect(!hosted.items.contains { $0.label == "CPU cores" })
         #expect(!hosted.items.contains { $0.label.hasPrefix("CPU core ") })
     }
 }

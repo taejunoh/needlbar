@@ -1,5 +1,49 @@
 # Needlbar Development Status
 
+## 2026-12-15 Redesign PR 3: system zone, header, footer, battery health (branch claude/redesign-system-zone, stacked on PR 2, not released)
+
+Spec: `docs/superpowers/specs/2026-12-15-dashboard-redesign-design.md`, section 8.3. With PR 2 this
+completes the dashboard half of the redesign; PRs 1 to 3 go out together.
+
+- System zone: one row per visible module in the saved order, inset hairlines, columns 72 + 64 + 12 + 140.
+  CPU 38 high (per-core bars 140 x 20), RAM 54 (capacity bar, free and swap, pressure), Disk 86 (capacity
+  bar, volume and free, I/O band), Network 68 (transfer band; the three address lines add 60 when on), Battery
+  38 ("Plugged in · Health 96%"). A band is two legends and a 140 x 28 sparkline (`data`, `dataSecondary`).
+  Stale: the value at the last-known opacity and the warning "Stale" in place of the bar, cores or battery
+  text; the height does not change. No battery: "—" and "Unavailable". Pressure warning or critical replaces
+  "Pressure normal" with a status line. The rings, section headers, trend metrics and CPU Idle are gone; RAM
+  and Disk "used of total" are the value's tooltip and part of its VoiceOver value.
+- Header 36 (16 pt glyph, "Needlbar", no subtitle) and footer 36 (three 24 pt text buttons, titles and
+  shortcuts unchanged). Heights: everyday setup 597, four providers 671, with the three address lines 731,
+  AI only 300, system only 370, Claude only 471.
+- VoiceOver: headings "Needlbar", "AI quota" and "System" (the last two have no visible label); each system
+  row is one element (label and the spec's value, starting "Stale, " when stale); address lines stay
+  separate elements and "Additional addresses" a disclosure.
+- Battery health: `SystemMetricConversions.batteryCapacities(from:)` reads each key at the top level, then in
+  `BatteryData`, and takes `NominalChargeCapacity` before `AppleRawMaxCapacity`. On the Mac this was
+  measured on (macOS 27.2.1) that is 5621 / 6249, 90%; the top-level keys are absent there.
+- The sparkline keeps its lines 3 pt (2 pt under 20 pt high) inside the plot, so a peak is not half cut off;
+  data that is all zero draws a baseline, one sample between gaps draws a dot, no data stays blank.
+- Review fixes: the system rows' right region and sparkline take the width that is left (140 at 288, about
+  123 with always-visible scroll bars, where the content is 271), so rows start at x 16 either way; the RAM
+  line never ends in an ellipsis (spacing 0, and whole-number amounts when the full text does not fit);
+  "Additional addresses" is part of `SystemDashboardPopoverLayout` and resizes the panel like Quota details;
+  a rate or amount moves to the next unit when its rounded value reaches the divisor ("1.0 MB/s", never
+  "1000.0 KB/s"); Network with no reading says "Unavailable"; battery capacities read only the keys they
+  need and treat a full-charge capacity of 0 as missing. Presentation fields no view reads are deleted.
+- Tests changed on purpose: `everyDashboardSectionTitleIsAHeadingAndTheCoresAreOneImage` became
+  `theDashboardHasTwoZoneHeadingsAndEachSystemRowIsOneElement`. New: `SystemZoneTests` (presentation texts and
+  spoken values, row and panel heights, stale, no battery, pressure, address lines, column ink),
+  `batteryCapacities` cases, the sparkline inset and its edge cases, `SystemZoneDrawnTests` (columns at both
+  content widths, the RAM line at its longest, hover tooltips, the stale mark on all five rows, the
+  dimming of value and sparkline by pixel, the panel growing with the addresses, the single per-core image).
+- Test counts on macOS 27.2 with Ruby 4.0 first on PATH: `make test` exit 0; Swift Testing 85 tests in 4
+  suites (widget support), 794 in 66 (app), 509 in 23 (core), 39 in 1 (status line), 5 in 0.
+- Not done (hand checks): every module on at 1440 x 900 with the Dock showing, with no scrolling; IP rows and
+  ⌘C; Health equal to System Settings; dark, Increase Contrast and Reduce Transparency on the real panel;
+  VoiceOver through the system rows; the click on "Additional addresses" (the AX press is tested, the 24 pt
+  click area is not).
+
 ## 2026-12-15 Redesign PR 2: AI zone, width 320 (branch claude/redesign-ai-zone, stacked on PR 1, not released)
 
 Spec: `docs/superpowers/specs/2026-12-15-dashboard-redesign-design.md`, section 8.2. Not shippable

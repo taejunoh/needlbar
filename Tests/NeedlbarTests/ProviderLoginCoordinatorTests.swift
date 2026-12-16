@@ -1784,9 +1784,9 @@ private func scriptedCommand() -> ProviderLoginCommand {
 @MainActor
 // Polls until the condition holds. The bound is a safety net, not a budget:
 // a fixed number of yields can run out before the awaited work is scheduled
-// on a loaded runner.
+// on a loaded runner, where main-actor tests have waited a minute for their turn.
 private func eventually(
-    timeout: Duration = .seconds(10),
+    timeout: Duration = .seconds(120),
     _ condition: @escaping @MainActor () async -> Bool
 ) async -> Bool {
     let deadline = ContinuousClock.now.advanced(by: timeout)

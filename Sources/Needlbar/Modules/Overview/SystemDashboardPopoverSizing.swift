@@ -41,6 +41,8 @@ public enum SystemDashboardPanelSizing {
 final class SystemDashboardPopoverLayout: ObservableObject {
     @Published var height: CGFloat
     @Published var quotaDetailsExpanded = false
+    /// "Additional addresses" under the Network row, open.
+    @Published var additionalAddressesExpanded = false
 
     init(height: CGFloat) {
         self.height = height
@@ -51,6 +53,15 @@ final class SystemDashboardPopoverLayout: ObservableObject {
     func setQuotaDetailsExpanded(_ expanded: Bool) -> Bool {
         guard quotaDetailsExpanded != expanded else { return false }
         quotaDetailsExpanded = expanded
+        return true
+    }
+
+    /// Same rule for the addresses: false, and nothing changes, when it already is `expanded`. The
+    /// caller tells the controller, which resizes the panel, as for Quota details.
+    @discardableResult
+    func setAdditionalAddressesExpanded(_ expanded: Bool) -> Bool {
+        guard additionalAddressesExpanded != expanded else { return false }
+        additionalAddressesExpanded = expanded
         return true
     }
 }

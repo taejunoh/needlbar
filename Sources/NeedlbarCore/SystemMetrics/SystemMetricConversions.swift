@@ -88,6 +88,38 @@ enum SystemMetricConversions {
     )
   }
 
+  /// The two capacities health is made from, out of the `AppleSmartBattery` properties.
+  ///
+  /// Each key is read at the top level first, then in the `BatteryData` dictionary: macOS 27.2
+  /// moved `AppleRawMaxCapacity` and `DesignCapacity` there. Full charge is
+  /// `NominalChargeCapacity` when present, else `AppleRawMaxCapacity`. Nominal is the figure
+  /// System Settings shows (5610 of 6249 is 90% where the raw value gave 87%). A full-charge
+  /// capacity of 0 is a missing reading, not a dead battery, so it falls through to the next
+  /// key. A design capacity of 0 is kept as it is: `batteryHealth` turns it into no health.
+  static func batteryCapacities(from properties: [String: Any]) -> (fullCharge: UInt64?, design: UInt64?) {
+    let nested = properties["BatteryData"] as? [String: Any]
+    func capacity(_ key: String, zeroIsMissing: Bool) -> UInt64? {
+      for table in [properties, nested ?? [:]] {
+        if let value = unsignedInteger(table[key]), !(zeroIsMissing && value == 0) { return value }
+      }
+      return nil
+    }
+    return (
+      capacity("NominalChargeCapacity", zeroIsMissing: true)
+        ?? capacity("AppleRawMaxCapacity", zeroIsMissing: true),
+      capacity("DesignCapacity", zeroIsMissing: false)
+    )
+  }
+
+  private static func unsignedInteger(_ value: Any?) -> UInt64? {
+    switch value {
+    case let value as UInt64: value
+    case let value as Int: value >= 0 ? UInt64(value) : nil
+    case let value as NSNumber: value.int64Value >= 0 ? value.uint64Value : nil
+    default: nil
+    }
+  }
+
   static func batteryHealth(fullChargeCapacity: UInt64?, designCapacity: UInt64?) -> MetricPercentage? {
     guard let fullChargeCapacity, let designCapacity, designCapacity > 0 else { return nil }
     return MetricPercentage(min(Double(fullChargeCapacity) / Double(designCapacity) * 100, 100))
