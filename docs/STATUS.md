@@ -7,7 +7,9 @@ the Settings release: until PR 5 the layout page and the five module pages are t
 
 - Window: 720 x 560 (was 960 x 720), style mask `[.titled, .closable, .resizable, .fullSizeContentView]`, transparent
   title bar, no minimize, zoom disabled. Width fixed at 720 (content min and max), height 440 up to the screen's visible
-  height. Frame autosave name `NeedlbarSettingsWindow` (a review window passes none). The title is the selected page's
+  height (the content view is full size, so the limits are the visible height less 8 pt, nothing for the title bar).
+  Frame autosave name `NeedlbarSettingsWindow` (a review window and the tests pass none); the first show centres a
+  window that came back with no saved frame, once. The title is the selected page's
   name: `SettingsNavigation` (owned by the controller, read and written by `SettingsView`) holds the page, the controller
   sets `window.title` from it, and the page is kept while the app runs. `fittedFrame` is unchanged.
 - Shell: a plain two-pane layout, a sidebar `List(selection:)` in the sidebar style (200 wide, the system's medium row,
@@ -18,12 +20,18 @@ the Settings release: until PR 5 the layout page and the five module pages are t
   ("Menu bar and dashboard", "Menu bar", "Dashboard" or "Hidden") with "Change…" going to the first page. Claude: Quota
   (Quota, awaiting line, reason as a warning status line with detail, Source, Last checked or Received locally, Fable
   weekly, Fable last checked, Check now, View Claude usage, the failed-open line; the old connection caption is the
-  footer), Automatic checks (switch, the two captions as the footer), Claude Code status line (switch, Status with the five
-  texts, Reconnect and Disconnect bridge, the error line, the two paragraphs as the footer), API billing. Codex: Connection
+  group's last row), Automatic checks (switch, the caption as the group's last row), Claude Code status line (switch, Status with the five
+  texts, Reconnect and Disconnect bridge, the error line, the two paragraphs as the group's last row), API billing. Codex: Connection
   (the `ProviderLoginCopy.statusLine`, a failure as a status line, "Sign in with ChatGPT" disabled while a sign-in runs),
   API billing. Grok: the sentence and "Open Grok Spending". Gemini: the sentence. Notifications: the switch and the status
   sentence. Data & Privacy: "Export snapshot…", the result and the caption. "Alerts" is gone (the tab, "System threshold
   alerts are not available yet." and "Open Notifications").
+- Captions are the last row of their group (`SettingsFootnote`), not the system footer: the footer is body size,
+  primary and right-aligned when the binary is linked against SDK 14 or 15 (what `swift build` and CI produce) and
+  small, grey and left-aligned against SDK 27, and its left edge differs too. A row takes the row labels' inset under
+  every stamp. Group titles use `SettingsGroupTitle` and the forms the explicit grouped form and bordered button
+  style. Left to the system on purpose: the page canvas (grey for 14 and 15, white for 27), the sidebar selection,
+  the pop-up's value weight and the button chrome.
 - Kept for PR 5: `SettingsStudioCard`, `SettingsStudioSection` and `SettingsStudioToggle` (the layout page, the preview and
   the hardware cards still draw with them), `SettingsStudioPage.module`, the "Settings surface" picker (now Menu bar and
   Dashboard only) and the up and down buttons. Only the custom sidebar left the components file.
@@ -32,21 +40,28 @@ the Settings release: until PR 5 the layout page and the five module pages are t
 - Tests changed on purpose: `SettingsCardSpacingLayoutTests` became `SettingsWindowLayoutTests`;
   `SettingsStudioNativeReviewTests` (sizes, no autosave); the view-level cases of `SettingsQuotaFigureTests` (label and
   value rows in place of one-line texts); `ClaudeUsageConnectionRowLayoutTests` (the card clearance became Check now
-  keeping one width and the group drawing in every state); `tabsCannotRouteAlertsIntoVisibility`; the API billing source
-  check, the window minimum check; `ProviderBrandSurfaceContractTests` (the sidebar replaces the card and the connection
-  rows, which no longer carry an icon); `DesignStyleTests` (the sidebar's accent allowance left with the sidebar);
-  `AccessibilityHostedView` (a node that does not answer an accessibility key is skipped, as a source list's outline rows
-  raise otherwise). New: `SettingsWindowTests`, `SettingsProviderPagesTests` (each control and text of 6.4 once, the
-  sign-in through a failure, the bridge in each state, the error line, a failed open), `SettingsFormHosting`,
-  `SettingsRendering`.
-- Test counts on macOS 27.2 with Ruby on PATH first: `make test` exit 0; Swift Testing runs of 813 (68 suites), 509
-  (23 suites), 39 and 5 tests; Cargo all ok. Rendered offscreen in light and dark with synthetic data (Claude with a last-known
-  reading, a failed check and the bridge waiting, connected, changed, unsupported and refused; Codex idle, signing in and
-  failed; Grok, Gemini, Notifications, Data in each result state); nothing was shown on screen.
-- Open: the sidebar selection draws solid black in the offscreen renders (light and dark, label unreadable in light);
-  cacheDisplay does not composite the system selection, so it is unconfirmed whether a real window draws it correctly.
-  Hand checks still due: the sidebar under the transparent title bar on macOS 14, 15 and 27, ⌘W, the position after a
-  relaunch, light and dark, VoiceOver in the sidebar. The system draws a 32 pt row pitch (28 high row, 4 between).
+  keeping one width, the group drawing in every state, and a reason with a detail line wrapping whole);
+  `tabsCannotRouteAlertsIntoVisibility`; the API billing source check, the window minimum check;
+  `ProviderBrandSurfaceContractTests` (the sidebar replaces the card and the connection rows, which no longer carry an
+  icon); `DesignStyleTests` (the sidebar's accent allowance left with the sidebar); `AccessibilityHostedView` (a node
+  that does not answer an accessibility key is skipped, as a source list's outline rows raise otherwise; numeric
+  values and frames by value). New: `SettingsWindowTests` (style mask, limits and the full-size content height,
+  autosave name, title following the page, centring once, a saved frame kept), `SettingsProviderPagesTests` (each
+  control and text of 6.4 once, the Value pop-up through its title element, the sign-in through a failure, the bridge in
+  each of its five states and its error line, Source, Last checked, Fable rows, reason and detail lines, a failed
+  open), `SettingsWindowLayoutTests` (every page in both appearances and heights: ink in the page area only, and one
+  known text per page and state; the layout and module pages with long data taller than with ordinary data),
+  `SettingsFormHosting`, `SettingsRendering`. A blank Data or provider page fails the matrix (checked by mutation).
+- Test counts on macOS 27.2 with Ruby on PATH first: `make test` exit 0; Swift Testing runs of 818 tests in 68 suites,
+  509 in 23, 85 in 4, 39 and 5; Cargo all ok.
+- Looks: judged from `swift build` binaries (LC_BUILD_VERSION minos 14.0, sdk 14.0), re-stamped copies for 15.0 and 27.2
+  compared on the same pages; every page drawn light and dark with synthetic data (Claude last known, fresh, failed,
+  the bridge disconnected, waiting, connected, changed and unsupported; Codex idle, signing in, failed; Grok, Gemini,
+  Notifications, Data in each result state; layout and module pages). The page background is the window's, painted
+  under the views. Under sdk 27 the offscreen picture draws the selected sidebar row solid black (no material); the
+  sdk 14 and 15 pictures draw it grey. Hand checks still due: the sidebar under the transparent title bar on macOS 14,
+  15 and 27, the 27 selection, ⌘W, the position after a relaunch, VoiceOver in the sidebar. The sidebar row pitch is
+  28 linked against 14 or 15 and 32 against 27 (the system's).
 
 ## 2026-12-15 Redesign PR 3: system zone, header, footer, battery health (branch claude/redesign-system-zone, stacked on PR 2, not released)
 
