@@ -164,8 +164,14 @@ public enum ProviderQuotaFigureSelector {
     /// A reset makes a reading wrong only when the reading was taken before it. An
     /// unknown reading time cannot show that it was taken after.
     private static func isSupersededByReset(_ reading: ProviderQuotaFigure.Reading, now: Date) -> Bool {
-        guard let reset = reading.resetsAt, reset <= now else { return false }
-        guard let checkedAt = reading.checkedAt else { return true }
+        isSupersededByReset(resetsAt: reading.resetsAt, checkedAt: reading.checkedAt, now: now)
+    }
+
+    /// The same rule for a window that is not a candidate for the figure (Claude's Fable weekly):
+    /// a reset makes a reading wrong only when the reading was taken before it.
+    public static func isSupersededByReset(resetsAt: Date?, checkedAt: Date?, now: Date) -> Bool {
+        guard let reset = resetsAt, reset <= now else { return false }
+        guard let checkedAt else { return true }
         return checkedAt < reset
     }
 

@@ -292,8 +292,7 @@ Today's panel with the first row's content is about 864.
 Existing copy unless marked "new". "dim" is `lastKnownOpacity`. Reason lines sit between the
 caption and the action line: the reason as a warning status line, its detail in secondary, wrapping
 at 288. A failed link ("Couldn't open Claude usage. Try again.") is an error status line under the
-action line. A row shows one status mark at most: the existing stream status (sign-in, error, stale
-usage) wins over Critical, which wins over Low.
+action line. A row shows one status mark at most. A sign-in or an error wins over Critical, which wins over Low, which wins over a stale usage stream. The reason: a red or orange bar must never stand beside a word that does not explain it, and "Stale" does not explain a bar. VoiceOver speaks "low" or "critical" whenever the bar has that level, then the status, whichever of them the mark shows.
 
 ### Claude (metric Remaining)
 
@@ -313,6 +312,12 @@ usage) wins over Critical, which wins over Low.
 | 9b | No reading, checked before | — | empty track | none | No current reading | Fable — | none | › Quota details, Check now, Usage |
 | 10 | Automatic checks off | 72% dim | dim | none | Last known · checked 2h ago | Fable 54% | Secondary: "Automatic checks are off." | › Quota details, Check now, Turn on, Usage |
 
+- Fable on a line of its own (its state differs from the figure's) reads "Fable · Last known" in
+  secondary, with no symbol, no "Stale" and no orange, as one VoiceOver element. An error, a sign-in
+  and the plan-usage reason stay warnings ("Fable · Last known · Error").
+- A Fable window whose limit has reset since it was read is superseded like Session and Weekly (the
+  rule of `ProviderQuotaFigureSelector.isSupersededByReset`): "Fable —" on the row and "Awaiting fresh
+  reading" in the details line.
 - Other reasons use row 8's slot: "Quota access unavailable", "Connection unavailable",
   "Temporarily limited", "Could not update quota", "Install Claude Code to see quota", "Could not
   read Claude Code's usage report".
@@ -328,6 +333,7 @@ usage) wins over Critical, which wins over Low.
 | 11 | Current | 61% | 61%, `data` | none | Primary · resets in 2h | none | none; "OpenAI API", "Check balance" when the link is on |
 | 12 | Last known | 61% dim | dim | none | Last known · checked 40m ago (new: relative age; today a full date) | none | as 11 |
 | 12b | Awaiting reset | — or the other window | empty track | none | Awaiting fresh reading, or "Secondary · Awaiting fresh reading" as a second line | none | as 11 |
+| 12c | No reading, no sign-in, no error | — | empty track | none | No current reading | none | as 11 |
 | 13 | Sign-in needed | — | empty track | Sign-in required | no caption line | none | Sign in with ChatGPT |
 | 14 | Sign-in running | — | empty track | Sign-in required | no caption line | none | The button disabled: "Continue in browser…", then "Verifying…" |
 | 15 | Sign-in failed | — | empty track | Sign-in required | no caption line | Error: "Login timed out." (or "CLI not found.", "Login could not start.", "Login incomplete.", "Could not verify the connection.") | Sign in with ChatGPT |

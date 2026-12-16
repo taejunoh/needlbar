@@ -34,36 +34,39 @@ struct ClaudeCaptionTests {
 
     @Test func aCurrentReadingNamesItsAgeAndKeepsTheLabel() throws {
         let row = try Self.row(try Fixtures.claude(age: 12 * 60))
-        #expect(row.compactQuotaLabel == "Quota remaining")
+        #expect(row.figure?.isDimmed == false)
         #expect(row.compactQuotaLabelTone == nil)
-        #expect(row.compactQuotaAgeText == "12m ago")
-        #expect(row.compactQuotaAgeHelp == "Last checked \(Self.absolute(Self.now.addingTimeInterval(-12 * 60)))")
-        #expect(row.compactQuotaAgeAccessibilityLabel == "Quota remaining, checked 12 minutes ago")
+        #expect(row.rowCaption.hasSuffix("checked 12m ago"))
+        // "checked" is the word the narrow form drops.
+        #expect(row.rowCaptionWithoutChecked.hasSuffix(" · 12m ago"))
+        #expect(!row.rowCaptionWithoutChecked.contains("checked"))
+        #expect(row.rowCaptionHelp == "Last checked \(Self.absolute(Self.now.addingTimeInterval(-12 * 60)))")
+        #expect(row.accessibilitySummary.hasSuffix(", checked 12 minutes ago"), "\(row.accessibilitySummary)")
         #expect(row.quotaFailureDetailText == nil)
     }
 
     @Test func aLastKnownReadingNamesItsAge() throws {
         let row = try Self.row(try Fixtures.claude(age: 3 * 3_600))
-        #expect(row.compactQuotaLabel == "Last known")
+        #expect(row.rowCaption.hasPrefix("Last known"))
         #expect(row.compactQuotaLabelTone == nil)
-        #expect(row.compactQuotaAgeText == "3h ago")
-        #expect(row.compactQuotaAgeHelp != nil)
-        #expect(row.compactQuotaAgeAccessibilityLabel == "Last known, checked 3 hours ago")
+        #expect(row.rowCaption == "Last known · checked 3h ago")
+        #expect(row.rowCaptionHelp != nil)
+        #expect(row.accessibilitySummary == "Last known, 34 percent remaining, checked 3 hours ago")
     }
 
     @Test func aStatusLineReadingSaysItWasReceivedLocally() throws {
         let row = try Self.row(try Fixtures.claude(
             age: 3_600, statusLine: Fixtures.recentStatusLine(now: Self.now)))
-        #expect(row.compactQuotaAgeText == "just now")
-        #expect(row.compactQuotaAgeHelp?.hasPrefix("Received locally ") == true)
+        #expect(row.rowCaption.hasSuffix("checked just now"))
+        #expect(row.rowCaptionHelp?.hasPrefix("Received locally ") == true)
     }
 
     @Test func aFailedCheckBesideALastKnownReadingKeepsTheReadingAndShowsTheReason() throws {
         let row = try Self.row(try Fixtures.claude(
             age: 3_600, status: Self.failed(3_600), reason: .claudeCodeCheckFailed))
-        #expect(row.compactQuotaLabel == "Last known")
+        #expect(row.rowCaption.hasPrefix("Last known"))
         #expect(row.compactQuotaLabelTone == nil)
-        #expect(row.compactQuotaAgeText == "1h ago")
+        #expect(row.rowCaption.hasSuffix("checked 1h ago"))
         #expect(row.quotaFailureReasonText == ClaudeQuotaFailureReason.claudeCodeCheckFailed.displayText)
         #expect(row.quotaFailureDetailText == ClaudeQuotaFailureReason.claudeCodeCheckFailed.detailText)
         #expect(row.quotaFailureDetailText != nil)
@@ -81,28 +84,31 @@ struct ClaudeCaptionTests {
     @Test func theFailureReasonIsTheCaptionInWarningTone() throws {
         let snapshot = try Fixtures.claude(reason: .claudeCodeNotInstalled, hasQuota: false)
         let row = try Self.row(snapshot)
-        #expect(row.compactQuotaLabel == ClaudeQuotaFailureReason.claudeCodeNotInstalled.displayText)
+        #expect(row.rowCaption == ClaudeQuotaFailureReason.claudeCodeNotInstalled.displayText)
         #expect(row.compactQuotaLabelTone == .warning)
-        #expect(row.compactQuotaAgeText == nil)
-        #expect(row.compactQuotaAgeHelp == nil)
-        #expect(row.compactQuotaAgeAccessibilityLabel == nil)
+        #expect(row.rowCaptionHelp == nil)
+        #expect(row.accessibilitySummary == ClaudeQuotaFailureReason.claudeCodeNotInstalled.displayText)
         #expect(row.quotaFailureDetailText == ClaudeQuotaFailureReason.claudeCodeNotInstalled.detailText)
     }
 
-    @Test func aSymbolOnTheCaptionLeavesTheUsageStatusWithoutOne() throws {
-        let snapshot = try Fixtures.claude(reason: .claudeCodeNotInstalled, hasQuota: false)
+    @Test func aSymbolOnTheCaptionAndTheUsageStatusAreOnTwoLines() throws {
+        // One symbol per line: the failure caption has its own, and a status is the mark after the
+        // name on the line above, so it keeps its own symbol without sharing the caption's.
+        let snapshot = try Fixtures.claude(
+            reason: .claudeCodeNotInstalled, hasQuota: false, usageStatus: .stale(lastSuccessfulAt: Self.now))
         let failing = try Self.row(snapshot)
         #expect(failing.compactQuotaLabelTone == .warning)
-        #expect(!failing.statusShowsSymbolBesideCaption, "one symbol per line")
+        #expect(failing.mark == .status("Stale"))
+        #expect(failing.rowCaption == ClaudeQuotaFailureReason.claudeCodeNotInstalled.displayText)
         let reading = try Self.row(try Fixtures.claude(age: 60))
         #expect(reading.compactQuotaLabelTone == nil)
-        #expect(reading.statusShowsSymbolBesideCaption)
+        #expect(reading.mark == nil)
     }
 
     @Test func theFailureReasonBeatsTheCheckInFlight() throws {
         let snapshot = try Fixtures.claude(reason: .claudeCodeNotInstalled, hasQuota: false)
         let row = try Self.row(snapshot, inFlight: true)
-        #expect(row.compactQuotaLabel == ClaudeQuotaFailureReason.claudeCodeNotInstalled.displayText)
+        #expect(row.rowCaption == ClaudeQuotaFailureReason.claudeCodeNotInstalled.displayText)
         #expect(row.compactQuotaLabelTone == .warning)
     }
 
@@ -110,17 +116,17 @@ struct ClaudeCaptionTests {
         // Check now alone reads "Checking…"; the caption keeps its own words.
         let idle = try Self.row(try Fixtures.claude(hasQuota: false))
         let busy = try Self.row(try Fixtures.claude(hasQuota: false), inFlight: true)
-        #expect(busy.compactQuotaLabel == idle.compactQuotaLabel)
-        #expect(busy.compactQuotaLabel != "Checking…")
+        #expect(busy.rowCaption == idle.rowCaption)
+        #expect(!busy.rowCaption.contains("Checking"))
         #expect(busy.compactQuotaLabelTone == nil)
-        #expect(busy.compactQuotaAgeText == nil)
+        #expect(busy.rowCaptionHelp == nil)
         #expect(busy.checkNowAction?.isInFlight == true)
     }
 
     @Test func aCheckInFlightStillAwaitsAFreshReading() throws {
         let reset = Self.now.addingTimeInterval(-1_800)
         let snapshot = try Fixtures.claude(age: 7_200, sessionResetsAt: reset, weeklyResetsAt: reset)
-        #expect(try Self.row(snapshot, inFlight: true).compactQuotaLabel == "Awaiting fresh reading")
+        #expect(try Self.row(snapshot, inFlight: true).rowCaption == "Awaiting fresh reading")
     }
 
     @Test func aReadingThatHasResetAwaitsAFreshOne() throws {
@@ -128,9 +134,9 @@ struct ClaudeCaptionTests {
         let snapshot = try Fixtures.claude(age: 7_200, sessionResetsAt: reset, weeklyResetsAt: reset)
         let row = try Self.row(snapshot)
         #expect(row.compactQuotaValue == "—")
-        #expect(row.compactQuotaLabel == "Awaiting fresh reading")
+        #expect(row.rowCaption == "Awaiting fresh reading")
         #expect(row.compactQuotaLabelTone == nil)
-        #expect(row.compactQuotaAgeText == nil)
+        #expect(row.rowCaptionHelp == nil)
     }
 
     @Test func aRowThatNeverRanSaysNotCheckedYet() throws {
@@ -138,9 +144,9 @@ struct ClaudeCaptionTests {
         let snapshots: [ProviderSnapshot?] = [try Fixtures.claude(hasQuota: false), nil]
         for snapshot in snapshots {
             let row = try Self.row(snapshot)
-            #expect(row.compactQuotaLabel == "Not checked yet")
+            #expect(row.rowCaption == "Not checked yet")
             #expect(row.compactQuotaLabelTone == nil)
-            #expect(row.compactQuotaAgeText == nil)
+            #expect(row.rowCaptionHelp == nil)
         }
     }
 
@@ -149,20 +155,20 @@ struct ClaudeCaptionTests {
         let wasChecked = ProviderSnapshot(
             provider: .claude, usage: nil, quota: nil, usageStatus: .fresh, quotaStatus: .unavailable,
             updatedAt: Self.now, quotaLastSuccessfulAt: Self.now.addingTimeInterval(-86_400 * 3))
-        #expect(try Self.row(wasChecked).compactQuotaLabel == "No current reading")
+        #expect(try Self.row(wasChecked).rowCaption == "No current reading")
 
         // The status is not "unavailable".
         let stale = ProviderSnapshot(
             provider: .claude, usage: nil, quota: nil, usageStatus: .fresh,
             quotaStatus: .stale(lastSuccessfulAt: Self.now.addingTimeInterval(-60)), updatedAt: Self.now)
-        #expect(try Self.row(stale).compactQuotaLabel == "No current reading")
+        #expect(try Self.row(stale).rowCaption == "No current reading")
 
         // A status-line record exists even though it is too old to show.
         let old = Fixtures.recentStatusLine(now: Self.now.addingTimeInterval(-3 * 86_400))
         let record = ProviderSnapshot(
             provider: .claude, usage: nil, quota: nil, usageStatus: .fresh, quotaStatus: .unavailable,
             updatedAt: Self.now, claudeStatusLineQuota: old)
-        #expect(try Self.row(record).compactQuotaLabel == "No current reading")
+        #expect(try Self.row(record).rowCaption == "No current reading")
     }
 
     // MARK: - Another provider
@@ -173,7 +179,7 @@ struct ClaudeCaptionTests {
             now: Self.now)
         let codex = try #require(presentation.ai.first { $0.provider == .codex })
         #expect(codex.compactQuotaLabelTone == nil)
-        #expect(codex.compactQuotaAgeText == nil)
+        #expect(codex.rowCaptionHelp == nil)
         #expect(codex.quotaFailureDetailText == nil)
     }
 }
@@ -250,7 +256,10 @@ struct ClaudeCaptionViewTests {
     @Test func theCaptionCarriesTheAgeAndTheHeaderHasNoLiveLabel() throws {
         let now = Date()
         try ClaudeRowLayoutTests.hosted(try Fixtures.claude(age: 12 * 60, now: now), expanded: false) { hosted, _, _ in
-            #expect(hosted.staticTexts.contains("Quota remaining, checked 12 minutes ago"), "\(hosted.staticTexts)")
+            // The caption is part of the row's one summary element (spec 2026-12-15, section 7).
+            let summary = try #require(hosted.items.first { $0.label == "Claude" }, "\(hosted.items)")
+            #expect(summary.value.hasPrefix("34 percent remaining, Session, resets in "), "\(summary.value)")
+            #expect(summary.value.hasSuffix(", checked 12 minutes ago"), "\(summary.value)")
             #expect(!hosted.staticTexts.contains("Live"), "\(hosted.staticTexts)")
             #expect(!hosted.items.contains { $0.label.contains("Dashboard updates as metrics") })
         }
@@ -259,7 +268,8 @@ struct ClaudeCaptionViewTests {
     @Test func aLastKnownCaptionNamesItsAge() throws {
         let now = Date()
         try ClaudeRowLayoutTests.hosted(try Fixtures.claude(age: 3 * 3_600, now: now), expanded: false) { hosted, _, _ in
-            #expect(hosted.staticTexts.contains("Last known, checked 3 hours ago"), "\(hosted.staticTexts)")
+            let summary = try #require(hosted.items.first { $0.label == "Claude" }, "\(hosted.items)")
+            #expect(summary.value == "Last known, 34 percent remaining, checked 3 hours ago", "\(summary.value)")
         }
     }
 
@@ -287,7 +297,8 @@ struct ClaudeCaptionViewTests {
             reason: reason, now: now)
         let detail = try #require(reason.detailText)
         try ClaudeRowLayoutTests.hosted(snapshot, expanded: true) { hosted, _, _ in
-            #expect(hosted.staticTexts.contains("Last known, checked 1 hour ago"), "\(hosted.staticTexts)")
+            let summary = try #require(hosted.items.first { $0.label == "Claude" }, "\(hosted.items)")
+            #expect(summary.value == "Last known, 34 percent remaining, checked 1 hour ago", "\(summary.value)")
             #expect(hosted.mentions(reason.displayText) == 1, "\(hosted.items)")
             #expect(hosted.staticTexts.filter { $0 == detail }.count == 1, "\(hosted.staticTexts)")
             let reasonAt = try #require(ClaudeRowLayoutTests.index(hosted) { $0.value == reason.displayText || $0.label == reason.displayText })

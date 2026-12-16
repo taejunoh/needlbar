@@ -5,6 +5,7 @@ import Testing
 @testable import NeedlbarApp
 @testable import NeedlbarCore
 import NeedlbarClaudeStatusLineSupport
+import NeedlbarWidgetSupport
 
 @Test func dashboardPresentationUsesFactoryDefaultVisibleModules() {
     let configuration = SystemMonitorConfiguration()
@@ -14,7 +15,7 @@ import NeedlbarClaudeStatusLineSupport
     )
 
     #expect(configuration.visibleModules == Set([.cpu, .memory, .ai]))
-    #expect(presentation.moduleIDs == [.cpu, .memory, .ai])
+    #expect(presentation.moduleIDs == [.ai, .cpu, .memory])
     #expect(presentation.cpu.usage == "24%")
     #expect(presentation.memory.used == "7.5 GiB")
 }
@@ -163,8 +164,8 @@ import NeedlbarClaudeStatusLineSupport
         snapshot: dashboardFixtureSnapshot(), configuration: SystemMonitorConfiguration(), now: now
     )
 
-    #expect(presentation.ai.first(where: { $0.provider == .claude })?.value == "32%")
-    #expect(presentation.ai.first(where: { $0.provider == .claude })?.caption == "Quota remaining")
+    #expect(presentation.ai.first(where: { $0.provider == .claude })?.figure?.text == "32%")
+    #expect(presentation.ai.first(where: { $0.provider == .claude })?.figure?.isDimmed == false)
 }
 
 @Test func dashboardPresentationKeepsNonRemainingCaptionsAndNoQuotaPlaceholder() {
@@ -179,7 +180,7 @@ import NeedlbarClaudeStatusLineSupport
             snapshot: dashboardFixtureSnapshot(), configuration: configuration
         )
 
-        #expect(presentation.ai.first(where: { $0.provider == .claude })?.caption == caption)
+        #expect(presentation.ai.first(where: { $0.provider == .claude })?.rowCaption == caption)
     }
 
     let noQuota = SystemDashboardPresentation(
@@ -230,11 +231,11 @@ import NeedlbarClaudeStatusLineSupport
         .openCursorSpending(title: "Open Grok Spending"),
     ]
 
-    #expect(actions.map(SystemDashboardPopoverView.visibleActionTitle) == [
-        "View Claude usage",
-        "Sign in",
-        "Open Grok Spending",
-    ])
+    // What the row's button says: Claude's link is the short "Usage" (VoiceOver says the full
+    // title), the others say their full title.
+    #expect(zip(actions, [ProviderID.claude, .codex, .cursor]).map { action, provider in
+        AIActionLine.visibleTitle(for: action, provider: provider, progressTitle: nil)
+    } == ["Usage", "Sign in with ChatGPT", "Open Grok Spending"])
     #expect(actions.map(SystemDashboardPopoverView.accessibilityActionTitle) == [
         "View Claude usage",
         "Sign in with ChatGPT",
@@ -258,9 +259,12 @@ import NeedlbarClaudeStatusLineSupport
     )
     let claude = try #require(presentation.ai.first { $0.provider == .claude })
 
-    #expect(claude.value == "32%")
+    #expect(claude.figure?.text == "32%")
     #expect(claude.fable?.remaining == "0%")
-    #expect(claude.fable?.resetCaption == MetricFormatter.reset(reset).map { String(localized: "Resets \($0)") })
+    // Its reset is a window line under Quota details: the countdown, and the absolute time as help.
+    let fableLine = try #require(claude.detailWindows.first { $0.id == QuotaWindow.claudeFableWeeklyID })
+    #expect(fableLine.note == "resets in 2h")
+    #expect(fableLine.help != nil)
     #expect(claude.fable?.freshness == .fresh)
     #expect(presentation.ai.filter { $0.provider != .claude }.allSatisfy { $0.fable == nil })
 
@@ -269,7 +273,8 @@ import NeedlbarClaudeStatusLineSupport
             claudeQuotaStatus: .stale(lastSuccessfulAt: reset),
             claudeQuotaWindows: [base, fable]
         ),
-        configuration: SystemMonitorConfiguration()
+        configuration: SystemMonitorConfiguration(),
+        now: Date(timeIntervalSince1970: 10_000)
     )
     #expect(stale.ai.first { $0.provider == .claude }?.fable?.freshness == .stale)
 }
@@ -292,13 +297,16 @@ import NeedlbarClaudeStatusLineSupport
                 claudeQuotaFailureReason: reason,
                 claudeQuotaWindows: windows
             ),
-            configuration: SystemMonitorConfiguration()
+            configuration: SystemMonitorConfiguration(),
+            now: Date(timeIntervalSince1970: 10_000)
         )
-        let fable = try #require(presentation.ai.first { $0.provider == .claude }?.fable)
+        let claude = try #require(presentation.ai.first { $0.provider == .claude })
+        let fable = try #require(claude.fable)
 
         #expect(fable.freshness == expectedFreshness)
         #expect(fable.isLastKnown)
-        #expect(fable.resetCaption == "Reset unverified")
+        let fableLine = try #require(claude.detailWindows.first { $0.id == QuotaWindow.claudeFableWeeklyID })
+        #expect(fableLine.note == "Last known")
         #expect(fable.statusText == nil)
     }
 }
@@ -310,7 +318,7 @@ import NeedlbarClaudeStatusLineSupport
     )
     let defaultClaude = try #require(defaultPresentation.ai.first { $0.provider == .claude })
     #expect(defaultClaude.fable?.remaining == "—")
-    #expect(defaultClaude.fable?.resetCaption == "Reset unavailable")
+    #expect(!defaultClaude.detailWindows.contains { $0.id == QuotaWindow.claudeFableWeeklyID }, "no window to list")
     #expect(defaultClaude.fable?.freshness == .unavailable)
     #expect(defaultClaude.action == nil)
 
@@ -326,7 +334,9 @@ import NeedlbarClaudeStatusLineSupport
     )
     let resetlessClaude = try #require(resetlessPresentation.ai.first { $0.provider == .claude })
     #expect(resetlessClaude.fable?.remaining == "75%")
-    #expect(resetlessClaude.fable?.resetCaption == "Reset unavailable")
+    let resetlessLine = try #require(resetlessClaude.detailWindows.first { $0.id == QuotaWindow.claudeFableWeeklyID })
+    #expect(resetlessLine.note.isEmpty, "no reset time, no countdown")
+    #expect(resetlessLine.help == nil)
 
     let authenticationRequired = SystemDashboardPresentation(
         snapshot: dashboardFixtureSnapshot(
@@ -425,7 +435,7 @@ import NeedlbarClaudeStatusLineSupport
                 id: QuotaWindow.claudeFableWeeklyID,
                 title: "Fable weekly",
                 usedPercent: 25,
-                resetsAt: Date(timeIntervalSince1970: 20_000)
+                resetsAt: Date().addingTimeInterval(86_400)
             ),
         ],
         perCoreUsage: Array(repeating: MetricPercentage(50)!, count: 15)
@@ -433,7 +443,7 @@ import NeedlbarClaudeStatusLineSupport
     var fullConfiguration = SystemMonitorConfiguration()
     fullConfiguration.visibleModules = Set(MonitorModuleID.allCases)
     let fullModel = SystemDashboardModel(snapshot: snapshot, configuration: fullConfiguration)
-    #expect(fullModel.presentation.moduleIDs == [.cpu, .memory, .disk, .network, .battery, .ai])
+    #expect(fullModel.presentation.moduleIDs == [.ai, .cpu, .memory, .disk, .network, .battery])
     #expect(fullModel.presentation.ai.map(\.provider) == [.claude, .codex, .cursor, .gemini])
     let claude = try #require(fullModel.presentation.ai.first { $0.provider == .claude })
     let fable = try #require(claude.fable)
@@ -520,19 +530,19 @@ import NeedlbarClaudeStatusLineSupport
         rootView: SystemDashboardPopoverView(model: model, height: shortHeight)
     )
 
-    #expect(tall.view.fittingSize == NSSize(width: 312, height: tallHeight))
+    #expect(tall.view.fittingSize == NSSize(width: 320, height: tallHeight))
     #expect(tallHeight == naturalHeight)
-    #expect(short.view.fittingSize == NSSize(width: 312, height: 400))
+    #expect(short.view.fittingSize == NSSize(width: 320, height: 400))
 }
 
-@Test @MainActor func dashboardMeasurementAndVisibleHostsUse312PointWidth() {
+@Test @MainActor func dashboardMeasurementAndVisibleHostsUse320PointWidth() {
     let model = SystemDashboardModel(snapshot: dashboardFixtureSnapshot(), configuration: SystemMonitorConfiguration())
     let measuring = NSHostingController(rootView: SystemDashboardPopoverView(measuring: model))
     let visible = NSHostingController(rootView: SystemDashboardPopoverView(model: model, height: 320))
     measuring.view.layoutSubtreeIfNeeded()
     visible.view.layoutSubtreeIfNeeded()
-    #expect(measuring.view.fittingSize.width == 312)
-    #expect(visible.view.fittingSize == NSSize(width: 312, height: 320))
+    #expect(measuring.view.fittingSize.width == 320)
+    #expect(visible.view.fittingSize == NSSize(width: 320, height: 320))
 }
 
 @Test @MainActor func dashboardReadabilityPreservesConfiguredOrderAndIPPrivacy() {
@@ -574,7 +584,7 @@ import NeedlbarClaudeStatusLineSupport
         fiveHour: .init(usedPercent: 25, resetsAt: received.addingTimeInterval(3_600), receivedAt: received),
         sevenDay: nil)
     let fable = try QuotaWindow(id: QuotaWindow.claudeFableWeeklyID, title: "Fable weekly", usedPercent: 90,
-                                resetsAt: directAt.addingTimeInterval(600))
+                                resetsAt: received.addingTimeInterval(86_400))
     let presentation = SystemDashboardPresentation(snapshot: dashboardFixtureSnapshot(
         capturedAt: directAt, claudeQuotaStatus: .requiresAuthentication,
         claudeQuotaFailureReason: .quotaAccessUnavailable,
@@ -582,15 +592,15 @@ import NeedlbarClaudeStatusLineSupport
         configuration: .init(), now: received.addingTimeInterval(60))
     let claude = try #require(presentation.ai.first { $0.provider == .claude })
 
-    #expect(claude.value == "75%")
+    #expect(claude.figure?.text == "75%")
     #expect(claude.quotaSourceText == "Reported by Claude Code")
     #expect(claude.quotaLastCheckedText == DateFormatter.localizedString(from: received, dateStyle: .medium, timeStyle: .short))
-    #expect(claude.statusText == nil)
+    #expect(claude.mark == nil)
     #expect(claude.quotaFailureReasonText == nil)
     #expect(claude.fable?.remaining == "10%")
     #expect(claude.fable?.isLastKnown == true)
     #expect(claude.fable?.lastCheckedText == DateFormatter.localizedString(from: directAt, dateStyle: .medium, timeStyle: .short))
-    #expect(claude.fable?.resetCaption == "Reset unverified")
+    #expect(claude.detailWindows.first { $0.id == QuotaWindow.claudeFableWeeklyID }?.note == "Last known")
 }
 
 @Test func dashboardFreshClaudeCodeQuotaKeepsIndependentFableFailureVisible() throws {
@@ -599,7 +609,7 @@ import NeedlbarClaudeStatusLineSupport
         fiveHour: .init(usedPercent: 25, resetsAt: received.addingTimeInterval(3_600), receivedAt: received),
         sevenDay: nil)
     let fable = try QuotaWindow(id: QuotaWindow.claudeFableWeeklyID, title: "Fable weekly",
-                                usedPercent: 90, resetsAt: received.addingTimeInterval(-600))
+                                usedPercent: 90, resetsAt: received.addingTimeInterval(600))
     let presentation = SystemDashboardPresentation(snapshot: dashboardFixtureSnapshot(
         capturedAt: received.addingTimeInterval(-3_600),
         claudeQuotaStatus: .error(message: "network", lastSuccessfulAt: received.addingTimeInterval(-3_600)),
@@ -608,7 +618,7 @@ import NeedlbarClaudeStatusLineSupport
     ), configuration: .init(), now: received.addingTimeInterval(60))
     let claude = try #require(presentation.ai.first { $0.provider == .claude })
 
-    #expect(claude.value == "75%")
+    #expect(claude.figure?.text == "75%")
     #expect(claude.fable?.isLastKnown == true)
     #expect(claude.fable?.statusText == "Error")
     #expect(claude.fable?.compactStatusText == "Last known · Error")
@@ -626,7 +636,7 @@ import NeedlbarClaudeStatusLineSupport
     #expect(presentation.ai.first { $0.provider == .claude }?.quotaLastKnownRemaining == "75%")
     #expect(presentation.ai.first { $0.provider == .claude }?.quotaIsLastKnown == true)
     #expect(presentation.ai.first { $0.provider == .codex }?.value == "55%")
-    #expect(presentation.ai.first { $0.provider == .claude }?.statusText == nil)
+    #expect(presentation.ai.first { $0.provider == .claude }?.mark == nil)
 }
 
 @Test func dashboardRetainsStaleDirectClaudeValueAsSeparateLastKnownDetail() throws {
@@ -645,7 +655,7 @@ import NeedlbarClaudeStatusLineSupport
     #expect(claude.quotaLastCheckedText == DateFormatter.localizedString(
         from: observed, dateStyle: .medium, timeStyle: .short))
     #expect(claude.compactQuotaValue == "32%")
-    #expect(claude.compactQuotaLabel == "Last known")
+    #expect(claude.rowCaption.hasPrefix("Last known"))
 }
 
 @Test func dashboardCompactClaudeQuotaLabelsFreshMissingAndRetainedValues() throws {
@@ -659,13 +669,13 @@ import NeedlbarClaudeStatusLineSupport
     ).ai.first { $0.provider == .claude })
 
     #expect(fresh.compactQuotaValue == "32%")
-    #expect(fresh.compactQuotaLabel == "Quota remaining")
+    #expect(fresh.figure?.isDimmed == false)
     #expect(missing.compactQuotaValue == "—")
     // No reading and no reason: the row says so instead of naming a quota.
-    #expect(missing.compactQuotaLabel == "No current reading")
+    #expect(missing.rowCaption == "No current reading")
     #expect(missing.compactQuotaLabelTone == nil)
-    #expect(missing.compactQuotaAgeText == nil)
-    #expect(fresh.compactQuotaAgeText != nil)
+    #expect(missing.rowCaptionHelp == nil)
+    #expect(fresh.rowCaptionHelp != nil)
 }
 
 @Test @MainActor func dashboardClaudeQuotaDisclosureMeasurementKeepsExpansionState() throws {
@@ -724,7 +734,7 @@ import NeedlbarClaudeStatusLineSupport
     #expect(collapsed.count > 64)
     let collapsedBitmap = try #require(NSBitmapImageRep(data: collapsed))
     let expandedBitmap = try #require(NSBitmapImageRep(data: expanded))
-    #expect(expandedBitmap.pixelsWide == 312)
+    #expect(expandedBitmap.pixelsWide == 320)
     #expect(expandedBitmap.pixelsHigh > collapsedBitmap.pixelsHigh)
     print("Claude compact fixture PNGs: \(outputDirectory.path)")
 }
@@ -735,10 +745,17 @@ import NeedlbarClaudeStatusLineSupport
                                 usedPercent: 90, resetsAt: now.addingTimeInterval(-1))
     let dashboard = SystemDashboardPresentation(snapshot: dashboardFixtureSnapshot(
         claudeQuotaStatus: .fresh, claudeQuotaWindows: [fable]), configuration: .init(), now: now)
-    let detail = try #require(dashboard.ai.first { $0.provider == .claude }?.fable)
-    #expect(detail.isLastKnown)
-    #expect(detail.freshness == .stale)
-    #expect(detail.resetCaption == "Reset unverified")
+    let claude = try #require(dashboard.ai.first { $0.provider == .claude })
+    let detail = try #require(claude.fable)
+    // Its limit reset after it was read, so it is superseded like the other windows: "Fable —" on the
+    // row and "Awaiting fresh reading" in the details, never a fresh or last-known percent.
+    #expect(detail.remaining == "—")
+    #expect(!detail.isLastKnown)
+    #expect(detail.freshness == .unavailable)
+    #expect(detail.captionAccessibilityValue == "awaiting fresh reading")
+    let line = try #require(claude.detailWindows.first { $0.id == QuotaWindow.claudeFableWeeklyID })
+    #expect(line.value == "—")
+    #expect(line.note == "Awaiting fresh reading")
 }
 
 @Test @MainActor func dashboardReadabilityFittingIsStableAcrossLiveNumericChanges() throws {
@@ -756,10 +773,10 @@ import NeedlbarClaudeStatusLineSupport
     #expect(firstView.view.fittingSize == secondView.view.fittingSize)
 }
 
-@Test @MainActor func providerTitleRowAlignmentPolicyCentersEveryBrandWithoutChangingFrameOrGap() {
-    #expect(ProviderTitleRowAlignmentPolicy.verticalRule == .center)
-    #expect(ProviderTitleRowAlignmentPolicy.iconFrame == CGSize(width: 18, height: 18))
-    #expect(ProviderTitleRowAlignmentPolicy.horizontalSpacing == 8)
+@Test @MainActor func providerIconKeepsItsFrameAtTheTokenSizeAndItsGapToTheName() {
+    #expect(ProviderBrandIcon.iconFrame == CGSize(width: 18, height: 18))
+    #expect(DesignTokens.Size.providerIcon == 18)
+    #expect(DesignTokens.Spacing.medium == 8, "icon at x 0, name at x 26")
 }
 
 @Test @MainActor func dashboardReadabilityKeepsSizeStableAcrossAppearances() throws {
@@ -771,8 +788,8 @@ import NeedlbarClaudeStatusLineSupport
     dark.view.appearance = NSAppearance(named: .darkAqua)
 
     #expect(light.view.fittingSize == dark.view.fittingSize)
-    #expect(light.view.fittingSize.width == 312)
-    #expect(dark.view.fittingSize.width == 312)
+    #expect(light.view.fittingSize.width == 320)
+    #expect(dark.view.fittingSize.width == 320)
 }
 
 @Test func dashboardReadabilityPreservesUnavailableAndStalePresentation() {
@@ -814,8 +831,8 @@ import NeedlbarClaudeStatusLineSupport
         let codex = try #require(presentation.ai.first { $0.provider == .codex })
 
         #expect(claude.quotaFailureReasonText == text)
-        #expect(claude.statusText == nil)
-        #expect(codex.statusText == "Sign-in required")
+        #expect(claude.mark == nil)
+        #expect(codex.mark == .status("Sign-in required"))
     }
 }
 
@@ -932,7 +949,7 @@ private func renderClaudeCompactFixturePNG(
     layout: SystemDashboardPopoverLayout
 ) throws -> Data {
     _ = NSApplication.shared
-    let frame = NSRect(x: 0, y: 0, width: 312, height: layout.height)
+    let frame = NSRect(x: 0, y: 0, width: 320, height: layout.height)
     let hosted = NSHostingView(rootView: SystemDashboardPopoverView(model: model, layout: layout))
     hosted.frame = frame
     let appearance = try #require(NSAppearance(named: .aqua))

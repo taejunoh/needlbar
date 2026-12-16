@@ -82,10 +82,44 @@ final class AccessibilityHostedView {
         settle()
     }
 
+    /// Presses the first element with this role and label, as VoiceOver's "press" would: the
+    /// triangle of a disclosure, for one.
+    func press(role: String, label: String) throws {
+        let node = try #require(nodes.first { $0.item.role == role && $0.item.label == label })
+        let pressed = node.node.perform(NSSelectorFromString("accessibilityPerformPress")) != nil
+        #expect(pressed)
+        settle()
+    }
+
     /// The accessibility frame (screen coordinates) of the first element with this role and label.
     func frame(role: String, label: String) -> NSRect? {
         guard let match = nodes.first(where: { $0.item.role == role && $0.item.label == label }) else { return nil }
         return (match.node.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue
+    }
+
+    // MARK: What is drawn
+
+    /// An accessibility frame (screen coordinates) as a rectangle in the hosted view, measured
+    /// from its top left. The window sits at the screen's origin, so only the y axis is flipped.
+    func viewRect(forAccessibilityFrame frame: NSRect) -> NSRect {
+        let inWindow = window.convertFromScreen(frame)
+        let inView = host.convert(inWindow, from: nil)
+        let top = host.isFlipped ? inView.minY : host.bounds.height - inView.maxY
+        return NSRect(x: inView.minX, y: top, width: inView.width, height: inView.height)
+    }
+
+    /// The hosted view drawn at `scale` pixels per point, to look at what a view puts on screen
+    /// rather than at what it says to VoiceOver.
+    func bitmap(scale: CGFloat = 2) -> DrawnBitmap? {
+        host.layoutSubtreeIfNeeded()
+        let size = host.bounds.size
+        guard let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale),
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        rep.size = size
+        host.cacheDisplay(in: host.bounds, to: rep)
+        return DrawnBitmap(rep: rep, scale: scale)
     }
 
     /// Sends a ⌘-key to the hosting window the way a keyboard would, so a SwiftUI
@@ -118,5 +152,47 @@ final class AccessibilityHostedView {
         for child in (node.value(forKey: "accessibilityChildren") as? [Any]) ?? [] {
             walk(child, into: &items, depth: depth + 1)
         }
+    }
+}
+
+/// A rendered view: where it has ink, found by comparing each pixel with the one at the far right
+/// of the band that is looked at (the surface behind the content).
+struct DrawnBitmap {
+    let rep: NSBitmapImageRep
+    let scale: CGFloat
+
+    /// The columns (in points) that carry ink within `rect` (in points from the top left). Ink
+    /// is any pixel that differs from the pixel at the right end of the rectangle's middle row.
+    func inkColumns(in rect: NSRect, background: NSPoint? = nil) -> [CGFloat] {
+        let x0 = max(0, Int(rect.minX * scale)), x1 = min(rep.pixelsWide, Int(rect.maxX * scale))
+        let y0 = max(0, Int(rect.minY * scale)), y1 = min(rep.pixelsHigh, Int(rect.maxY * scale))
+        guard x1 > x0, y1 > y0 else { return [] }
+        let reference = background.map { (Int($0.x * scale), Int($0.y * scale)) } ?? (x1 - 1, (y0 + y1) / 2)
+        guard let base = rep.colorAt(x: reference.0, y: reference.1)?.usingColorSpace(.deviceRGB) else { return [] }
+        var columns: [CGFloat] = []
+        for x in x0 ..< x1 {
+            for y in y0 ..< y1 {
+                guard let colour = rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
+                let difference = max(
+                    abs(colour.redComponent - base.redComponent), abs(colour.greenComponent - base.greenComponent),
+                    abs(colour.blueComponent - base.blueComponent), abs(colour.alphaComponent - base.alphaComponent))
+                if difference > 0.25 {
+                    columns.append(CGFloat(x) / scale)
+                    break
+                }
+            }
+        }
+        return columns
+    }
+
+    /// The right end of the first run of ink that is followed by a gap of at least `gap` points.
+    func firstRunEnd(in rect: NSRect, gap: CGFloat) -> CGFloat? {
+        let columns = inkColumns(in: rect)
+        guard var end = columns.first else { return nil }
+        for column in columns.dropFirst() {
+            if column - end >= gap { return end }
+            end = column
+        }
+        return end
     }
 }

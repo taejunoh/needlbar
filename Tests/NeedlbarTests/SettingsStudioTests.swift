@@ -482,13 +482,13 @@ struct SettingsStudioTests {
         let dashboard = SystemDashboardPresentation(snapshot: Self.emptySnapshot, configuration: configuration)
         #expect(menu.configuredModuleIDs == [.cpu, .ai])
         #expect(!menu.tooltip.contains("Claude"))
-        #expect(dashboard.moduleIDs == [.memory, .ai])
+        #expect(dashboard.moduleIDs == [.ai, .memory])
         #expect(dashboard.ai.map(\.provider) == [.claude])
         configuration.menuBarVisibleModules = []
         #expect(MenuBarDashboardRenderer.render(snapshot: Self.emptySnapshot,
             configuration: configuration, availableWidth: 240).usesIconFallback)
         #expect(SystemDashboardPresentation(snapshot: Self.emptySnapshot,
-            configuration: configuration).moduleIDs == [.memory, .ai])
+            configuration: configuration).moduleIDs == [.ai, .memory])
     }
 }
 

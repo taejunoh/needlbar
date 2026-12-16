@@ -1,6 +1,7 @@
 import Combine
 import Foundation
 import NeedlbarCore
+import NeedlbarWidgetSupport
 
 public enum DashboardFreshness: Equatable, Sendable {
     case fresh
@@ -89,7 +90,6 @@ public struct ClaudeAutomaticChecksPrompt: Equatable, Sendable {
 public struct SystemDashboardPresentation: Equatable, Sendable {
     public struct FableQuotaDetail: Equatable, Sendable {
         public let remaining: String
-        public let resetCaption: String
         public let freshness: PresentationFreshness
         public let isLastKnown: Bool
         public let statusText: String?
@@ -102,9 +102,17 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
 
         public enum Placement: Equatable, Sendable { case captionLine, ownLine }
 
+        /// The words beside "Fable" on its own line: "Last known", then a status that needs the
+        /// user ("Error", "Authentication required", a failure reason). A stale quota has no word
+        /// of its own: "Last known" says it.
         public var compactStatusText: String? {
             let labels = [isLastKnown ? String(localized: "Last known") : nil, statusText].compactMap { $0 }
             return labels.isEmpty ? nil : labels.joined(separator: " · ")
+        }
+
+        /// What VoiceOver says after "Fable" on its own line: the value, and its status words.
+        public var lineAccessibilityValue: String {
+            [captionAccessibilityValue, statusText].compactMap { $0 }.joined(separator: ", ")
         }
     }
 
@@ -158,10 +166,8 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
     public struct AIProvider: Equatable, Sendable {
         public let provider: ProviderID
         public let value: String
-        public let caption: String
         public let usageStatus: PresentationFreshness
         public let quotaStatus: PresentationFreshness
-        public let statusText: String?
         public let action: ProviderAuthenticationAction?
         /// While a sign-in runs for a row whose action is a browser login: the
         /// title of its disabled button. Nil otherwise, which leaves it enabled.
@@ -190,25 +196,10 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         public let quotaSourceText: String?
         public let quotaObservationLabel: String
         public let compactQuotaValue: String
-        /// Claude's caption. With a reading: "Quota remaining" or "Last known"; its age
-        /// is `compactQuotaAgeText`. Without one: the failure reason,
-        /// "Awaiting fresh reading", "Not checked yet" or "No current reading". A check in
-        /// flight is not the caption: Check now alone reads "Checking…".
-        public let compactQuotaLabel: String
         /// Set only when the caption is a failure reason, which is shown as a warning.
         public let compactQuotaLabelTone: StatusTone?
-        /// "12m ago" for the shown reading; nil with no reading or an unknown time.
-        public let compactQuotaAgeText: String?
-        /// The reading's absolute time, for the age's tooltip.
-        public let compactQuotaAgeHelp: String?
-        /// What VoiceOver says for the caption and its age: "Quota remaining, checked
-        /// 12 minutes ago"; nil when there is no age.
-        public let compactQuotaAgeAccessibilityLabel: String?
         /// The recovery line under the failure reason; nil when there is no reason.
         public let quotaFailureDetailText: String?
-        /// One warning symbol per line: a caption that carries its own leaves the usage
-        /// status beside it without one.
-        public var statusShowsSymbolBesideCaption: Bool { compactQuotaLabelTone == nil }
         public let showsCompactClaudeQuota: Bool
         /// Claude only. True: the compact row shows the check controls on the row.
         /// False: "Check now" is inside Quota details.
@@ -216,9 +207,35 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         /// Claude only. True: Quota details holds the "View Claude usage" link,
         /// because the headline does not.
         public let claudeUsageLinkInDetails: Bool
+
+        // The redesigned row (spec 2026-12-15, section 4.2).
+
+        /// The figure and bar of a quota row (Claude and Codex while their metric is Remaining).
+        /// `nil` for a plain row.
+        public let figure: QuotaRowFigure?
+        /// The row's caption: "Session · resets in 3h · checked 12m ago". Empty for a Codex row
+        /// that has no reading and nothing to await, which has no caption line.
+        public let rowCaption: String
+        /// The same caption with the word "checked" dropped, for when line 2 is too narrow.
+        public let rowCaptionWithoutChecked: String
+        /// The absolute time of the reading the caption's age names, for its tooltip.
+        public let rowCaptionHelp: String?
+        /// The one status mark after the name: a stream status, else Critical, else Low.
+        public let mark: RowMark?
+        /// A check is running and Check now is not on the row: the mark slot shows a spinner.
+        public let showsCheckingIndicator: Bool
+        /// Claude's windows under Quota details, without the one the figure shows.
+        public let detailWindows: [QuotaWindowLine]
+        /// What VoiceOver says for the row's summary element.
+        public let accessibilitySummary: String
     }
 
-    public let moduleIDs: [MonitorModuleID]
+    /// True while the AI zone is on the dashboard. The zone is always first; the saved order no
+    /// longer places it.
+    public let showsAIZone: Bool
+    /// The visible system modules in the saved order, without AI.
+    public let systemModuleIDs: [MonitorModuleID]
+    public var moduleIDs: [MonitorModuleID] { (showsAIZone ? [.ai] : []) + systemModuleIDs }
     public let cpu: CPU
     public let memory: Memory
     public let disk: Disk
@@ -296,10 +313,6 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
             let popover = ProviderPopoverPresentation(snapshot: providerSnapshot ?? .unavailable(for: provider), now: now)
             let usageStatus = PresentationFreshness(providerSnapshot?.usageStatus ?? .unavailable)
             let quotaStatus = popover.quotaFreshness
-            let statusText = provider == .claude && (popover.quotaFailureReasonText != nil
-                || popover.quotaSourceText == "Reported by Claude Code")
-                ? DashboardReadabilityPolicy.providerStatus(usage: usageStatus, quota: .fresh)
-                : DashboardReadabilityPolicy.providerStatus(usage: usageStatus, quota: quotaStatus)
             // One figure for the menu bar, this row and Settings. Claude's quota texts
             // apply for every metric; another provider's only while its row shows quota.
             let figure = providerSnapshot.map { ProviderQuotaFigureSelector.select(snapshot: $0, now: now) }
@@ -316,17 +329,38 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
             let action = popover.authenticationAction
             var loginState: ProviderLoginState = .idle
             if case .browserLogin = action { loginState = loginStates[provider] ?? .idle }
-            let compactAge = isClaude ? texts.readingCheckedAt.map { QuotaAgeFormatter.text(since: $0, now: now) } : nil
-            let compactAgeSpoken = isClaude ? texts.readingCheckedAt.map { QuotaAgeFormatter.spokenText(since: $0, now: now) } : nil
+            let isQuotaRow = (isClaude || provider == .codex) && preference.metric == .remaining
+            let checkNowOnRow = isClaude && (claudeAutomaticChecksOff
+                || providerSnapshot?.claudeQuotaFailureReason != nil
+                || figure.reading == nil)
+            // The mark treats a stale quota stream as fresh: a last-known quota is said by the
+            // dimmed figure and "Last known", not by an orange word.
+            let markQuotaStatus: PresentationFreshness = quotaStatus == .stale ? .fresh : quotaStatus
+            let claudeReasonOrBridge = provider == .claude && (popover.quotaFailureReasonText != nil
+                || popover.quotaSourceText == "Reported by Claude Code")
+            let statusQuota: PresentationFreshness = claudeReasonOrBridge ? .fresh : markQuotaStatus
+            let rowStatus = DashboardReadabilityPolicy.providerStatus(usage: usageStatus, quota: statusQuota)
+                .map { text in
+                    RowStatus(
+                        text: text,
+                        needsAction: [usageStatus, statusQuota].contains { $0 == .requiresAuthentication || $0 == .error })
+                }
+            let plainCaption = provider == .cursor && preference.metric == .remaining
+                ? String(localized: "Quota is in Grok Spending")
+                : (!isClaude && figureIsLastKnown ? String(localized: "Last known") : Self.providerCaption(preference.metric))
+            let compactValue = showsQuotaTexts ? texts.percent ?? "—" : popover.headlineQuotaRemaining ?? "—"
+            let rowContent = QuotaRowContent.make(.init(
+                provider: provider, snapshot: providerSnapshot, isQuotaRow: isQuotaRow, figure: figure,
+                texts: texts, isLastKnown: figureIsLastKnown, quotaValue: compactValue,
+                plainValue: Self.providerValue(preference.metric, snapshot: providerSnapshot, texts: texts),
+                plainCaption: plainCaption, compactCaptionLabel: compactCaption.label, status: rowStatus,
+                quotaStreamBlocked: quotaStatus == .requiresAuthentication || quotaStatus == .error,
+                checkInFlight: claudeCheckInFlight, checkNowOnRow: checkNowOnRow, now: now))
             return AIProvider(
                 provider: provider,
                 value: Self.providerValue(preference.metric, snapshot: providerSnapshot, texts: texts),
-                caption: !isClaude && figureIsLastKnown
-                    ? String(localized: "Last known")
-                    : Self.providerCaption(preference.metric),
                 usageStatus: usageStatus,
                 quotaStatus: quotaStatus,
-                statusText: statusText,
                 action: action,
                 loginProgressTitle: ProviderLoginCopy.progressButtonTitle(for: loginState),
                 loginFailureText: ProviderLoginCopy.dashboardFailureLine(for: loginState),
@@ -349,24 +383,22 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
                 quotaLastCheckedText: isClaude || (showsQuotaTexts && !figureIsCurrent) ? texts.lastCheckedText : nil,
                 quotaSourceText: texts.sourceText,
                 quotaObservationLabel: isClaude ? texts.observationLabel : popover.quotaObservationLabel,
-                compactQuotaValue: showsQuotaTexts
-                    ? texts.percent ?? "—"
-                    : popover.headlineQuotaRemaining ?? "—",
-                compactQuotaLabel: compactCaption.label,
+                compactQuotaValue: compactValue,
                 compactQuotaLabelTone: compactCaption.tone,
-                compactQuotaAgeText: compactAge,
-                compactQuotaAgeHelp: compactAge == nil ? nil : texts.lastCheckedText.map { "\(texts.observationLabel) \($0)" },
-                compactQuotaAgeAccessibilityLabel: compactAgeSpoken.map {
-                    String(localized: "\(compactCaption.label), checked \($0)")
-                },
                 quotaFailureDetailText: popover.quotaFailureReasonText == nil ? nil : popover.quotaFailureDetailText,
                 showsCompactClaudeQuota: provider == .claude && preference.metric == .remaining,
                 // Age alone does not bring the button back: with automatic checks on,
                 // opening the dashboard has already started a run.
-                checkNowOnRow: isClaude && (claudeAutomaticChecksOff
-                    || providerSnapshot?.claudeQuotaFailureReason != nil
-                    || figure.reading == nil),
-                claudeUsageLinkInDetails: isClaude && popover.authenticationAction == nil
+                checkNowOnRow: checkNowOnRow,
+                claudeUsageLinkInDetails: isClaude && popover.authenticationAction == nil,
+                figure: rowContent.figure,
+                rowCaption: rowContent.caption,
+                rowCaptionWithoutChecked: rowContent.captionWithoutChecked,
+                rowCaptionHelp: rowContent.captionHelp,
+                mark: rowContent.mark,
+                showsCheckingIndicator: rowContent.showsCheckingIndicator,
+                detailWindows: rowContent.detailWindows,
+                accessibilitySummary: rowContent.accessibilitySummary
             )
         }
 
@@ -375,7 +407,8 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
             && Set(configuredOrder) == Set(MonitorModuleID.allCases)
             ? configuredOrder
             : MonitorModuleID.defaultOrder
-        moduleIDs = validOrder.filter(configuration.dashboardVisibleModules.contains)
+        showsAIZone = configuration.dashboardVisibleModules.contains(.ai)
+        systemModuleIDs = validOrder.filter { $0 != .ai && configuration.dashboardVisibleModules.contains($0) }
     }
 
     /// The caption beside the Claude headline. With a reading it keeps its two labels
@@ -440,10 +473,10 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         now: Date
     ) -> FableQuotaDetail? {
         guard provider == .claude, metric == .remaining else { return nil }
-        guard let snapshot, let window = ClaudeQuotaPresentationSelector.select(snapshot: snapshot, now: now).fable else {
+        let window = snapshot.flatMap { ClaudeQuotaPresentationSelector.select(snapshot: $0, now: now).fable }
+        guard let snapshot, let window else {
             return FableQuotaDetail(
                 remaining: "—",
-                resetCaption: String(localized: "Reset unavailable"),
                 freshness: .unavailable,
                 isLastKnown: false,
                 statusText: failureReasonText,
@@ -451,6 +484,20 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
                 // A missing value never takes a line unless it has a reason to show.
                 placement: failureReasonText == nil ? .captionLine : .ownLine,
                 captionAccessibilityValue: "unavailable"
+            )
+        }
+        // A reset makes a reading wrong only when it was taken before it, as for the other windows:
+        // the row shows "Fable —" and the details say it awaits a fresh reading.
+        if ProviderQuotaFigureSelector.isSupersededByReset(
+            resetsAt: window.resetsAt, checkedAt: window.observedAt, now: now) {
+            return FableQuotaDetail(
+                remaining: "—",
+                freshness: .unavailable,
+                isLastKnown: false,
+                statusText: failureReasonText,
+                lastCheckedText: nil,
+                placement: failureReasonText == nil ? .captionLine : .ownLine,
+                captionAccessibilityValue: "awaiting fresh reading"
             )
         }
         let freshness: PresentationFreshness = window.isLastKnown
@@ -463,9 +510,6 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         let sharesTheFigureState = failureReasonText == nil && window.isLastKnown == figureIsLastKnown
         return FableQuotaDetail(
             remaining: remaining,
-            resetCaption: window.isLastKnown ? String(localized: "Reset unverified")
-                : MetricFormatter.reset(window.resetsAt).map { String(localized: "Resets \($0)") }
-                    ?? String(localized: "Reset unavailable"),
             freshness: freshness,
             isLastKnown: window.isLastKnown,
             statusText: failureReasonText ?? (hasSafeClaudeFallbackReason ? nil : Self.fableStatus(freshness)),
@@ -482,7 +526,8 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
     private static func fableStatus(_ freshness: PresentationFreshness) -> String? {
         switch freshness {
         case .fresh, .unavailable: return nil
-        case .stale: return String(localized: "Stale")
+        // A stale quota is "Last known" (see `FableQuotaDetail.compactStatusText`), not a warning.
+        case .stale: return nil
         case .requiresAuthentication: return String(localized: "Authentication required")
         case .error: return String(localized: "Error")
         }

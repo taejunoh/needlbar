@@ -173,13 +173,13 @@ struct SettingsQuotaFigureTests {
 
         let row = try dashboardRow(snapshot, at: now)
         #expect(row.compactQuotaValue == "30%")
-        #expect(row.compactQuotaLabel == "Last known")
+        #expect(row.rowCaption.hasPrefix("Last known"))
         #expect(row.quotaIsLastKnown)
         #expect(row.quotaLastKnownRemaining == "30%")
         #expect(row.quotaSourceText == "Claude usage")
         #expect(row.quotaObservationLabel == "Last checked")
         #expect(row.quotaLastCheckedText == text(checkedAt))
-        #expect(row.statusText == nil)
+        #expect(row.mark == nil)
         #expect(row.quotaFailureReasonText == nil)
         #expect(row.quotaAwaitingText == nil)
 

@@ -34,7 +34,7 @@ struct ClaudeAutomaticChecksDashboardTests {
             let row = try #require(Self.claudeRow(Self.presentation(
                 ClaudeCheckNowActionTests.combined(Self.neverChecked()), off: true, metric: metric)))
             #expect(row.automaticChecksPrompt?.caption == "Automatic checks are off.")
-            #expect(row.statusText == nil, "no orange status")
+            #expect(row.mark == nil, "no orange status")
             #expect(row.quotaFailureReasonText == nil, "no Could not update")
             #expect(row.quotaStatus == .unavailable, "no error state")
             #expect(row.compactQuotaValue == "—")
@@ -50,7 +50,7 @@ struct ClaudeAutomaticChecksDashboardTests {
         let on = try #require(Self.claudeRow(Self.presentation(ClaudeCheckNowActionTests.combined(failed), off: false)))
         #expect(off.quotaFailureReasonText == "Install Claude Code to see quota")
         #expect(off.quotaFailureReasonText == on.quotaFailureReasonText)
-        #expect(off.statusText == on.statusText)
+        #expect(off.mark == on.mark)
         #expect(off.automaticChecksPrompt == .turnOn, "the prompt stays beside the failure")
     }
 
@@ -60,8 +60,8 @@ struct ClaudeAutomaticChecksDashboardTests {
         let on = try #require(Self.claudeRow(Self.presentation(snapshot, off: false)))
         #expect(off.value == on.value)
         #expect(off.compactQuotaValue == on.compactQuotaValue)
-        #expect(off.compactQuotaLabel == on.compactQuotaLabel)
-        #expect(off.statusText == on.statusText)
+        #expect(off.rowCaption == on.rowCaption)
+        #expect(off.mark == on.mark)
         #expect(off.quotaIsLastKnown == on.quotaIsLastKnown)
         #expect(off.checkNowAction == .checkNow)
     }
