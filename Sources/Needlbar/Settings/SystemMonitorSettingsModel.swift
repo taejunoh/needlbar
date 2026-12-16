@@ -61,6 +61,16 @@ public final class SystemMonitorSettingsModel: ObservableObject {
         commit(next)
     }
 
+    /// Moves a module one step up (`-1`) or down (`+1`) in the saved order. Nothing happens at an
+    /// end, for a module that is not in the order or for an offset that leaves it. The keyboard
+    /// shortcut, the context menu and the VoiceOver actions all call this.
+    public func moveModule(_ module: MonitorModuleID, by offset: Int) {
+        guard let order = Self.moved(module, by: offset, in: value.order) else { return }
+        var next = value
+        next.order = order
+        commit(next)
+    }
+
     public func setPublicIPEnabled(_ enabled: Bool) {
         var next = value
         next.publicIPEnabled = enabled
@@ -113,6 +123,14 @@ public final class SystemMonitorSettingsModel: ObservableObject {
         commit(next)
     }
 
+    /// Moves a provider one step up (`-1`) or down (`+1`) in `aiOrder`; see `moveModule(_:by:)`.
+    public func moveAIProvider(_ provider: ProviderID, by offset: Int) {
+        guard let order = Self.moved(provider, by: offset, in: value.aiOrder) else { return }
+        var next = value
+        next.aiOrder = order
+        commit(next)
+    }
+
     public func moveAIProviders(from offsets: IndexSet, to destination: Int) {
         var next = value
         next.aiOrder.move(fromOffsets: offsets, toOffset: destination)
@@ -124,6 +142,17 @@ public final class SystemMonitorSettingsModel: ObservableObject {
 
     public func refresh() {
         value = configuration.systemMonitor
+    }
+
+    /// `items` with `item` moved by `offset` places, or nil when it would not move.
+    private static func moved<Item: Equatable>(_ item: Item, by offset: Int, in items: [Item]) -> [Item]? {
+        guard offset != 0, let index = items.firstIndex(of: item), items.indices.contains(index + offset) else {
+            return nil
+        }
+        var next = items
+        next.remove(at: index)
+        next.insert(item, at: index + offset)
+        return next
     }
 
     private func commit(_ next: SystemMonitorConfiguration) {

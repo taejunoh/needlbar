@@ -91,6 +91,41 @@ final class AccessibilityHostedView {
         settle()
     }
 
+    /// The pasteboard types the hosted views accept as a drop target. SwiftUI registers them for
+    /// `dropDestination`; a view with none accepts no drop.
+    func registeredDragTypes() -> Set<NSPasteboard.PasteboardType> {
+        func collect(_ view: NSView) -> Set<NSPasteboard.PasteboardType> {
+            view.subviews.reduce(Set(view.registeredDraggedTypes)) { $0.union(collect($1)) }
+        }
+        return collect(host)
+    }
+
+    /// The names of the custom actions VoiceOver offers on the first element with this label
+    /// ("Move Up", "Move Down"), or an empty list when it has none.
+    func customActionNames(label: String) -> [String] {
+        guard let match = nodes.first(where: { $0.item.label == label && !customActions(of: $0.node).isEmpty }) else { return [] }
+        return customActions(of: match.node).map(\.name)
+    }
+
+    /// Performs the custom action as VoiceOver would, on the first element with this label that
+    /// offers it. False when there is none or the action reports it did nothing.
+    @discardableResult
+    func performCustomAction(_ name: String, label: String) -> Bool {
+        for candidate in nodes where candidate.item.label == label {
+            if let action = customActions(of: candidate.node).first(where: { $0.name == name }) {
+                let done = action.handler?() ?? false
+                settle()
+                return done
+            }
+        }
+        return false
+    }
+
+    private func customActions(of node: NSObject) -> [NSAccessibilityCustomAction] {
+        guard node.responds(to: NSSelectorFromString("accessibilityCustomActions")) else { return [] }
+        return (node.value(forKey: "accessibilityCustomActions") as? [NSAccessibilityCustomAction]) ?? []
+    }
+
     /// The accessibility frame (screen coordinates) of the first element with this role and label.
     func frame(role: String, label: String) -> NSRect? {
         guard let match = nodes.first(where: { $0.item.role == role && $0.item.label == label }) else { return nil }
@@ -189,7 +224,10 @@ final class AccessibilityHostedView {
         let label = (read("accessibilityLabel") as? String) ?? ""
         // A switch or check box reports its state as a number.
         let raw = read("accessibilityValue")
-        let value = (raw as? String) ?? (raw as? NSNumber)?.stringValue ?? ""
+        // An element that is not a control keeps the words of `accessibilityValue(_:)` as its value
+        // description (a row's position, a label-and-value row's value).
+        let value = (raw as? String) ?? (raw as? NSNumber)?.stringValue
+            ?? (read("accessibilityValueDescription") as? String) ?? ""
         let help = (read("accessibilityHelp") as? String) ?? ""
         if !(node is NSView) { items.append((Item(role: role, label: label, value: value, help: help), node)) }
         for child in (read("accessibilityChildren") as? [Any]) ?? [] {

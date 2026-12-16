@@ -1,6 +1,4 @@
-import AppKit
 import Foundation
-import SwiftUI
 import Testing
 @testable import NeedlbarApp
 @testable import NeedlbarCore
@@ -147,106 +145,46 @@ struct SettingsNetworkInformationTests {
         #expect(presentation.value.publicIPAddress == "198.51.100.10")
     }
 
-    @Test func staleDatesFormatAsLastKnownAndRatesUseBinaryUnits() {
+    @Test func trafficSampledTextIsTheTimeLastKnownOrUnavailable() {
         let successfulAt = Date(timeIntervalSince1970: 1_790_668_800)
-        let dateText = SettingsNetworkInformationView.trafficTimeText(
-            status: .stale(lastSuccessfulAt: successfulAt)
-        )
-        #expect(dateText.hasPrefix("Last known traffic · "))
-        #expect(dateText.contains(successfulAt.formatted(date: .complete, time: .shortened)))
-        #expect(SettingsNetworkInformationView.trafficTimeText(status: .fresh(capturedAt: successfulAt))
-            == "Traffic sampled · \(successfulAt.formatted(date: .complete, time: .shortened))")
-        #expect(SettingsNetworkInformationView.rateAccessibilityText(title: "Download", value: 1_048_576,
-            status: .stale(lastSuccessfulAt: successfulAt)) == "Last known Download 1048576 bytes per second, 1 MiB/s")
-        #expect(SettingsNetworkInformationView.rateText(0) == "0 B/s")
-        #expect(SettingsNetworkInformationView.rateText(1_048_576) == "1 MiB/s")
-        #expect(SettingsNetworkInformationView.rateText(nil) == "—")
+        let time = successfulAt.formatted(date: .abbreviated, time: .shortened)
+        func text(_ availability: MetricAvailability?, download: UInt64? = 1) -> String {
+            SettingsNetworkInformationPresentation(snapshot: Self.snapshot(
+                download: download, upload: nil, availability: availability)).value.trafficSampledText
+        }
+        #expect(text(.fresh(capturedAt: successfulAt)) == time)
+        #expect(text(.stale(lastSuccessfulAt: successfulAt)) == "Last known · \(time)")
+        #expect(text(.unavailable(code: "networkUnavailable")) == "Unavailable")
+        #expect(text(nil) == "Unavailable")
+        #expect(text(.fresh(capturedAt: successfulAt), download: nil) == "Unavailable", "no rate, no traffic time")
     }
 
-    @Test func ipVisibilityRequiresDashboardAndIndependentOption() {
-        for tab in SettingsStudioTab.allCases {
-            for localEnabled in [false, true] {
-                for publicEnabled in [false, true] {
-                    let visibility = SettingsNetworkIPVisibility(tab: tab,
-                        localEnabled: localEnabled, publicEnabled: publicEnabled)
-                    #expect(visibility.showsLocalIP == (tab == .dashboard && localEnabled))
-                    #expect(visibility.showsPublicIP == (tab == .dashboard && publicEnabled))
-                }
-            }
-        }
+    @Test func eachIPSwitchChangesOnlyItself() throws {
+        let name = "SettingsNetworkInformation.ip.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let configuration = ModuleConfiguration(defaults: defaults)
+        let model = SystemMonitorSettingsModel(configuration: configuration)
+        #expect(!configuration.systemMonitor.localIPEnabled && !configuration.systemMonitor.publicIPEnabled)
+        model.setPublicIPEnabled(true)
+        #expect(!configuration.systemMonitor.localIPEnabled && configuration.systemMonitor.publicIPEnabled)
+        model.setLocalIPEnabled(true)
+        #expect(configuration.systemMonitor.localIPEnabled && configuration.systemMonitor.publicIPEnabled)
+        model.setPublicIPEnabled(false)
+        #expect(configuration.systemMonitor.localIPEnabled && !configuration.systemMonitor.publicIPEnabled)
+        model.setLocalIPEnabled(false)
+        #expect(!configuration.systemMonitor.localIPEnabled && !configuration.systemMonitor.publicIPEnabled)
+    }
 
-        let visibility = SettingsNetworkIPVisibility(tab: .dashboard,
-            localEnabled: false, publicEnabled: true)
-        #expect(!visibility.showsLocalIP)
-        #expect(visibility.showsPublicIP)
-
+    @Test func addressesStayInThePresentationForTheDashboardAndNotInSystemInfo() {
         let retained = SettingsNetworkInformationPresentation(snapshot: Self.snapshot(download: 0, upload: nil,
             availability: .fresh(capturedAt: Date(timeIntervalSince1970: 1_790_755_200)),
             local: ["192.0.2.10"], publicIP: "198.51.100.10"))
-        let bothOn = SettingsNetworkIPVisibility(tab: .dashboard, localEnabled: true, publicEnabled: true)
-        let bothOff = SettingsNetworkIPVisibility(tab: .dashboard, localEnabled: false, publicEnabled: false)
-        #expect(bothOn.showsLocalIP && bothOn.showsPublicIP)
-        #expect(!bothOff.showsLocalIP && !bothOff.showsPublicIP)
         #expect(retained.value.localIPAddresses == ["192.0.2.10"])
         #expect(retained.value.publicIPAddress == "198.51.100.10")
-    }
-
-    @Test func attachedNetworkCardRendersLightDarkLongNamesIPv6AndUnavailableStates() throws {
-        let time = Date(timeIntervalSince1970: 1_790_755_200)
-        let longNames = (0..<16).map { "interface-\($0)-" + String(repeating: "x", count: 24) }
-        let fixtures: [(String, CGFloat, NSAppearance.Name, CombinedUsageSnapshot)] = [
-            ("light-normal", 677, .aqua, Self.snapshot(download: 1_048_576, upload: 131_072,
-                availability: .fresh(capturedAt: time), names: ["en0", "utun3"],
-                local: ["2001:db8:1234:5678:9abc:def0:1234:5678"], publicIP: "198.51.100.10")),
-            ("dark-minimum-long-names-ipv6", 477, .darkAqua, Self.snapshot(download: 1_048_576, upload: 0,
-                availability: .stale(lastSuccessfulAt: time), names: longNames,
-                local: ["2001:db8:1234:5678:9abc:def0:1234:5678"], publicIP: "2001:db8::1")),
-            ("unavailable", 477, .darkAqua, Self.snapshot(download: nil, upload: nil,
-                availability: .unavailable(code: "networkUnavailable"), names: nil)),
-        ]
-
-        for (name, width, appearance, snapshot) in fixtures {
-            let bitmap = try Self.render(snapshot: snapshot, width: width, appearance: appearance)
-            #expect(bitmap.pixelsWide == Int(width))
-            #expect(bitmap.pixelsHigh > 0)
-            let data = try #require(bitmap.representation(using: .png, properties: [:]))
-            let directory = URL(fileURLWithPath: "/tmp/needlbar-network-settings-review", isDirectory: true)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            try data.write(to: directory.appendingPathComponent("\(name).png"), options: .atomic)
-        }
-    }
-
-    @MainActor
-    private static func render(
-        snapshot: CombinedUsageSnapshot, width: CGFloat, appearance: NSAppearance.Name
-    ) throws -> NSBitmapImageRep {
-        _ = NSApplication.shared
-        let presentation = SettingsNetworkInformationPresentation(snapshot: snapshot)
-        let content = SettingsNetworkInformationView(presentation: presentation,
-            ipVisibility: SettingsNetworkIPVisibility(tab: .dashboard, localEnabled: true, publicEnabled: true))
-            .frame(width: width, alignment: .topLeading)
-            .background(Color(nsColor: .windowBackgroundColor))
-        let hosting = NSHostingView(rootView: content)
-        let frame = NSRect(x: 0, y: 0, width: width, height: hosting.fittingSize.height)
-        hosting.frame = frame
-        let nativeAppearance = try #require(NSAppearance(named: appearance))
-        hosting.appearance = nativeAppearance
-        let window = NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.appearance = nativeAppearance
-        window.contentView = hosting
-        window.makeKeyAndOrderFront(nil)
-        defer { window.close() }
-        for _ in 0..<6 {
-            window.display()
-            hosting.layoutSubtreeIfNeeded()
-            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
-        }
-        let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(width),
-            pixelsHigh: max(1, Int(frame.height.rounded(.up))), bitsPerSample: 8, samplesPerPixel: 4,
-            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
-        hosting.cacheDisplay(in: hosting.bounds, to: bitmap)
-        return bitmap
+        let group = SystemInfoContent.networkGroup(retained.value)
+        let everyText = group.rows.flatMap { [$0.label, $0.value ?? "", $0.note ?? ""] } + group.notes
+        #expect(!everyText.contains { $0.contains("192.0.2.10") || $0.contains("198.51.100.10") })
     }
 
     private static func snapshot(

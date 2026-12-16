@@ -2,44 +2,29 @@ import Combine
 import NeedlbarCore
 import SwiftUI
 
-/// The two display surfaces the layout and module pages edit. The "Alerts" tab is gone:
-/// alerts are one global switch on the Notifications page.
-enum SettingsStudioTab: String, CaseIterable, Identifiable {
-    case menuBar = "Menu bar", dashboard = "Dashboard"
-    var id: Self { self }
-    var surface: MonitorDisplaySurface {
-        switch self { case .menuBar: .menuBar; case .dashboard: .dashboard }
-    }
-}
-
-/// `.module` stays until the Menu Bar & Dashboard page and System Info replace the module pages.
+/// The pages of the Settings window: eight, as the sidebar lists them. There is no page per
+/// module: visibility lives in the Menu Bar & Dashboard page's lists and the hardware facts in
+/// System Info.
 enum SettingsStudioPage: Hashable {
-    case layout, module(MonitorModuleID), provider(ProviderID), notifications, data
+    case layout, provider(ProviderID), notifications, data, systemInfo
     /// The page's name: the sidebar row and the window title.
     var title: String {
         switch self {
         case .layout: "Menu Bar & Dashboard"
-        case let .module(id): id.title
         case let .provider(id): id.displayName
         case .notifications: "Notifications"
         case .data: "Data & Privacy"
-        }
-    }
-    /// The surface picker of the pages that still edit one surface at a time.
-    var tabs: [SettingsStudioTab] {
-        switch self {
-        case .layout, .module: SettingsStudioTab.allCases
-        case .provider, .notifications, .data: []
+        case .systemInfo: "System Info"
         }
     }
     /// The sidebar icon, or nil for a provider, which draws its brand icon.
     var systemImage: String? {
         switch self {
         case .layout: "rectangle.3.group"
-        case let .module(id): id.systemImage
         case .provider: nil
         case .notifications: "bell"
         case .data: "lock.shield"
+        case .systemInfo: "info.circle"
         }
     }
 }
@@ -52,17 +37,13 @@ struct SettingsSidebarSection: Identifiable {
 }
 
 extension SettingsStudioPage {
-    /// Every page, in the order the sidebar lists it. The five module pages sit under "System"
-    /// until the Menu Bar & Dashboard page and System Info replace them.
+    /// Every page, in the order the sidebar lists it.
     static var sidebarSections: [SettingsSidebarSection] {
         [
             SettingsSidebarSection(id: 0, title: nil, pages: [.layout]),
             SettingsSidebarSection(
-                id: 1, title: "System",
-                pages: MonitorModuleID.allCases.filter { $0 != .ai }.map(SettingsStudioPage.module)),
-            SettingsSidebarSection(
-                id: 2, title: "AI providers", pages: ProviderID.allCases.map(SettingsStudioPage.provider)),
-            SettingsSidebarSection(id: 3, title: nil, pages: [.notifications, .data]),
+                id: 1, title: "AI providers", pages: ProviderID.allCases.map(SettingsStudioPage.provider)),
+            SettingsSidebarSection(id: 2, title: nil, pages: [.notifications, .data, .systemInfo]),
         ]
     }
 
@@ -89,6 +70,10 @@ enum ProviderShownInText {
 }
 
 extension MonitorModuleID {
+    /// The name in the Menu Bar & Dashboard lists and in the preview caption: "AI", where `title`
+    /// says "AI usage".
+    var listTitle: String { self == .ai ? "AI" : title }
+
     var title: String {
         switch self {
         case .cpu: "CPU"

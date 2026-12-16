@@ -20,11 +20,14 @@ struct SettingsRAMInformationValue: Equatable {
     let successfulAt: Date?
     let status: SettingsRAMInformationStatus
 
-    var stateLabel: String {
+    /// The "Sampled" row of System Info; see `SettingsCPUInformationValue.sampledText`.
+    var sampledText: String {
         switch status {
-        case .fresh: "Sampled"
-        case .stale: "Last known"
-        case .unavailable: "Memory usage unavailable"
+        case .fresh, .stale:
+            guard let date = successfulAt else { return "—" }
+            let time = date.formatted(date: .abbreviated, time: .shortened)
+            return status.isStale ? "Last known · \(time)" : time
+        case .unavailable: return "Memory information is unavailable"
         }
     }
 }
@@ -76,5 +79,12 @@ public final class SettingsRAMInformationPresentation: ObservableObject {
             compressedBytes: bounded(memory.compressedBytes), wiredBytes: bounded(memory.wiredBytes),
             swapUsedBytes: memory.swapUsedBytes, usedPercent: percent, pressure: pressure,
             successfulAt: successfulAt, status: status)
+    }
+}
+
+extension SettingsRAMInformationStatus {
+    var isStale: Bool {
+        if case .stale = self { return true }
+        return false
     }
 }

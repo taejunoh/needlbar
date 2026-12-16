@@ -24,11 +24,14 @@ struct SettingsDiskInformationValue: Equatable {
     let successfulAt: Date?
     let status: SettingsDiskInformationStatus
 
-    var stateLabel: String {
+    /// The "Sampled" row of System Info; see `SettingsCPUInformationValue.sampledText`.
+    var sampledText: String {
         switch status {
-        case .fresh: "Sampled"
-        case .stale: "Last known"
-        case .unavailable: "Disk activity unavailable"
+        case .fresh, .stale:
+            guard let date = successfulAt else { return "—" }
+            let time = date.formatted(date: .abbreviated, time: .shortened)
+            return status.isStale ? "Last known · \(time)" : time
+        case .unavailable: return "Disk information is unavailable"
         }
     }
 }

@@ -19,6 +19,17 @@ struct SettingsNetworkInformationValue: Equatable {
     let metadataIsStale: Bool
     let localIPAddresses: [String]
     let publicIPAddress: String?
+
+    /// The "Traffic sampled" row of System Info: the time, "Last known · <time>" or a plain
+    /// "Unavailable". The time is the traffic's, not the public address lookup's.
+    var trafficSampledText: String {
+        switch status {
+        case let .fresh(capturedAt): capturedAt.formatted(date: .abbreviated, time: .shortened)
+        case let .stale(lastSuccessfulAt):
+            "Last known · \(lastSuccessfulAt.formatted(date: .abbreviated, time: .shortened))"
+        case .unavailable: "Unavailable"
+        }
+    }
 }
 
 @MainActor

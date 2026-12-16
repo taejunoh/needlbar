@@ -14,28 +14,31 @@ import Testing
 struct SettingsWindowLayoutTests {
     private static let detailWidth: CGFloat = 519
 
-    @Test func theSidebarListsEveryPageOnce() {
+    @Test func theSidebarListsEveryPageOnceAndNoModulePage() {
         let pages = SettingsStudioPage.sidebarPages
         #expect(Set(pages).count == pages.count)
         #expect(pages.first == .layout)
         let expected: Set<SettingsStudioPage> = Set(
-            [.layout, .notifications, .data]
-                + MonitorModuleID.allCases.filter { $0 != .ai }.map(SettingsStudioPage.module)
-                + ProviderID.allCases.map(SettingsStudioPage.provider))
+            [.layout, .notifications, .data, .systemInfo] + ProviderID.allCases.map(SettingsStudioPage.provider))
         #expect(Set(pages) == expected)
-        #expect(SettingsStudioPage.sidebarSections.compactMap(\.title) == ["System", "AI providers"])
+        #expect(SettingsStudioPage.sidebarSections.compactMap(\.title) == ["AI providers"])
         #expect(ProviderID.allCases.map(\.displayName) == ["Claude", "Codex", "Grok", "Gemini"])
+        // Eight pages, in the order of the spec; the CPU, RAM, Disk, Network and Battery pages are gone.
+        #expect(pages.map(\.title) == [
+            "Menu Bar & Dashboard", "Claude", "Codex", "Grok", "Gemini", "Notifications", "Data & Privacy", "System Info",
+        ])
+        for module in ["CPU", "RAM", "Disk", "Network", "Battery"] {
+            #expect(!pages.map(\.title).contains(module))
+        }
+        #expect(SettingsStudioPage.systemInfo.systemImage == "info.circle")
+        #expect(SettingsStudioPage.layout.systemImage == "rectangle.3.group")
     }
 
     /// One text each page must show, whichever state it is in. A blank page has none of them.
-    static func knownText(for page: SettingsStudioPage, tab: SettingsStudioTab) -> String {
+    static func knownText(for page: SettingsStudioPage) -> String {
         switch page {
-        case .layout: "Use compact defaults for this surface"
-        case .module(.cpu): "CPU information"
-        case .module(.memory): "RAM information"
-        case .module(.disk): "Disk information"
-        case .module(.network): "Network information"
-        case .module: tab == .menuBar ? "Show in menu bar" : "Show in dashboard"
+        case .layout: "Show local IP addresses"
+        case .systemInfo: "System volume (/)"
         case .provider: "Shown in"
         case .notifications: "Quota threshold alerts"
         case .data: "Export snapshot…"
@@ -51,34 +54,34 @@ struct SettingsWindowLayoutTests {
     @Test func settingsStateMatrixDrawsEveryPageInBothAppearancesAndWindowHeights() throws {
         let fixture = try Self.fixture()
         defer { fixture.cleanup() }
-        let states = Self.states
+        let pages = SettingsStudioPage.sidebarPages
         for height in [SettingsWindowMetrics.defaultHeight, SettingsWindowMetrics.minimumHeight] {
             for appearance in [NSAppearance.Name.aqua, .darkAqua] {
-                for (page, tab, label) in states {
-                    let content = fixture.settings.settingsWindowContent(page: .constant(page), tab: .constant(tab))
+                for page in pages {
+                    let content = fixture.settings.settingsWindowContent(page: .constant(page))
                     let bitmap = try SettingsRendering.bitmap(
                         content, size: NSSize(width: SettingsWindowMetrics.contentWidth, height: height),
                         appearance: appearance)
                     // The page area only: the sidebar is in the picture and is never blank.
                     let share = SettingsRendering.inkShare(bitmap, in: Self.pageArea(height: height))
-                    #expect(share > 0.001, "\(label) \(Int(height)) \(appearance.rawValue): ink \(share)")
+                    #expect(share > 0.001, "\(page.title) \(Int(height)) \(appearance.rawValue): ink \(share)")
                 }
             }
         }
-        // The known text of each page, in each state, in the accessibility tree of the same view.
-        for (page, tab, label) in states {
-            let content = fixture.settings.settingsWindowContent(page: .constant(page), tab: .constant(tab))
+        // The known text of each page, in the accessibility tree of the same view.
+        for page in pages {
+            let content = fixture.settings.settingsWindowContent(page: .constant(page))
                 .frame(width: SettingsWindowMetrics.contentWidth, height: 900)
-            let expected = Self.knownText(for: page, tab: tab)
+            let expected = Self.knownText(for: page)
             try AccessibilityHostedView(content, width: SettingsWindowMetrics.contentWidth) { hosted in
                 #expect(hosted.items.contains { $0.label == expected || $0.value == expected },
-                        "\(label) shows \"\(expected)\": \(hosted.items)")
+                        "\(page.title) shows \"\(expected)\": \(hosted.items)")
             }
         }
-        #expect(states.count == 18)
+        #expect(pages.count == 8)
     }
 
-    @Test func layoutAndModulePagesDrawWithMissingAndLongData() throws {
+    @Test func layoutAndSystemInfoPagesDrawWithMissingAndLongData() throws {
         let normal = try Self.fixture()
         defer { normal.cleanup() }
         let missing = try Self.fixture(snapshot: nil)
@@ -88,35 +91,30 @@ struct SettingsWindowLayoutTests {
         let width = SettingsWindowMetrics.contentWidth - SettingsWindowMetrics.sidebarWidth - 1
         func bottom(_ fixture: Fixture, _ page: SettingsStudioPage) throws -> CGFloat {
             var result: CGFloat = 0
-            let content = fixture.settings.settingsDetailContent(page: page, tab: .constant(.dashboard)).frame(height: 3000)
+            let content = fixture.settings.settingsDetailContent(page: page).frame(height: 3000)
             try AccessibilityHostedView(content, width: width) { result = $0.contentBottom() }
             return result
         }
-        for module in [MonitorModuleID.cpu, .memory, .disk, .network] {
-            let page = SettingsStudioPage.module(module)
-            let expected = Self.knownText(for: page, tab: .dashboard)
+        for page in [SettingsStudioPage.systemInfo, .layout] {
+            let expected = Self.knownText(for: page)
             for fixture in [normal, missing, long] {
-                let content = fixture.settings.settingsDetailContent(page: page, tab: .constant(.dashboard))
-                    .frame(height: 3000)
+                let content = fixture.settings.settingsDetailContent(page: page).frame(height: 3000)
                 try AccessibilityHostedView(content, width: width) { hosted in
-                    #expect(hosted.items.contains { $0.label == expected || $0.value == expected }, "\(module) \(hosted.items)")
+                    #expect(hosted.items.contains { $0.label == expected || $0.value == expected }, "\(page.title) \(hosted.items)")
                 }
                 for appearance in [NSAppearance.Name.aqua, .darkAqua] {
                     let bitmap = try SettingsRendering.bitmap(
-                        fixture.settings.settingsDetailContent(page: page, tab: .constant(.dashboard)),
+                        fixture.settings.settingsDetailContent(page: page),
                         size: NSSize(width: width, height: 800), appearance: appearance)
                     #expect(SettingsRendering.inkShare(bitmap, in: NSRect(x: 0, y: 0, width: width, height: 800)) > 0.0005,
-                            "\(module) \(appearance.rawValue)")
+                            "\(page.title) \(appearance.rawValue)")
                 }
             }
-            // Long names wrap, so a page with long data is taller than the same page with ordinary data.
-            if module != .memory {
-                let ordinary = try bottom(normal, page), tall = try bottom(long, page)
-                #expect(tall > ordinary, "\(module): long \(tall) vs ordinary \(ordinary)")
-                #expect(tall > 350, "\(module): \(tall)")
-            }
         }
-        // The layout page holds both order lists: tall, whatever the data.
+        // Long names wrap, so System Info with long data is taller than with ordinary data.
+        let ordinary = try bottom(normal, .systemInfo), tall = try bottom(long, .systemInfo)
+        #expect(tall > ordinary, "System Info: long \(tall) vs ordinary \(ordinary)")
+        // The layout page holds both order lists and the network group: tall, whatever the data.
         let layoutBottom = try bottom(normal, .layout)
         #expect(layoutBottom > 560, "layout page: \(layoutBottom)")
     }
@@ -141,18 +139,6 @@ struct SettingsWindowLayoutTests {
             #expect(hosted.staticTexts.contains("Could not export snapshot."), "\(hosted.staticTexts)")
             #expect(!hosted.staticTexts.contains("Exported"))
         }
-    }
-
-    private static var states: [(SettingsStudioPage, SettingsStudioTab, String)] {
-        var result: [(SettingsStudioPage, SettingsStudioTab, String)] = []
-        for page in SettingsStudioPage.sidebarPages {
-            if page.tabs.isEmpty {
-                result.append((page, .menuBar, page.title))
-            } else {
-                for tab in page.tabs { result.append((page, tab, "\(page.title) · \(tab.rawValue)")) }
-            }
-        }
-        return result
     }
 
     private struct Fixture {
