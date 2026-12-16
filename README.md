@@ -24,14 +24,14 @@ brew install --cask taejunoh/tap/needlbar
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/dashboard-ai-dark.png" />
-  <img src="docs/images/readme/dashboard-ai-light.png" alt="Needlbar dashboard with 72% of Claude quota and 61% of Codex quota remaining, today's Gemini tokens, CPU, RAM, disk and network" width="312" />
+  <img src="docs/images/readme/dashboard-ai-light.png" alt="Needlbar dashboard with 72% of Claude quota and 14% of Codex quota remaining, Codex marked Low, then CPU, RAM, disk, network and battery" width="320" />
 </picture>
 
-*The dashboard with AI usage first, drawn with sample data. You choose the modules and their order.*
+*The dashboard with AI quota first, drawn with sample data. You choose which modules show and the order of the system ones.*
 
 </div>
 
-## In the menu bar and on your desktop
+## In the menu bar, on your desktop and in Settings
 
 <div align="center">
 
@@ -48,6 +48,13 @@ brew install --cask taejunoh/tap/needlbar
 </picture>
 
 *The widget keeps Claude and Codex quota on the desktop, and marks a quota Low under 20% and Critical under 10%. Both images use sample data.*
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/settings-dark.png" />
+  <img src="docs/images/readme/settings-light.png" alt="Needlbar Settings: a sidebar, a menu bar preview, and checkboxes that show each module in the menu bar and the dashboard" width="560" />
+</picture>
+
+*Settings has a sidebar. On **Menu Bar & Dashboard** you choose where each module shows and drag it into order. The image uses sample data.*
 
 </div>
 
@@ -105,6 +112,33 @@ To install the public v0.3.17 release:
 Protected tagless validation is historical/pre-release evidence only and is not a public download.
 
 Native signed macOS 14 arm64 Widget Gallery/App Group and notification-permission acceptance still require external evidence; the local macOS 26 build is not that acceptance.
+
+## New in v0.3.18
+
+- **A rebuilt dashboard.** AI quota is always at the top, above the system modules. Claude and Codex
+  each show a large figure and a bar with the time until the limit resets (a Claude reading also shows
+  its age), and the name is marked **Low** under 20% and **Critical** under 10%. Claude's **Quota
+  details** lists its other limits ("Weekly 81% · resets in 4d"). CPU, RAM, Disk, Network and Battery
+  take one compact row each, with bars and small graphs in place of the rings. See
+  [System monitor](#system-monitor-v030).
+- **One blue, and colour for warnings.** Bars and graphs use one fixed blue, not the system accent.
+  Orange and red appear only for warnings. See [the brand page](docs/brand.md).
+- **Panel fixes.** The dashboard has a proper shadow and rounded corners, tooltips show (hover RAM or
+  Disk for the amount used), the labels beside the disclosure arrows are clickable, and its buttons
+  are blue. Battery health appears on Macs where macOS keeps the capacity in a different place.
+- **A new Settings window.** A sidebar of eight pages; the window is smaller, opens where you left it
+  and closes with ⌘W. **Menu Bar & Dashboard** has a checkbox for the menu bar and one for the
+  dashboard beside each module and AI provider, a preview of the menu bar, and the switches for local
+  and public IP addresses. See [Settings](#settings-v030).
+- **Reordering.** Drag a row, or select it and press ⌥⌘↑ or ⌥⌘↓. The context menu has **Move Up** and
+  **Move Down**. These replace the up and down buttons.
+- **System Info** replaces the five module pages. It lists facts about your Mac, such as the
+  processor, memory and disk size. Live figures are on the dashboard.
+- **Menu bar.** With more than three modules on, AI usage keeps its place when a provider is shown
+  there. Hover over the item to see what is not shown.
+- **Widget.** A last-known reading says "Last known" with its time and keeps its Low or Critical mark
+  while dimmed, and Claude's Fable percent dims with it. Costs of $1,000 or more have a comma. With no
+  reading at all the widget says "Nothing to show yet".
 
 ## New in v0.3.17
 
@@ -174,28 +208,14 @@ sections linked below.
 
 ### SYSTEM Settings information (v0.3.7)
 
-The v0.3.7 release adds read-only information cards for CPU hardware and live
-utilization; RAM Used, Available, Total, Compressed, Wired, Swap, and OS pressure;
-root-volume Disk capacity and backing-device read/write I/O; and aggregate
-Network rates with reported interface names. RAM categories can overlap,
-Disk I/O is backing-device activity, and interface names do not identify
-individual contributions to aggregate Network traffic.
-
-The cards reuse the existing snapshot stream above controls on all three
-surface tabs, with successful sample times and explicit Last known or
-unavailable readings. Network's IP rows appear only on its Dashboard tab,
-independently gated by the existing local/public IP options. IP values retain
-the existing privacy boundaries. Provider authentication and quota refresh
-are unchanged, and no extra collector or timer is introduced. Native macOS 14
-arm64 acceptance remains pending external evidence.
+The v0.3.7 release added read-only information cards for CPU, RAM, Disk and Network to the module pages of Settings. v0.3.18 removed those pages. **System Info** now holds the facts about your Mac as label and value rows you can select and copy: the CPU model and cores; total, compressed and wired memory, swap and memory pressure; the system volume and its total size; and the network interface names macOS reports, with the time each was sampled. Live figures such as usage and transfer rates are on the dashboard, and the local and public IP switches are on **Menu Bar & Dashboard**. RAM categories can overlap, and interface names do not identify individual contributions to aggregate Network traffic. Provider authentication and quota refresh are unchanged, and no extra collector or timer is introduced.
+Native macOS 14 arm64 acceptance remains pending external evidence.
 
 ### Settings card spacing (v0.3.8)
 
 The v0.3.8 release gives provider, system information, and general
 Settings cards 24pt horizontal and 20pt vertical clearance through the shared
-card shell. It covers Claude, Codex, Cursor, CPU, RAM, Disk, Network, Layout,
-Notifications, and Data while preserving internal row spacing. Authentication,
-quota retrieval and refresh, collectors, and refresh timers are unchanged.
+card shell. The cards were removed in v0.3.18, when Settings became a sidebar window of grouped forms.
 
 ### Claude refresh reliability (v0.3.9)
 
@@ -382,15 +402,15 @@ runs `claude auth` and offers no sign-in button.
 
 ### Usage and quota monitoring
 
-Needlbar presents locally aggregated token usage and estimated cost together with provider quota windows and reset times. Overview combines today’s tokens and estimated cost, the most constrained eligible quota, a seven-day usage chart, provider status, and Settings. Provider views show today’s usage/cost, input/output/cache token detail, quota/reset information, freshness, and safe recovery states. Usage and quota are independent refresh streams; a failure in one does not replace a previously valid value with zero.
+Needlbar presents locally aggregated token usage and estimated cost together with provider quota windows and reset times. The dashboard shows the AI providers first. Claude and Codex show remaining quota as a figure and a bar with the time until it resets, and each provider can show usage, cost or connection status instead, as chosen on its Settings page. Rows also show freshness and safe recovery states. Usage and quota are independent refresh streams; a failure in one does not replace a previously valid value with zero.
 
 The last successful Claude and Codex quota reading is kept in a private local file and shown again after Needlbar restarts, with its original checked time, until a new reading arrives. Claude and Codex show it as **Last known**, and the widget shows it dimmed as **Last known** with its checked time, and then "Awaiting fresh reading" once the shown limit has reset. There is no maximum age. With automatic Claude checks off, the Claude value stays as last known until **Check now**. Earlier releases started with no quota value. See [docs/privacy.md](docs/privacy.md) for what the file holds.
 
-The menu bar, the Overview panel and the Claude row in Settings show one quota figure for each provider, the lowest limit that is still valid. While that figure is last known, the menu bar draws it dimmed, and its tooltip and VoiceOver label say so with the checked time, for example "Claude 64%, last known, checked 14:05". The panel row and Settings say **Last known** with the time, and the Codex row now does the same. A percent whose limit has reset since it was read is no longer shown: the figure moves to the next limit that is still valid, or to "—" when there is none, and the panel row and Settings say **Awaiting fresh reading**. A lower last-known limit is shown even beside a current higher one, because what remains can only fall until the reset. The widget is unchanged by this part (the 2026-11-30 change); see the widget paragraph above for how it shows a last-known reading.
+The menu bar, the dashboard and the Claude page in Settings show one quota figure for each provider, the lowest limit that is still valid. While that figure is last known, the menu bar draws it dimmed, and its tooltip and VoiceOver label say so with the checked time, for example "Claude 64%, last known, checked 14:05". The panel row and Settings say **Last known** with the time, and the Codex row now does the same. A percent whose limit has reset since it was read is no longer shown: the figure moves to the next limit that is still valid, or to "—" when there is none, and the panel row and Settings say **Awaiting fresh reading**. A lower last-known limit is shown even beside a current higher one, because what remains can only fall until the reset. The widget is unchanged by this part (the 2026-11-30 change); see the widget paragraph above for how it shows a last-known reading.
 
-The dashboard's Claude row is shorter while its metric is Remaining. With a current reading it has three lines: the figure, "Quota remaining" with the age of the reading (for example "Quota remaining · 12m ago", with the exact time as its tooltip) and the Fable percent at the right of the same line (for example "Fable 8%"), and the **Quota details** disclosure. **Check now**, a **View Claude usage** link and the optional Claude API **Check balance** link are inside **Quota details**, under the source, the checked time and Fable's reset. **Check now** is on the row instead while automatic checks are off (with "Automatic checks are off." and **Turn on**), after a check that failed, and when the row has no reading. While a check runs it reads **Checking…** and is disabled. After a check that failed, if no reading is current, the reason is on the row itself, under the caption, or in its place when there is no reading. A recovery step follows when there is one (Claude Code not found, could not be checked, or reported no plan usage). A reading that is only more than 20 minutes old does not bring it back, because opening the dashboard has already started a check. While the reading is not recent, or came from Claude Code's status line, the usage link is the **Usage** button beside the figure, as before, and is not repeated in the details. Fable takes a line of its own only when its state differs from the figure's (it carries a failure reason of its own, or only one of the two is last known) or when the caption is too long to share the line; in that last case its line shows only the percent, because the caption above already states the condition. A failed open of the usage page or the billing page shows its message under the link that failed. That layout change did not touch the Claude row for any other metric, the Codex and Cursor rows, Settings, the menu bar or the widget. Since v0.3.17, **Checking…** also appears in Settings and on the Claude row for every metric, and the Codex row shows sign-in progress.
+While its metric is Remaining, the dashboard's Claude row shows the figure, a bar and a caption with the window, the time until it resets and the age of the reading (for example "Session · resets in 3h · checked 12m ago", with the exact time as its tooltip). The Fable percent is at the right of the same line (for example "Fable 8%"), and the **Quota details** disclosure is below. **Quota details** lists the other windows with their own reset times (for example "Weekly 81% · resets in 4d"), then the source, the checked time and Fable's checked time. **Check now**, a **View Claude usage** link and the optional Claude API **Check balance** link are inside it. **Check now** is on the row instead while automatic checks are off (with "Automatic checks are off." and **Turn on**), after a check that failed, and when the row has no reading. While a check runs it reads **Checking…** and is disabled. After a check that failed, if no reading is current, the reason is on the row itself, under the caption, or in its place when there is no reading. A recovery step follows when there is one (Claude Code not found, could not be checked, or reported no plan usage). A reading that is only more than 20 minutes old does not bring it back, because opening the dashboard has already started a check. While the reading is not recent, or came from Claude Code's status line, the usage link is the **Usage** button on the row's action line, and is not repeated in the details. Fable takes a line of its own only when its state differs from the figure's (it carries a failure reason of its own, or only one of the two is last known) or when the caption is too long to share the line; in that last case its line shows only the percent, because the caption above already states the condition. A failed open of the usage page or the billing page shows its message under the link that failed. The earlier layout change did not touch the Claude row for any other metric, the Codex and Cursor rows, Settings, the menu bar or the widget; v0.3.18 redrew every row (see [System monitor](#system-monitor-v030)). Since v0.3.17, **Checking…** also appears in Settings and on the Claude row for every metric, and the Codex row shows sign-in progress.
 
-Settings is a native Module Studio for module and provider visibility, ordering, display metrics, and existing actions. Claude exposes an explicit **View Claude usage** link to its provider-owned usage page; Codex retains its provider-owned browser sign-in action (`codex login`). Needlbar does not implement a second OAuth flow. Cursor has no Needlbar credential or connection workflow.
+Settings is a native sidebar window, described under [Settings](#settings-v030), for module and provider visibility, ordering, display metrics, and existing actions. Claude exposes an explicit **View Claude usage** link to its provider-owned usage page; Codex retains its provider-owned browser sign-in action (`codex login`). Needlbar does not implement a second OAuth flow. Cursor has no Needlbar credential or connection workflow.
 
 ### Claude passive quota recovery
 
@@ -459,19 +479,12 @@ part of the public app artifact.
 
 ### System monitor (v0.3.0)
 
-The main dashboard combines enabled CPU, RAM, disk, network, battery, and AI usage in a compact, content-sized popover. It grows to fit enabled rows when screen space permits, scrolls only when needed, uses aligned high-contrast values, hides normal freshness noise, and keeps stale or failed states visible without changing the underlying metrics or provider actions.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/system-dashboard-dark.png" />
-  <img src="docs/images/system-dashboard.png" alt="Needlbar dashboard showing CPU, RAM, Disk, Network and Battery, remaining Claude and Codex quota, and today's Gemini tokens" width="312" />
-</picture>
-
-*Needlbar v0.3.17 dashboard, drawn with sample data. Which providers and modules it shows is configurable.*
+The dashboard shows AI quota first, then one compact row for each enabled system module (CPU, RAM, Disk, Network and Battery) in your saved order. It is 320 points wide, grows to fit its rows when screen space permits, and scrolls only when needed. It hides normal freshness noise and keeps stale or failed states visible without changing the underlying metrics or provider actions. v0.3.0 drew these modules as rings under section headers; v0.3.18 replaced them with the rows described here. The picture at the top of this page shows the dashboard.
 
 AI summaries default to remaining subscription quota (the most constrained
 available window), not token totals.
 
-The dashboard uses the OpenAI Blossom for Codex and the Cursor icon, with centered provider-title alignment. Earlier releases also used Anthropic's Claude logo; since 2026-11-30 Claude is shown with a generic speech-bubble symbol instead.
+The dashboard uses the OpenAI Blossom for Codex and the Cursor icon. Earlier releases also used Anthropic's Claude logo; since 2026-11-30 Claude is shown with a generic speech-bubble symbol instead.
 
 Saved metric selections are preserved;
 tokens and estimated cost remain selectable in Settings. An unavailable quota
@@ -489,12 +502,14 @@ percent as small text beside the big Claude number (see Widget and quota notific
 Missing Fable data is shown as unavailable rather than estimated from tokens or the
 overall weekly quota.
 
-The live dashboard can show all six sections when enabled, alongside usage
-gauges, per-core CPU bars, and recent disk/network trends. Configured
+The dashboard can show all six modules when enabled. CPU has per-core bars. RAM and Disk have a
+capacity bar, with the amount used as a tooltip; Disk and Network add a small graph of read and write or
+download and upload rates, and Battery shows its state and health. Low and Critical quota use orange and
+red; every bar and graph is otherwise one fixed blue, with a grey second series. Configured
 visibility controls which rows appear on each surface independently; the
 defaults keep CPU, RAM, and AI enabled. Module and provider order is shared
-between the menu bar and dashboard, while each provider's display metric is
-shared between those surfaces. Its fixed header and footer surround scrollable
+between the menu bar and dashboard, except that AI is always first on the dashboard, while each
+provider's display metric is shared between those surfaces. A fixed header and footer surround
 content sized for the current screen. Trends retain at most 60 samples in
 memory; no system-history database is created. Missing or stale readings are
 identified explicitly.
@@ -515,31 +530,19 @@ two-second timeout and at least a five-minute in-memory cache. IP values never
 enter exports, widgets, notifications, analytics, diagnostics, or provider
 requests.
 
-Settings independently controls menu-bar and dashboard visibility for each
-system module and for Claude, Codex, and Cursor. Module and provider ordering
+On **Menu Bar & Dashboard**, Settings independently controls menu-bar and dashboard visibility for each
+system module and for Claude, Codex, Grok and Gemini. Module and provider ordering
 is shared across both surfaces, and provider metrics remain shared as
 Remaining, Usage, Cost, or Connection. Existing provider refresh and
 browser-login ownership is unchanged.
 
 ### Settings (v0.3.0)
 
-Needlbar v0.3.0 uses a native, resizable Module Studio with sidebar pages
-for Menu bar & dashboard, CPU, RAM, Disk, Network, Battery, Claude, Codex,
-Cursor, Notifications, and Data & Privacy. System and provider pages expose a
-context-specific tab bar with Menu bar, Dashboard, and Alerts; Layout exposes only
-Menu bar and Dashboard, while Notifications and Data & Privacy remain
-non-surface-specific pages.
+Needlbar v0.3.0 introduced Settings as a resizable window with a sidebar page for each module and a Menu bar, Dashboard and Alerts tab bar. v0.3.18 replaced it with a smaller native window, 720 points wide, that opens where you left it. Its sidebar has eight pages: **Menu Bar & Dashboard**; Claude, Codex, Grok and Gemini under **AI providers**; **Notifications**; **Data & Privacy**; and **System Info**. The window's title is the selected page's name. The module pages, the tab bar and the Alerts tab (which only said that system threshold alerts are not available yet) are gone.
 
-The Layout page shows a passive, read-only preview of the current two-line
-menu-bar composition. It derives from the current snapshot and configuration;
-it does not refresh providers, collect system metrics, make network requests,
-start a timer, or persist separate preview state. Network retains the existing
-local/public IP controls; Claude retains its provider-owned usage link, Codex
-retains its provider-owned sign-in action; Cursor retains its Spending action; Data & Privacy retains snapshot
-export; and Notifications retains the existing global quota-alert preference.
+**Menu Bar & Dashboard** has a preview of the menu bar at the top, drawn by the menu bar's own renderer, with a caption such as "Showing CPU, RAM and AI. Not shown: Disk, Network, Battery." Under it, **Modules** lists the six modules in the saved order with a checkbox for the menu bar and one for the dashboard, **AI providers** does the same for the four providers, and **Network on the dashboard** has the local and public IP switches. Drag a row to reorder it, or select it and press ⌥⌘↑ or ⌥⌘↓; the context menu has **Move Up** and **Move Down**. **Use compact defaults** resets either surface. The preview derives from the current snapshot and configuration; it does not refresh providers, collect system metrics, make network requests, or start a timer.
 
-*The existing Settings image files predate Module Studio's sidebar layout and
-are not embedded here as current screenshots.*
+Each provider page has a **Value** pop-up (Remaining, Usage, Cost or Connection) and shows where the provider appears. Claude retains its provider-owned usage link, Codex its provider-owned sign-in action, and Cursor (shown as Grok) its Spending action; Data & Privacy retains snapshot export; and Notifications retains the existing global quota-alert preference.
 
 ### Local snapshot export
 
@@ -591,7 +594,7 @@ the automated local or CI test matrix.
 
 The feature is released and remains local-only; no analytics history is retained after the in-memory state is discarded.
 
-**Overview → Analytics…** opens a manual, on-demand view over the fixed closed 30-day interval ending at capture time. It uses only automatically observed local Claude, Codex, and Cursor workspaces and reports repository totals, provider/model breakdowns, local commit rows, optional local PR-number metadata, estimated cost, coverage, and **observed active AI-session time**.
+**Analytics…** in the dashboard footer opens a manual, on-demand view over the fixed closed 30-day interval ending at capture time. It uses only automatically observed local Claude, Codex, and Cursor workspaces and reports repository totals, provider/model breakdowns, local commit rows, optional local PR-number metadata, estimated cost, coverage, and **observed active AI-session time**.
 
 Observed active AI-session time is derived from local session timestamps. It is not human coding time, keyboard time, elapsed wall time, or a productivity measure. Commit association is deterministic local time-window metadata, not causal attribution or measured commit cost. Estimated cost is not an invoice or subscription charge. Missing evidence remains visible as partial coverage or Unattributed data rather than becoming zero.
 

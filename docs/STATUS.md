@@ -1,6 +1,34 @@
 # Needlbar Development Status
 
-## 2026-12-16 Redesign PR 5: Menu Bar & Dashboard page, System Info, module pages deleted (branch claude/redesign-layout-page, stacked on PR 4, not released)
+## 2026-12-16 v0.3.18 release preparation (not released)
+
+- **Version.** 0.3.18 build 21 in both Info.plist files, because build 20 is public.
+  `.github/workflows/release.yml` selects `docs/releases/v0.3.18.md`, and the release metadata
+  contract test is now `test_v0318_release_metadata_contract`; the v0.3.17 one runs on a fixture.
+- **Scope.** What merged since v0.3.17: the native panel behaviour (PR #100), the redesign tokens and
+  widget fixes (PR #102), the AI zone (PR #103), the system zone, header, footer and battery health
+  (PR #104), the panel fixes (PR #105), the Settings window and its provider, Notifications and Data
+  pages (PR #106), and the Menu Bar & Dashboard page with System Info (PR #107). PRs #96 to #99 and
+  #101 changed only documentation, images, release tooling or the funding file, not the app.
+- **Notes and docs.** The release notes are for upgraders from v0.3.17. The README has a **New in
+  v0.3.18** section, and its dashboard and Settings descriptions, `docs/brand.md` (colour inside the
+  app), `docs/architecture.md`, `docs/privacy.md` and the provider pages now describe the redesigned
+  surfaces. Download links and "publicly available" lines stay on v0.3.17 until the public-record change.
+- **Checked by hand** on the installed build `78c35f2`, macOS 27, light mode, 2026-12-16, by the
+  maintainer: the Settings window with its title beside the sidebar and a readable selection; a
+  physical drag of Disk onto CPU with the preview following; Esc during a drag; ⌥⌘↓ twice; ⌘W; and the
+  window position, height and module order after a relaunch.
+- **Still open** (the hand checks of the PR 5 entry that are not above, and the rest): a physical
+  drag in the AI providers list, and in both lists on macOS 14 and 15; a drop of text or a file from
+  another app; a click on a row's empty middle, ⌥⌘↑, and the keys with a checkbox focused; a real right
+  click on a row; the preview's place under the title strip with the page scrolled; System Info values
+  selecting and copying, with Pressure at warning and critical; the Settings sidebar and a scrolled
+  page under the title strip on macOS 14 and 15; VoiceOver (moving a row, the sidebar, the AI rows and
+  the system rows); Increase Contrast; always-visible scroll bars; the dashboard in light mode; and the
+  dashboard on macOS 14 and 15 by hand.
+- Nothing was tagged or released by this change.
+
+## 2026-12-16 Redesign PR 5: Menu Bar & Dashboard page, System Info, module pages deleted (merged, PR #107)
 
 Spec: `docs/superpowers/specs/2026-12-15-dashboard-redesign-design.md`, sections 6.3, 6.5 and 8.5. PRs 4 and 5 go out
 together as the Settings release. Eight pages now: Menu Bar & Dashboard; Claude, Codex, Grok, Gemini; Notifications;
@@ -89,7 +117,7 @@ Data & Privacy; System Info. `SettingsStudioPage` is `.layout`, `.provider`, `.n
   `SettingsNetworkInformationValue`). Their model-level tests are the rule tests of 8.5; remove the fields and those cases
   together when the spec says so.
 
-## 2026-12-16 Redesign PR 4: Settings window and its provider, Notifications and Data pages (branch claude/redesign-settings, from main with PRs 1 to 3, not released)
+## 2026-12-16 Redesign PR 4: Settings window and its provider, Notifications and Data pages (merged, PR #106)
 
 Spec: `docs/superpowers/specs/2026-12-15-dashboard-redesign-design.md`, section 8.4. PRs 4 and 5 go out together as
 the Settings release: until PR 5 the layout page and the five module pages are the old content inside the new window.
@@ -178,7 +206,7 @@ the Settings release: until PR 5 the layout page and the five module pages are t
   suites found no window owned by the test process. `make swift-test SWIFT_TEST_FILTER=NeedlbarTests` after both changes:
   828 tests in 69 suites passed.
 
-## 2026-12-16 Dashboard redesign: installed check and two panel fixes (branch claude/redesign-panel-fixes, not released)
+## 2026-12-16 Dashboard redesign: installed check and two panel fixes (merged, PR #105)
 
 PRs #102 to #104 are merged. A local build of `859faa0` replaced the app in `/Applications` (backup
 `needlbar-runtime/backups/pre-redesign-4143f73.qXD9Rs`).
@@ -195,7 +223,7 @@ the name. Two faults, both because the panel opens without activating the app:
 Tests: `make swift-test` passes (796 app tests). Still to check: both fixes on an installed build,
 light mode, Increase Contrast, always-visible scroll bars, VoiceOver, and the widget.
 
-## 2026-12-15 Redesign PR 3: system zone, header, footer, battery health (branch claude/redesign-system-zone, stacked on PR 2, not released)
+## 2026-12-15 Redesign PR 3: system zone, header, footer, battery health (merged, PR #104)
 
 Spec: `docs/superpowers/specs/2026-12-15-dashboard-redesign-design.md`, section 8.3. With PR 2 this
 completes the dashboard half of the redesign; PRs 1 to 3 go out together.
@@ -239,7 +267,7 @@ completes the dashboard half of the redesign; PRs 1 to 3 go out together.
   VoiceOver through the system rows; the click on "Additional addresses" (the AX press is tested, the 24 pt
   click area is not).
 
-## 2026-12-15 Redesign PR 2: AI zone, width 320 (branch claude/redesign-ai-zone, stacked on PR 1, not released)
+## 2026-12-15 Redesign PR 2: AI zone, width 320 (merged, PR #103)
 
 Spec: `docs/superpowers/specs/2026-12-15-dashboard-redesign-design.md`, section 8.2. Not shippable
 alone: the new rows sit above the old ring sections until PR 3.
@@ -293,7 +321,7 @@ alone: the new rows sit above the old ring sections until PR 3.
   relaunch showing last known without orange, automatic checks off, opening the dashboard with checks on
   (spinner, then the new figure), Quota details opening with the window following, VoiceOver through one row.
 
-## 2026-12-15 Redesign PR 1: tokens, colour rule, widget fixes (branch claude/redesign-tokens, not released)
+## 2026-12-15 Redesign PR 1: tokens, colour rule, widget fixes (merged, PR #102)
 
 Spec: `docs/superpowers/specs/2026-12-15-dashboard-redesign-design.md`, section 8.1. The layout
 does not change; rings, sections and order stay.
@@ -329,7 +357,7 @@ does not change; rings, sections and order stay.
   Contrast on and off, in light and dark; the widget after its process is stopped by PID
   (last-known Claude column dims Fable; a cost over $1,000 shows its comma).
 
-## 2026-12-15 Native panel behaviour (branch claude/panel-polish, not released)
+## 2026-12-15 Native panel behaviour (merged, PR #100)
 
 Spec: PR 2 section 2 of the 2026-12 UI review. Not released. A local build was
 installed and checked by hand on 2026-12-15; see the end of this entry.

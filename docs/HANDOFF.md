@@ -16,6 +16,12 @@ v0.3.10 to v0.3.14.
 This is a documentation handoff, not a new product approval or a claim of
 fresh installation/runtime verification.
 
+**In preparation (2026-12-16):** v0.3.18 build 21 is prepared and not released. The public release is
+still v0.3.17. It carries the native panel behaviour (PR #100) and the dashboard and Settings
+redesign (PRs #102 to #107). See the 2026-12-16 `docs/STATUS.md` entry for the version, the hand
+checks done on the installed build `78c35f2` and the ones still open. Next step: `docs/RELEASING.md`,
+step 2, once the preparation PR is merged.
+
 **Install location (2026-12-09):** the canonical local install is `/Applications/Needlbar.app`.
 It moved from `needlbar-runtime/latest/Needlbar.app` because Spotlight's Search Privacy list
 excludes `~/Developer`, so an app under it is not indexed and the widget plug-in is not found
