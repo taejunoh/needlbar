@@ -316,7 +316,7 @@ struct SettingsMenuBarDashboardPageTests {
         let fixture = try Defaults()
         defer { fixture.cleanup() }
         try hosted(fixture.model) { hosted in
-            let frames = ["CPU", "RAM", "Disk", "Network"].compactMap { hosted.frame(role: "AXGroup", label: $0) }
+            let frames = ["CPU", "RAM", "Disk", "Network"].compactMap { hosted.frame(label: $0, valueSuffix: " of 6") }
             #expect(frames.count == 4)
             // Rows follow each other: the pitch is the row height and its separator.
             let tops = frames.map { hosted.viewRect(forAccessibilityFrame: $0).minY }.sorted()
@@ -437,8 +437,14 @@ struct SettingsMenuBarDashboardPageTests {
         try AccessibilityHostedView(fixture.settings.hostedPage(.layout, height: 1400), width: SettingsWindowMetrics.contentWidth) { hosted in
             let labels = hosted.items.map(\.label)
             #expect(labels.contains("Menu bar preview"), "\(labels)")
-            // The pull-down is named by its title, which the tree does not carry as a label.
-            #expect(hosted.items.filter { $0.role == "AXMenuButton" }.count == 1, "\(hosted.items)")
+            // The pull-down is found by its words, in its label, title or value, not by one role: a
+            // pull-down is reported as a menu button, a pop-up button or a button, by system.
+            let pullDowns = hosted.items.filter {
+                [$0.label, $0.title, $0.value].contains("Use compact defaults")
+            }
+            let found = hosted.items.map { "\($0.role)|\($0.label)|\($0.title)|\($0.value)" }
+            #expect(pullDowns.count == 1, "\(found)")
+            #expect(["AXMenuButton", "AXPopUpButton", "AXButton"].contains(pullDowns.first?.role ?? ""), "\(found)")
             // The old controls are gone: the surface picker, the up and down buttons, the card.
             #expect(!labels.contains("Settings surface"))
             #expect(!labels.contains { $0.hasPrefix("Move ") && $0.hasSuffix(" up") })

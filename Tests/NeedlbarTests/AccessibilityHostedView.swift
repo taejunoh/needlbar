@@ -14,7 +14,9 @@ final class AccessibilityHostedView {
         var value = ""
         /// The accessibility help (AXHelp), which is where a hint is spoken from.
         var help = ""
-        var description: String { "\(role)|\(label)" }
+        /// The accessibility title (AXTitle): where a pull-down button keeps its words on some systems.
+        var title = ""
+        var description: String { "\(role)|\(label)|\(title)" }
     }
 
     private let host: NSView
@@ -132,6 +134,14 @@ final class AccessibilityHostedView {
         return (match.node.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue
     }
 
+    /// The accessibility frame (screen coordinates) of the first element with this label whose value
+    /// ends with `valueSuffix`, whatever its role: a list row is an element of no particular role
+    /// that carries its name, its place ("3 of 6") and the move actions.
+    func frame(label: String, valueSuffix: String) -> NSRect? {
+        guard let match = nodes.first(where: { $0.item.label == label && $0.item.value.hasSuffix(valueSuffix) }) else { return nil }
+        return (match.node.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue
+    }
+
     /// The accessibility frame (screen coordinates) of the first element with this role whose value
     /// is `value`: a plain `Text` carries its words there, with an empty label.
     func frame(role: String, value: String) -> NSRect? {
@@ -229,7 +239,9 @@ final class AccessibilityHostedView {
         let value = (raw as? String) ?? (raw as? NSNumber)?.stringValue
             ?? (read("accessibilityValueDescription") as? String) ?? ""
         let help = (read("accessibilityHelp") as? String) ?? ""
-        if !(node is NSView) { items.append((Item(role: role, label: label, value: value, help: help), node)) }
+        // A pull-down button's title comes back as an attributed string.
+        let title = (read("accessibilityTitle") as? String) ?? (read("accessibilityTitle") as? NSAttributedString)?.string ?? ""
+        if !(node is NSView) { items.append((Item(role: role, label: label, value: value, help: help, title: title), node)) }
         for child in (read("accessibilityChildren") as? [Any]) ?? [] {
             walk(child, into: &items, depth: depth + 1)
         }

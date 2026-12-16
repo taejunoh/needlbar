@@ -169,13 +169,23 @@ final class SettingsOffscreenHost {
         return found
     }
 
+    /// Whether a control is a switch: an `NSSwitch`, or one that says so to accessibility. macOS 14
+    /// reports a switch as a check box with the switch subrole; a later system may report it with
+    /// the switch as its role, so both are taken.
+    static func isSwitch(_ control: NSControl) -> Bool {
+        if control is NSSwitch { return true }
+        let role = control.accessibilityRole()?.rawValue
+        let subrole = control.accessibilitySubrole()?.rawValue
+        return role == "AXSwitch" || subrole == "AXSwitch"
+    }
+
     /// The switch control (an `NSControl`) whose frame holds the centre of the control with this label.
     func switchControl(_ label: String) -> NSControl? {
         guard let frame = controlFrame(label) else { return nil }
         let centre = NSPoint(x: frame.midX, y: frame.midY)
         var found: NSControl?
         func walk(_ view: NSView) {
-            if let control = view as? NSControl, String(describing: type(of: control)).contains("Switch"),
+            if let control = view as? NSControl, Self.isSwitch(control),
                control.convert(control.bounds, to: nil).contains(centre) { found = control }
             for subview in view.subviews { walk(subview) }
         }
@@ -277,6 +287,17 @@ final class SettingsOffscreenHost {
         return board
     }
 
+    /// A pasteboard with the file URL of a new, empty file with this name, as a file dragged in from
+    /// Finder would have. The file is in the host's own temporary folder, which is removed with it.
+    func pasteboard(fileNamed name: String) throws -> NSPasteboard {
+        let url = root.appendingPathComponent(name)
+        try Data().write(to: url)
+        let board = NSPasteboard(name: .init("SettingsOffscreenHost.\(UUID().uuidString)"))
+        board.clearContents()
+        board.writeObjects([url as NSURL])
+        return board
+    }
+
     /// The pasteboard of a dragged row: the marker item and nothing else, on a private board.
     func markerPasteboard() -> NSPasteboard {
         pasteboard(type: SettingsDragPayload.markerType.identifier, data: "")
@@ -337,6 +358,44 @@ final class SettingsOffscreenHost {
         target.concludeDragOperation(info)
         settle(0.6)
         return DropResult(accepted: true, performed: performed)
+    }
+
+    /// A drag held over a point, as AppKit sends it: entered once, then updated as often as the
+    /// test says, and never dropped.
+    @MainActor
+    final class Hold {
+        private let target: NSView
+        private let info: FakeDragInfo
+        fileprivate init(target: NSView, info: FakeDragInfo) { self.target = target; self.info = info }
+        /// One `draggingUpdated`: the operation it answers.
+        @discardableResult func update() -> NSDragOperation { target.draggingUpdated(info) }
+        func end() { target.draggingExited(info) }
+    }
+
+    /// Enters a drag of `board` at `point` and keeps it there, or nil when no view takes drops at the point.
+    func hold(_ board: NSPasteboard, at point: NSPoint) -> Hold? {
+        sequence += 1
+        guard let target = dropTarget(at: point) else { return nil }
+        let info = FakeDragInfo(window: window, at: point, pasteboard: board, sequence: sequence)
+        _ = target.draggingEntered(info)
+        settle(0.2)
+        return Hold(target: target, info: info)
+    }
+
+    /// Whether the picture `other` differs from `plain` over the row with this name, which is what
+    /// the drop highlight, or the focus outline, does to it. Both pictures are of the window at scale 1.
+    func rowDiffers(_ plain: NSBitmapImageRep, _ other: NSBitmapImageRep, row name: String, count: Int = 6) -> Bool {
+        guard let row = rowFrame(name, count: count) else { return false }
+        let height = CGFloat(plain.pixelsHigh)
+        let rect = NSRect(x: row.minX + 6, y: height - row.maxY + 3, width: 440, height: row.height - 6)
+        var different = 0
+        for y in Int(rect.minY) ..< Int(rect.maxY) {
+            for x in stride(from: Int(rect.minX), to: Int(rect.maxX), by: 2) {
+                guard let a = plain.colorAt(x: x, y: y), let b = other.colorAt(x: x, y: y) else { continue }
+                if abs(a.redComponent - b.redComponent) > 0.03 { different += 1 }
+            }
+        }
+        return different > 40
     }
 
     /// The window's picture while `board` is held over `point`, not dropped.

@@ -71,6 +71,11 @@ enum SettingsOrderListKind: Equatable {
 /// Info.plist declaration would fix that, but a test process has none). So the identity stays in
 /// this process: `begin` is called when the drag starts, a drop reads `current`, and the item on
 /// the pasteboard is only a marker of a declared type that is offered to this process alone.
+///
+/// Nothing tells this process that a drag was cancelled (Esc, or a drop on nothing), so the state
+/// outlives it until it expires. While a drag is held over a row of its list, every update
+/// renews it, so a slow drag does not run out; a cancelled one is gone `lifetime` after the last
+/// update.
 @MainActor
 final class SettingsDragState {
     static let shared = SettingsDragState()
@@ -78,11 +83,11 @@ final class SettingsDragState {
     struct Dragged: Equatable {
         let list: SettingsOrderListKind
         let id: String
-        let startedAt: Date
+        var startedAt: Date
     }
 
-    /// A drag that nobody dropped or cancelled in this long is not a drag any more.
-    static let lifetime: TimeInterval = 30
+    /// A drag that nobody dropped, cancelled or held over a row in this long is not a drag any more.
+    static let lifetime: TimeInterval = 120
 
     private(set) var current: Dragged?
 
@@ -91,6 +96,13 @@ final class SettingsDragState {
     }
 
     func end() { current = nil }
+
+    /// Starts the drag's lifetime again, when it is a recent drag of a row of `list`: what a drag
+    /// held over a row of its list does at each update.
+    func renew(_ list: SettingsOrderListKind, at now: Date = .now) {
+        guard id(for: list, at: now) != nil else { return }
+        current?.startedAt = now
+    }
 
     /// The id being dragged, when it is a row of `list` and the drag is recent.
     func id(for list: SettingsOrderListKind, at now: Date = .now) -> String? {
@@ -101,9 +113,12 @@ final class SettingsDragState {
 
 /// What a row puts on the pasteboard when it is dragged: a marker of a type the system declares
 /// (a property list), offered to this process only, so nothing readable reaches another app and
-/// nothing another app drags in has the marker and the state of a drag of ours.
+/// nothing another app drags in has the marker and the state of a drag of ours. A text or a row
+/// of another kind of drag is not this type, but a file can be: a `.plist` or an `.entitlements`
+/// file conforms to it. A drop therefore also refuses anything that carries a file URL (see
+/// `SettingsRowDropDelegate`); the row's own item never has one.
 enum SettingsDragPayload {
-    /// The marker's type. A text, a file or a row of another kind of drag is not this type.
+    /// The marker's type.
     static let markerType = UTType.propertyList
 
     /// The item a dragged row puts on the pasteboard.
@@ -126,19 +141,27 @@ enum SettingsDragPayload {
 }
 
 /// Takes a dragged row of one list: it accepts only the marker type while a row of this list is
-/// being dragged, highlights only then, and hands the dragged row's id to `accept`.
+/// being dragged and nothing is a file (a property-list file conforms to the marker type), lights
+/// the row only then, and hands the dragged row's id to `accept`. Each update of a drag held over
+/// the row renews the drag and sets the highlight from the same check, so a drag that has gone
+/// stale stops being lit as soon as it is.
 struct SettingsRowDropDelegate: DropDelegate {
     let list: SettingsOrderListKind
     @Binding var isTargeted: Bool
     let accept: @MainActor (String) -> Void
 
     func validateDrop(info: DropInfo) -> Bool {
-        info.hasItemsConforming(to: [SettingsDragPayload.markerType])
+        !info.hasItemsConforming(to: [.fileURL])
+            && info.hasItemsConforming(to: [SettingsDragPayload.markerType])
             && MainActor.assumeIsolated { SettingsDragState.shared.id(for: list) != nil }
     }
     func dropEntered(info: DropInfo) { isTargeted = validateDrop(info: info) }
     func dropUpdated(info: DropInfo) -> DropProposal? {
-        validateDrop(info: info) ? DropProposal(operation: .move) : DropProposal(operation: .cancel)
+        let valid = validateDrop(info: info)
+        isTargeted = valid
+        guard valid else { return DropProposal(operation: .cancel) }
+        MainActor.assumeIsolated { SettingsDragState.shared.renew(list) }
+        return DropProposal(operation: .move)
     }
     func dropExited(info: DropInfo) { isTargeted = false }
 
@@ -164,10 +187,15 @@ enum SettingsListPosition {
 
 /// How the focused row is drawn: an outline and a quiet fill, since the system's ring would land
 /// on whichever checkbox the focus reached. The outline is black or white at 55% (75% with
-/// Increase Contrast): about 4.6:1 on `#F2F2F2` and 4.7:1 on `#393939`, over the 3:1 a focus
-/// indicator needs.
+/// Increase Contrast) in the active window: about 4.6:1 on `#F2F2F2` and 4.7:1 on `#393939`,
+/// over the 3:1 a focus indicator needs. In a window that is not the active one it is dimmed by
+/// half, as the system dims the title and the selection there.
 enum SettingsRowFocusStyle {
-    static func outlineOpacity(increasedContrast: Bool) -> Double { increasedContrast ? 0.75 : 0.55 }
+    static func outlineOpacity(increasedContrast: Bool, isActive: Bool) -> Double {
+        let opacity = increasedContrast ? 0.75 : 0.55
+        return isActive ? opacity : opacity * inactiveFactor
+    }
+    static let inactiveFactor = 0.5
     static let fillOpacity = 0.06
     static let dropFillOpacity = 0.08
     static let lineWidth: CGFloat = 1.5
@@ -192,26 +220,34 @@ extension EnvironmentValues {
     }
 }
 
-/// One row of an order list: a grip, the icon, the name and a checkbox for each surface. The
-/// row is one container for VoiceOver, with its position as the value and the two move actions;
-/// the same two moves are in the context menu and on ⌥⌘↑ and ⌥⌘↓ while the row, or a checkbox in
-/// it, has the focus. Dragging a row onto another of its list moves it there. A grouped form is
+/// One row of an order list: a grip, the icon, the name and a checkbox for each surface. For
+/// VoiceOver the row is its focus target (the clear view behind the checkboxes) plus the two
+/// checkboxes, each with its own full label: the target carries the name, the position as the
+/// value ("3 of 6"), the tooltip's words as its hint and the two move actions. There is no container
+/// around them with the name too, which would be read a second time, and the target is what
+/// keyboard focus lands on, so VoiceOver follows it and reads the name. The same two moves are in
+/// the context menu and on ⌥⌘↑ and ⌥⌘↓ while the row, or a checkbox in it, has the focus. Dragging a row onto another of its list moves it there. A grouped form is
 /// not a list, so `onMove` is not available: the row is dragged as an item of the list's private
 /// type and dropped through a drop delegate.
 ///
-/// The content is 32 high and everything that reacts (drag, drop, context menu, focus, the
-/// highlight and the tooltip) is attached to it with the whole rectangle as its shape; only then
-/// is the content reported shorter (`settingsListRowHeight`) so the form's row is not 52. The
-/// checkboxes keep their own clicks.
+/// The content is 32 high and everything that reacts (drag, drop, context menu, focus and the
+/// highlight) is attached to it with the whole rectangle as its shape; only then is the content
+/// reported shorter (`settingsListRowHeight`) so the form's row is not 52. The checkboxes keep
+/// their own clicks. The tooltip is on the part of the row that has no checkbox, so it is not
+/// the checkboxes' accessibility help.
 struct SettingsOrderRow<Icon: View>: View {
     private enum FocusPart: Hashable { case row, menuBar, dashboard }
 
     @State private var isDropTarget = false
     @FocusState private var focus: FocusPart?
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.controlActiveState) private var controlActiveState
     @Environment(\.settingsFocusedRowName) private var focusedRowName
 
     static var columnWidth: CGFloat { 72 }
+    /// The space between the row's parts, and so between its two checkbox columns. The column
+    /// heads use the same, which is what keeps them over their checkboxes.
+    static var spacing: CGFloat { 8 }
     static var height: CGFloat { 32 }
 
     let name: String
@@ -247,19 +283,25 @@ struct SettingsOrderRow<Icon: View>: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "line.3.horizontal")
-                .foregroundStyle(.tertiary)
-                .frame(width: 16)
-                .accessibilityHidden(true)
-            icon
-                .frame(width: 16, height: 16)
-                .accessibilityHidden(true)
-            Text(name)
-                .font(DesignStyle.body)
-                .lineLimit(1)
-                .accessibilityHidden(true)
-            Spacer(minLength: 8)
+        HStack(spacing: Self.spacing) {
+            // Everything but the checkboxes: this is what has the tooltip. On the whole row it would
+            // be every checkbox's help as well.
+            HStack(spacing: Self.spacing) {
+                Image(systemName: "line.3.horizontal")
+                    .foregroundStyle(.tertiary)
+                    .frame(width: 16)
+                    .accessibilityHidden(true)
+                icon
+                    .frame(width: 16, height: 16)
+                    .accessibilityHidden(true)
+                Text(name)
+                    .font(DesignStyle.body)
+                    .lineLimit(1)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .help(SettingsRowFocusStyle.tooltip)
             checkbox("Show \(name) in the menu bar", isOn: $menuBar, part: .menuBar)
             checkbox("Show \(name) in the dashboard", isOn: $dashboard, part: .dashboard)
         }
@@ -273,7 +315,8 @@ struct SettingsOrderRow<Icon: View>: View {
             if showsFocus {
                 RoundedRectangle(cornerRadius: SettingsRowFocusStyle.cornerRadius)
                     .strokeBorder(
-                        Color.primary.opacity(SettingsRowFocusStyle.outlineOpacity(increasedContrast: contrast == .increased)),
+                        Color.primary.opacity(SettingsRowFocusStyle.outlineOpacity(
+                            increasedContrast: contrast == .increased, isActive: controlActiveState != .inactive)),
                         lineWidth: SettingsRowFocusStyle.lineWidth)
                     .padding(.horizontal, -SettingsRowFocusStyle.outset)
                     .allowsHitTesting(false)
@@ -286,13 +329,21 @@ struct SettingsOrderRow<Icon: View>: View {
         // The row's own focus target sits behind the checkboxes, not around them: a click on the
         // row then focuses the row, where a focusable container hands the focus to its first
         // checkbox and the system draws its ring there. Keys from the row or from a checkbox
-        // reach `onKeyPress` below, which is on their common parent.
+        // reach `onKeyPress` below, which is on their common parent. The target is the row's
+        // accessibility element too: name, position, move actions, and the tooltip's words as
+        // its hint, which VoiceOver reads after the name.
         .background {
             Color.clear
                 .contentShape(Rectangle())
                 .focusable()
                 .focused($focus, equals: .row)
                 .focusEffectDisabled()
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(name)
+                .accessibilityHint(SettingsRowFocusStyle.tooltip)
+                .accessibilityValue("\(position + 1) of \(count)")
+                .accessibilityAction(named: SettingsMoveDirection.up.title) { move(.up) }
+                .accessibilityAction(named: SettingsMoveDirection.down.title) { move(.down) }
         }
         .onTapGesture { focus = .row }
         .onKeyPress(keys: [.upArrow, .downArrow], phases: [.down, .repeat]) { press in
@@ -309,12 +360,6 @@ struct SettingsOrderRow<Icon: View>: View {
                 Button(item.direction.title) { move(item.direction) }.disabled(!item.isEnabled)
             }
         }
-        .help(SettingsRowFocusStyle.tooltip)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(name)
-        .accessibilityValue("\(position + 1) of \(count)")
-        .accessibilityAction(named: SettingsMoveDirection.up.title) { move(.up) }
-        .accessibilityAction(named: SettingsMoveDirection.down.title) { move(.down) }
         .settingsListRowHeight(Self.height)
     }
 
@@ -350,7 +395,7 @@ struct SettingsOrderHeader: View {
     static var height: CGFloat { 24 }
 
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: SettingsOrderRow<EmptyView>.spacing) {
             Spacer(minLength: 0)
             Text("Menu bar").frame(width: SettingsOrderRow<EmptyView>.columnWidth)
             Text("Dashboard").frame(width: SettingsOrderRow<EmptyView>.columnWidth)

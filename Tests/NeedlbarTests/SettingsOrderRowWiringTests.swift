@@ -27,8 +27,8 @@ struct SettingsOrderRowWiringTests {
     @Test func aRowTakesADropAndOpensItsMenuAtEveryPointOfItsHeightAndWidthExceptTheCheckboxes() throws {
         try SettingsOffscreenHost.with { host in
             let board = host.dragging(.modules, "cpu")
-            // Top and bottom edges of the 37 pt row, the middle, in the name, the empty middle, near the checkboxes.
-            for dy: CGFloat in [-17, -12, 0, 12, 17] {
+            // Near the top and bottom edges of the 37 pt row (the edge itself is at 18, 17 is on it at SDK 14 and 15), the middle, in the name, the empty middle, near the checkboxes.
+            for dy: CGFloat in [-14, -12, 0, 12, 14] {
                 for inset: CGFloat in [40, 120, 250, 330] {
                     let p = point(host, "Network", inset: inset, dy: dy)
                     #expect(host.accepts(board, at: p), "drop at inset \(inset) dy \(dy)")
@@ -104,6 +104,28 @@ struct SettingsOrderRowWiringTests {
         }
     }
 
+    @Test func aPropertyListFileDroppedAfterACancelledDragIsRefusedAndLightsNothing() throws {
+        try SettingsOffscreenHost.with { host in
+            let before = host.saved
+            let target = point(host, "Disk", inset: 250)
+            let plain = try #require(host.picture())
+            for name in ["Info.plist", "App.entitlements"] {
+                // A row drag that was cancelled a moment ago left its state; the file has the marker's type.
+                SettingsDragState.shared.begin(.modules, id: "cpu")
+                let board = try host.pasteboard(fileNamed: name)
+                #expect(!host.accepts(board, at: target), "\(name) is refused")
+                let hold = try #require(host.hold(board, at: target))
+                hold.update()
+                host.settle(0.2)
+                #expect(!host.rowDiffers(plain, try #require(host.picture()), row: "Disk"), "\(name) lights nothing")
+                hold.end()
+                #expect(host.drop(board, at: target) == SettingsOffscreenHost.DropResult(accepted: false, performed: false), "\(name)")
+                #expect(host.saved == before, "\(name) moves nothing")
+            }
+            SettingsDragState.shared.end()
+        }
+    }
+
     @Test func aDragStateExpiresAndIsClearedByADrop() {
         let state = SettingsDragState()
         let start = Date(timeIntervalSince1970: 1_000)
@@ -113,6 +135,66 @@ struct SettingsOrderRowWiringTests {
         #expect(state.id(for: .modules, at: start.addingTimeInterval(SettingsDragState.lifetime + 1)) == nil)
         state.end()
         #expect(state.id(for: .modules, at: start) == nil)
+    }
+
+    @Test func aDragLastsTwoMinutesAndAHeldOneIsRenewedAsLongAsItIsOverARowOfItsList() {
+        #expect(SettingsDragState.lifetime == 120)
+        let state = SettingsDragState()
+        let start = Date(timeIntervalSince1970: 1_000)
+        state.begin(.modules, id: "cpu", at: start)
+        // Held over a row at 100 s: renewed, so it is still a drag 100 s later, at 200 s.
+        state.renew(.modules, at: start.addingTimeInterval(100))
+        #expect(state.id(for: .modules, at: start.addingTimeInterval(200)) == "cpu")
+        #expect(state.id(for: .modules, at: start.addingTimeInterval(100 + SettingsDragState.lifetime + 1)) == nil)
+        // A row of the other list does not renew it, and a drag that has run out is not revived.
+        state.renew(.providers, at: start.addingTimeInterval(210))
+        #expect(state.id(for: .modules, at: start.addingTimeInterval(300)) == nil)
+        state.renew(.modules, at: start.addingTimeInterval(300))
+        #expect(state.id(for: .modules, at: start.addingTimeInterval(301)) == nil)
+    }
+
+    @Test func aDragHeldOverARowIsRenewedByEachUpdateAndARefusedOneIsNot() throws {
+        try SettingsOffscreenHost.with { host in
+            let target = point(host, "Disk", inset: 250)
+            let board = host.markerPasteboard()
+            // Begun 100 s ago, 20 s from running out: one update over a row of its list renews it.
+            SettingsDragState.shared.begin(.modules, id: "cpu", at: Date.now.addingTimeInterval(-100))
+            let hold = try #require(host.hold(board, at: target))
+            hold.update()
+            let renewed = try #require(SettingsDragState.shared.current)
+            #expect(Date.now.timeIntervalSince(renewed.startedAt) < 5, "renewed to now: \(renewed.startedAt)")
+            hold.end()
+            // Over a row of the other list it is not renewed, and a file in it is not either.
+            SettingsDragState.shared.begin(.modules, id: "cpu", at: Date.now.addingTimeInterval(-100))
+            let providers = try #require(host.hold(board, at: point(host, "Codex", count: 4, inset: 250)))
+            providers.update()
+            providers.end()
+            let file = try #require(host.hold(host.pasteboard(fileNamed: "Info.plist"), at: target))
+            file.update()
+            file.end()
+            let aged = try #require(SettingsDragState.shared.current)
+            #expect(Date.now.timeIntervalSince(aged.startedAt) > 95, "not renewed: \(aged.startedAt)")
+            SettingsDragState.shared.end()
+        }
+    }
+
+    @Test func theHighlightFollowsTheCheckAtEachUpdateNotOnlyAtEntry() throws {
+        try SettingsOffscreenHost.with { host in
+            let target = point(host, "Disk", inset: 250)
+            let board = host.markerPasteboard()
+            let plain = try #require(host.picture())
+            // Entered while the drag is good: lit. The drag then runs out (or is cancelled and
+            // forgotten) while the pointer stays over the row: the next update unlights it.
+            SettingsDragState.shared.begin(.modules, id: "cpu")
+            let hold = try #require(host.hold(board, at: target))
+            #expect(host.rowDiffers(plain, try #require(host.picture()), row: "Disk"), "lit on entry")
+            SettingsDragState.shared.begin(.modules, id: "cpu", at: .distantPast)
+            hold.update()
+            host.settle(0.2)
+            #expect(!host.rowDiffers(plain, try #require(host.picture()), row: "Disk"), "unlit once the update refuses")
+            hold.end()
+            SettingsDragState.shared.end()
+        }
     }
 
     @Test func aDragCarriesOnlyAnOwnProcessMarkerOfADeclaredTypeAndNoReadableText() {
@@ -160,6 +242,54 @@ struct SettingsOrderRowWiringTests {
             provider.performActionForItem(at: 1)
             host.settle()
             #expect(said.last == "Codex, 3 of 4")
+        }
+    }
+
+    @Test func aRowsFocusTargetIsNamedWithItsPlaceAndMoveActionsAndNoPartOfARowLacksALabel() throws {
+        let name = "SettingsOrderRowWiring.accessibility.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let model = SystemMonitorSettingsModel(configuration: ModuleConfiguration(defaults: defaults))
+        let form = Form { SettingsModulesSection(model: model) }.settingsFormAppearance().frame(height: 700)
+        try AccessibilityHostedView(form, width: 519) { hosted in
+            let items = hosted.items
+            // Everything from the first row's target to the last row's last checkbox: no part has no label.
+            let first = try #require(items.firstIndex { $0.label == "CPU" }, "\(items)")
+            let last = try #require(items.lastIndex { $0.label == "Show AI in the dashboard" }, "\(items)")
+            let parts = Array(items[first ... last])
+            #expect(parts.count == 18, "a target and two checkboxes for each of six rows: \(parts)")
+            for part in parts { #expect(!part.label.isEmpty, "an unlabelled part: \(parts)") }
+            let names = ["CPU", "RAM", "Disk", "Network", "Battery", "AI"]
+            for (index, name) in names.enumerated() {
+                // One element carries the row's name (VoiceOver reads it once), with its place and both actions.
+                let named = items.filter { $0.label == name }
+                #expect(named.count == 1, "\(name) is named once: \(named)")
+                #expect(named.first?.value == "\(index + 1) of 6", "\(name): \(String(describing: named.first))")
+                #expect(hosted.customActionNames(label: name).sorted() == ["Move Down", "Move Up"], "\(name)")
+            }
+        }
+    }
+
+    // MARK: The column heads
+
+    @Test func theColumnHeadsSitOverTheirCheckboxes() throws {
+        try SettingsOffscreenHost.with { host in
+            let picture = try #require(host.picture(scale: 2))
+            let bitmap = DrawnBitmap(rep: picture, scale: 2)
+            let row = try #require(host.rowFrame("CPU"))
+            let rowTop = CGFloat(picture.pixelsHigh) / 2 - row.maxY
+            let spacing = SettingsOrderRow<EmptyView>.spacing
+            let columnWidth = SettingsOrderRow<EmptyView>.columnWidth
+            #expect(spacing > 0)
+            for (head, label) in [("Menu bar", "Show CPU in the menu bar"), ("Dashboard", "Show CPU in the dashboard")] {
+                let box = try #require(host.controlFrame(label))
+                // The header row is just above the first row; its text is in the middle of its 36 pt.
+                let band = NSRect(x: box.midX - columnWidth / 2, y: rowTop - 30, width: columnWidth, height: 22)
+                let columns = bitmap.inkColumns(in: band)
+                let low = try #require(columns.min(), "\(head) has ink")
+                let high = try #require(columns.max())
+                #expect(abs((low + high) / 2 - box.midX) <= 1, "\(head): text \(low) to \(high), checkbox centre \(box.midX)")
+            }
         }
     }
 
@@ -267,7 +397,7 @@ struct SettingsOrderRowLookTests {
 
     @Test func theFocusOutlineIsAtLeastThreeToOneOnTheWorstBackdropsInBothAppearances() {
         for increased in [false, true] {
-            let opacity = SettingsRowFocusStyle.outlineOpacity(increasedContrast: increased)
+            let opacity = SettingsRowFocusStyle.outlineOpacity(increasedContrast: increased, isActive: true)
             // Black at `opacity` on #F2F2F2 (light) and white at `opacity` on #393939 (dark).
             let light = 242.0 / 255
             let lightOutline = light * (1 - opacity)
@@ -276,8 +406,20 @@ struct SettingsOrderRowLookTests {
             let darkOutline = dark * (1 - opacity) + opacity
             #expect(ratio(luminance(darkOutline, darkOutline, darkOutline), luminance(dark, dark, dark)) >= 3, "dark \(increased)")
         }
-        #expect(SettingsRowFocusStyle.outlineOpacity(increasedContrast: true) > SettingsRowFocusStyle.outlineOpacity(increasedContrast: false))
+        #expect(SettingsRowFocusStyle.outlineOpacity(increasedContrast: true, isActive: true) > SettingsRowFocusStyle.outlineOpacity(increasedContrast: false, isActive: true))
         #expect(SettingsRowFocusStyle.lineWidth >= 1.5)
+    }
+
+    @Test func theFocusOutlineDimsWhenTheWindowIsNotActiveAndOnlyThen() {
+        for increased in [false, true] {
+            let active = SettingsRowFocusStyle.outlineOpacity(increasedContrast: increased, isActive: true)
+            let inactive = SettingsRowFocusStyle.outlineOpacity(increasedContrast: increased, isActive: false)
+            #expect(inactive < active, "increased contrast \(increased)")
+            #expect(inactive > 0, "still drawn")
+            #expect(inactive == active * SettingsRowFocusStyle.inactiveFactor)
+        }
+        #expect(SettingsRowFocusStyle.outlineOpacity(increasedContrast: false, isActive: true) == 0.55)
+        #expect(SettingsRowFocusStyle.outlineOpacity(increasedContrast: true, isActive: true) == 0.75)
     }
 
     @Test func aFocusedRowIsDrawnWithAnOutlineAndNoOtherRowIs() throws {
@@ -320,13 +462,18 @@ struct SettingsOrderRowLookTests {
         let model = SystemMonitorSettingsModel(configuration: ModuleConfiguration(defaults: defaults))
         let form = Form { SettingsModulesSection(model: model) }.settingsFormAppearance().frame(height: 700)
         try AccessibilityHostedView(form, width: 519) { hosted in
-            let row = try #require(hosted.frame(role: "AXGroup", label: "RAM") ?? hosted.items.first { $0.label == "RAM" }.map { _ in .zero })
+            let row = try #require(hosted.frame(label: "RAM", valueSuffix: " of 6"))
             let rect = hosted.viewRect(forAccessibilityFrame: row)
             // In the empty middle of the row, near its top and bottom edges and in its middle: the same words.
             for dy: CGFloat in [-14, 0, 14] {
                 let found = hosted.toolTip(x: rect.minX + 250, y: rect.midY + dy)
                 #expect(found == tip, "tooltip at dy \(dy): \(String(describing: found))")
             }
+            // The row's target says the words as its hint; a checkbox does not say them as its help.
+            #expect(hosted.items.first { $0.label == "RAM" }?.help == tip)
+            let helps = hosted.items.filter { $0.label.hasPrefix("Show ") }.map(\.help)
+            #expect(helps.count == 12)
+            for help in helps { #expect(help != tip, "a checkbox's help is the row's tooltip: \(helps)") }
         }
     }
 }
