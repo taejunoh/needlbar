@@ -58,7 +58,9 @@ struct SettingsWindowTests {
         let name = "SettingsWindowTest.\(UUID().uuidString)"
         let (controller, cleanup) = try controller(autosaveName: name)
         defer { cleanup() }
-        #expect(try #require(controller.window).frameAutosaveName == name)
+        #expect(controller.windowFrameAutosaveName == name)
+        let windowName = try #require(controller.window).frameAutosaveName
+        #expect(windowName == name, "the window has \"\(windowName)\"")
     }
 
     @Test func theTitleIsThePageAndFollowsIt() throws {
