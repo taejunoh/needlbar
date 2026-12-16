@@ -55,6 +55,8 @@ extension SettingsStudioPage {
 @MainActor
 final class SettingsNavigation: ObservableObject {
     @Published var page: SettingsStudioPage = .layout
+    /// A list row to draw as focused whatever the real focus is. Only a test or a render sets it.
+    @Published var focusedRowName: String?
 }
 
 /// The "Shown in" line of a provider page.

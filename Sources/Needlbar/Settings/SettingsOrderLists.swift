@@ -61,22 +61,56 @@ extension SettingsRowKeys {
     }
 }
 
-/// What a row carries when it is dragged: its identity under a private type of its own list. The
-/// types are plain identifiers of ours, so no Info.plist declaration is needed, and the data is
-/// offered to this process only: nothing readable reaches another app, and text or a file from
-/// elsewhere, or a row of the other list, is not accepted and does not highlight a row.
+/// Which order list a dragged row belongs to.
+enum SettingsOrderListKind: Equatable {
+    case modules, providers
+}
+
+/// The row being dragged. A drag's own data would have to be read back from the pasteboard, and a
+/// type of our own that the system does not declare comes back from it with nothing in it (an
+/// Info.plist declaration would fix that, but a test process has none). So the identity stays in
+/// this process: `begin` is called when the drag starts, a drop reads `current`, and the item on
+/// the pasteboard is only a marker of a declared type that is offered to this process alone.
+@MainActor
+final class SettingsDragState {
+    static let shared = SettingsDragState()
+
+    struct Dragged: Equatable {
+        let list: SettingsOrderListKind
+        let id: String
+        let startedAt: Date
+    }
+
+    /// A drag that nobody dropped or cancelled in this long is not a drag any more.
+    static let lifetime: TimeInterval = 30
+
+    private(set) var current: Dragged?
+
+    func begin(_ list: SettingsOrderListKind, id: String, at now: Date = .now) {
+        current = Dragged(list: list, id: id, startedAt: now)
+    }
+
+    func end() { current = nil }
+
+    /// The id being dragged, when it is a row of `list` and the drag is recent.
+    func id(for list: SettingsOrderListKind, at now: Date = .now) -> String? {
+        guard let current, current.list == list, now.timeIntervalSince(current.startedAt) < Self.lifetime else { return nil }
+        return current.id
+    }
+}
+
+/// What a row puts on the pasteboard when it is dragged: a marker of a type the system declares
+/// (a property list), offered to this process only, so nothing readable reaches another app and
+/// nothing another app drags in has the marker and the state of a drag of ours.
 enum SettingsDragPayload {
-    static let moduleTypeIdentifier = "com.needlbar.settings-row.module"
-    static let providerTypeIdentifier = "com.needlbar.settings-row.provider"
+    /// The marker's type. A text, a file or a row of another kind of drag is not this type.
+    static let markerType = UTType.propertyList
 
-    static func type(_ identifier: String) -> UTType { UTType(exportedAs: identifier) }
-
-    /// The item a dragged row puts on the pasteboard: `id` under `typeIdentifier`, own process only.
-    static func itemProvider(typeIdentifier: String, id: String) -> NSItemProvider {
+    /// The item a dragged row puts on the pasteboard.
+    static func itemProvider() -> NSItemProvider {
         let provider = NSItemProvider()
-        let data = Data(id.utf8)
-        provider.registerDataRepresentation(forTypeIdentifier: typeIdentifier, visibility: .ownProcess) { completion in
-            completion(data, nil)
+        provider.registerDataRepresentation(forTypeIdentifier: markerType.identifier, visibility: .ownProcess) { completion in
+            completion(Data(), nil)
             return nil
         }
         return provider
@@ -91,16 +125,17 @@ enum SettingsDragPayload {
     }
 }
 
-/// Takes a dragged row of one list: it is offered only the list's private type, highlights only
-/// for it, and reads the row's identity from the item.
+/// Takes a dragged row of one list: it accepts only the marker type while a row of this list is
+/// being dragged, highlights only then, and hands the dragged row's id to `accept`.
 struct SettingsRowDropDelegate: DropDelegate {
-    let typeIdentifier: String
+    let list: SettingsOrderListKind
     @Binding var isTargeted: Bool
     let accept: @MainActor (String) -> Void
 
-    private var type: UTType { SettingsDragPayload.type(typeIdentifier) }
-
-    func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [type]) }
+    func validateDrop(info: DropInfo) -> Bool {
+        info.hasItemsConforming(to: [SettingsDragPayload.markerType])
+            && MainActor.assumeIsolated { SettingsDragState.shared.id(for: list) != nil }
+    }
     func dropEntered(info: DropInfo) { isTargeted = validateDrop(info: info) }
     func dropUpdated(info: DropInfo) -> DropProposal? {
         validateDrop(info: info) ? DropProposal(operation: .move) : DropProposal(operation: .cancel)
@@ -109,12 +144,13 @@ struct SettingsRowDropDelegate: DropDelegate {
 
     func performDrop(info: DropInfo) -> Bool {
         isTargeted = false
-        guard let provider = info.itemProviders(for: [type]).first else { return false }
-        let accept = accept
-        provider.loadDataRepresentation(forTypeIdentifier: typeIdentifier) { data, _ in
-            guard let data, let id = String(data: data, encoding: .utf8) else { return }
-            Task { @MainActor in accept(id) }
+        guard validateDrop(info: info) else { return false }
+        let id = MainActor.assumeIsolated { () -> String? in
+            defer { SettingsDragState.shared.end() }
+            return SettingsDragState.shared.id(for: list)
         }
+        guard let id else { return false }
+        accept(id)
         return true
     }
 }
@@ -140,6 +176,19 @@ enum SettingsRowFocusStyle {
     static let tooltip = "Drag to reorder, or press ⌥⌘↑ or ⌥⌘↓."
 }
 
+private struct SettingsFocusedRowNameKey: EnvironmentKey {
+    static let defaultValue: String? = nil
+}
+
+extension EnvironmentValues {
+    /// The name of a row to draw as focused whatever the real focus is. Only a test or a render
+    /// sets it, to draw the focused row offscreen; the app never does.
+    var settingsFocusedRowName: String? {
+        get { self[SettingsFocusedRowNameKey.self] }
+        set { self[SettingsFocusedRowNameKey.self] = newValue }
+    }
+}
+
 /// One row of an order list: a grip, the icon, the name and a checkbox for each surface. The
 /// row is one container for VoiceOver, with its position as the value and the two move actions;
 /// the same two moves are in the context menu and on ⌥⌘↑ and ⌥⌘↓ while the row, or a checkbox in
@@ -157,6 +206,7 @@ struct SettingsOrderRow<Icon: View>: View {
     @State private var isDropTarget = false
     @FocusState private var focus: FocusPart?
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.settingsFocusedRowName) private var focusedRowName
 
     static var columnWidth: CGFloat { 72 }
     static var height: CGFloat { 32 }
@@ -165,9 +215,9 @@ struct SettingsOrderRow<Icon: View>: View {
     /// Zero-based place in the list, and the list's length.
     let position: Int
     let count: Int
-    /// The private drag type of the list, this row's identity under it, and what happens when the
-    /// row of that list with the given identity is dropped on this one.
-    let dragType: String
+    /// The list this row is in, its identity there, and what happens when the row of that list
+    /// with the given identity is dropped on this one.
+    let list: SettingsOrderListKind
     let dragID: String
     let drop: @MainActor (String) -> Void
     let icon: Icon
@@ -176,7 +226,7 @@ struct SettingsOrderRow<Icon: View>: View {
     let move: (SettingsMoveDirection) -> Void
 
     init(
-        name: String, position: Int, count: Int, dragType: String, dragID: String,
+        name: String, position: Int, count: Int, list: SettingsOrderListKind, dragID: String,
         drop: @escaping @MainActor (String) -> Void,
         @ViewBuilder icon: () -> Icon,
         menuBar: Binding<Bool>, dashboard: Binding<Bool>, move: @escaping (SettingsMoveDirection) -> Void
@@ -184,7 +234,7 @@ struct SettingsOrderRow<Icon: View>: View {
         self.name = name
         self.position = position
         self.count = count
-        self.dragType = dragType
+        self.list = list
         self.dragID = dragID
         self.drop = drop
         self.icon = icon()
@@ -216,7 +266,7 @@ struct SettingsOrderRow<Icon: View>: View {
                 .fill(Color.primary.opacity(fillOpacity))
         }
         .overlay {
-            if focus != nil {
+            if showsFocus {
                 RoundedRectangle(cornerRadius: SettingsRowFocusStyle.cornerRadius)
                     .strokeBorder(
                         Color.primary.opacity(SettingsRowFocusStyle.outlineOpacity(increasedContrast: contrast == .increased)),
@@ -243,9 +293,12 @@ struct SettingsOrderRow<Icon: View>: View {
         .onKeyPress(keys: [.upArrow, .downArrow], phases: [.down, .repeat]) { press in
             SettingsRowKeys.handle(press.key, modifiers: press.modifiers, move: move)
         }
-        .onDrag { SettingsDragPayload.itemProvider(typeIdentifier: dragType, id: dragID) }
-        .onDrop(of: [SettingsDragPayload.type(dragType)], delegate: SettingsRowDropDelegate(
-            typeIdentifier: dragType, isTargeted: $isDropTarget, accept: drop))
+        .onDrag {
+            MainActor.assumeIsolated { SettingsDragState.shared.begin(list, id: dragID) }
+            return SettingsDragPayload.itemProvider()
+        }
+        .onDrop(of: [SettingsDragPayload.markerType], delegate: SettingsRowDropDelegate(
+            list: list, isTargeted: $isDropTarget, accept: drop))
         .contextMenu {
             ForEach(Self.menuItems(position: position, count: count), id: \.direction.title) { item in
                 Button(item.direction.title) { move(item.direction) }.disabled(!item.isEnabled)
@@ -260,9 +313,12 @@ struct SettingsOrderRow<Icon: View>: View {
         .settingsListRowHeight(Self.height)
     }
 
+    /// The row, or a checkbox in it, has the focus.
+    private var showsFocus: Bool { focus != nil || focusedRowName == name }
+
     private var fillOpacity: Double {
         if isDropTarget { return SettingsRowFocusStyle.dropFillOpacity }
-        return focus != nil ? SettingsRowFocusStyle.fillOpacity : 0
+        return showsFocus ? SettingsRowFocusStyle.fillOpacity : 0
     }
 
     /// The context menu: "Move Up" and "Move Down", each dimmed at the end of the list where it
@@ -302,6 +358,22 @@ struct SettingsOrderHeader: View {
     }
 }
 
+/// An item of the "Use compact defaults" pull-down: the surface it resets.
+struct SettingsCompactDefaultsItem: Identifiable {
+    let title: String
+    let surface: MonitorDisplaySurface
+    var id: String { title }
+
+    static let all = [
+        SettingsCompactDefaultsItem(title: "For the menu bar", surface: .menuBar),
+        SettingsCompactDefaultsItem(title: "For the dashboard", surface: .dashboard),
+    ]
+
+    @MainActor func apply(to model: SystemMonitorSettingsModel) {
+        model.useCompactDefaults(surface: surface)
+    }
+}
+
 /// The "Modules" group: the six modules in the saved order, with a checkbox for each surface.
 struct SettingsModulesSection: View {
     @ObservedObject var model: SystemMonitorSettingsModel
@@ -315,7 +387,7 @@ struct SettingsModulesSection: View {
             ForEach(Array(model.orderedModules.enumerated()), id: \.element) { index, module in
                 SettingsOrderRow(
                     name: module.listTitle, position: index, count: model.orderedModules.count,
-                    dragType: SettingsDragPayload.moduleTypeIdentifier, dragID: module.rawValue,
+                    list: .modules, dragID: module.rawValue,
                     drop: { drop($0, onto: module) },
                     icon: { Image(systemName: module.systemImage).foregroundStyle(.secondary) },
                     menuBar: visibility(module, .menuBar), dashboard: visibility(module, .dashboard),
@@ -323,8 +395,9 @@ struct SettingsModulesSection: View {
             }
             SettingsFootnote(text: Self.caption)
             Menu("Use compact defaults") {
-                Button("For the menu bar") { model.useCompactDefaults(surface: .menuBar) }
-                Button("For the dashboard") { model.useCompactDefaults(surface: .dashboard) }
+                ForEach(SettingsCompactDefaultsItem.all) { item in
+                    Button(item.title) { item.apply(to: model) }
+                }
             }
             .fixedSize()
         } header: {
@@ -376,7 +449,7 @@ struct SettingsProvidersSection: View {
             ForEach(Array(model.orderedProviders.enumerated()), id: \.element) { index, provider in
                 SettingsOrderRow(
                     name: provider.displayName, position: index, count: model.orderedProviders.count,
-                    dragType: SettingsDragPayload.providerTypeIdentifier, dragID: provider.rawValue,
+                    list: .providers, dragID: provider.rawValue,
                     drop: { drop($0, onto: provider) },
                     icon: { ProviderBrandIcon(provider: provider, accessibility: .decorative).scaleEffect(16.0 / 18.0) },
                     menuBar: visibility(provider, .menuBar), dashboard: visibility(provider, .dashboard),

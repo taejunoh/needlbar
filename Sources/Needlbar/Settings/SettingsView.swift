@@ -200,6 +200,7 @@ public struct SettingsView: View {
 
     public var body: some View {
         settingsWindowContent(page: Binding(get: { navigation.page }, set: { navigation.page = $0 }))
+        .environment(\.settingsFocusedRowName, navigation.focusedRowName)
         .task { await QuotaPresentationTicker.run { claudeQuotaPresentation.reproject(at: $0) } }
         .onReceive(NotificationCenter.default.publisher(for: ModuleConfiguration.systemMonitorDidChangeNotification)
             .receive(on: RunLoop.main)) { note in

@@ -33,7 +33,9 @@ struct SettingsInfoRow: View {
     var body: some View {
         LabeledContent {
             VStack(alignment: .trailing, spacing: 2) {
-                value
+                // One place makes every value selectable: a status line, a volume name and a plain
+                // value alike.
+                value.textSelection(.enabled)
                 if let note = row.note {
                     Text(note)
                         .font(DesignStyle.label)
@@ -55,18 +57,15 @@ struct SettingsInfoRow: View {
             StatusText(row.displayValue, tone: tone)
                 .multilineTextAlignment(.trailing)
                 .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
         } else if row.truncatesInTheMiddle {
             Text(row.displayValue)
                 .lineLimit(1)
                 .truncationMode(.middle)
-                .textSelection(.enabled)
                 .help(row.displayValue)
         } else {
             Text(row.displayValue)
                 .multilineTextAlignment(.trailing)
                 .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
         }
     }
 }
