@@ -77,6 +77,18 @@ struct DashboardSurface<Content: View>: View {
     }
 }
 
+/// The panel's text buttons ("Check now", "View Claude usage", "Sign in with ChatGPT").
+struct DashboardActionButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(isEnabled ? DesignStyle.action : Color.secondary)
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .contentShape(Rectangle())
+    }
+}
+
 /// The footer's text buttons: a 24 pt tall target with a rounded hover and pressed background.
 struct DashboardFooterButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -299,12 +311,12 @@ struct AIActionLine: View {
             if provider.showsCompactClaudeQuota { disclosure }
             if let checkNow {
                 Button { onCheckNow() } label: { ClaudeCheckNowButtonLabel(action: checkNow).fixedSize() }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(DashboardActionButtonStyle())
                     .disabled(checkNow.isInFlight)
                     .accessibilityLabel(checkNow.currentTitle)
                 if let prompt = provider.automaticChecksPrompt {
                     Button(prompt.actionTitle) { onTurnOn() }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(DashboardActionButtonStyle())
                         .fixedSize()
                         .accessibilityLabel(prompt.actionTitle)
                 }
@@ -314,7 +326,7 @@ struct AIActionLine: View {
                 Button(Self.visibleTitle(for: action, provider: provider.provider, progressTitle: provider.loginProgressTitle)) {
                     if case .openClaudeUsage = action { onUsage() } else { onProviderAction(provider.provider) }
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(DashboardActionButtonStyle())
                 .fixedSize()
                 .disabled(provider.loginProgressTitle != nil)
                 .help(identityTitle)
