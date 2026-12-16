@@ -294,7 +294,7 @@ public struct SystemDashboardPopoverView: View {
                 systemRowContent(label: "RAM", value: memory.accessibilityValue) {
                     SystemRowLine(
                         label: "RAM", value: percentText(memory.usedPercent), isPlaceholder: memory.usedPercent == nil,
-                        isStale: isStale, valueHelp: memory.usedOfTotal
+                        isStale: isStale, lineHelp: memory.usedOfTotal
                     ) {
                         if isStale { SystemStaleMark() } else { CapacityBar(percent: memory.usedPercent) }
                     }
@@ -314,7 +314,7 @@ public struct SystemDashboardPopoverView: View {
                 systemRowContent(label: "Disk", value: disk.accessibilityValue) {
                     SystemRowLine(
                         label: "Disk", value: percentText(disk.usedPercent), isPlaceholder: disk.usedPercent == nil,
-                        isStale: isStale, valueHelp: disk.usedOfTotal
+                        isStale: isStale, lineHelp: disk.usedOfTotal
                     ) {
                         if isStale { SystemStaleMark() } else { CapacityBar(percent: disk.usedPercent) }
                     }
@@ -644,14 +644,14 @@ public struct SystemDashboardPopoverView: View {
                 Text(action.providerLabel).foregroundStyle(.secondary)
                 if rightAligned { Spacer(minLength: DesignTokens.Spacing.medium) }
                 Button("Check balance") { performAPIBillingAction(action) }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(DashboardActionButtonStyle())
                     .accessibilityLabel("Check balance in \(action.providerLabel)")
             }
             .frame(maxWidth: .infinity, minHeight: 16, alignment: .leading)
             if billingState.showsFailure(for: action.provider) {
                 StatusText(billingState.failureMessage, tone: .actionFailed)
                 Button("Retry") { performAPIBillingAction(action) }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(DashboardActionButtonStyle())
                     .accessibilityLabel("Retry opening \(action.providerLabel) billing page")
             }
         }
@@ -684,13 +684,13 @@ public struct SystemDashboardPopoverView: View {
                 HStack(spacing: DesignTokens.Spacing.extraLarge) {
                     if let checkNow {
                         Button { onClaudeCheckNow() } label: { ClaudeCheckNowButtonLabel(action: checkNow) }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(DashboardActionButtonStyle())
                             .disabled(checkNow.isInFlight)
                             .accessibilityLabel(checkNow.currentTitle)
                     }
                     if provider.claudeUsageLinkInDetails {
                         Button("View Claude usage") { performClaudeUsageAction() }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(DashboardActionButtonStyle())
                             .accessibilityLabel("View Claude usage")
                     }
                 }

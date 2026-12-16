@@ -49,7 +49,10 @@ footer stay fixed, as today.
 - Data colours are fixed values, not the system accent, so an orange or red accent cannot make a
   bar read as a warning.
 - Providers have no colour. Identity is the monochrome icon plus the name.
-- The system accent appears only where AppKit puts it: text buttons, switches, the sidebar selection.
+- The panel's text buttons use `action`, a fixed blue. The panel opens without activating the app,
+  where AppKit draws the system accent as grey, and the buttons then look like captions (seen on the
+  installed build, 2026-12-16). In the Settings window the system accent appears where AppKit puts it:
+  buttons, switches, the sidebar selection.
 
 **How a quota is drawn.** A figure (whole percent remaining), a 6 pt capsule bar whose fill is the
 remaining fraction, and a caption with the window name and reset countdown: the widget's
@@ -111,6 +114,7 @@ target at least 24 high.
 | Colour | Light | Dark | Increase Contrast | Notes |
 |---|---|---|---|---|
 | `data` | `#2347D9` | `#7C97FF` | same | Brand cobalt. On the panel: 5.5:1 or better light, 4.3:1 or better dark |
+| `action` | `#2347D9` | `#9DB2FF` | same | Text buttons in the panel. 6.3:1 light, 5.6:1 dark |
 | `dataSecondary` | black 45% | white 40% | 60% | Second series only. 3.2:1 or better |
 | `track` | black 10% | white 10% | black 20% in light, white 10% in dark | Empty part of a bar. Fill against track: 4.4:1 light, 3.1:1 dark. Dark keeps 10% under Increase Contrast: a 20% white track drops the cobalt bar to 2.28:1 |
 | `plot` | black 4.5% | white 4.5% | 8% | Sparkline background (existing value) |
@@ -174,7 +178,7 @@ shown: "No providers selected for the dashboard." in `label` secondary, zone 40 
 Claude, normal: 92 high. Codex, normal: 72 high (92 with the API billing link on).
 
 Action line, left to right, 16 apart: the disclosure "› Quota details" (secondary; the whole label
-is the click target), then buttons in the accent colour. The longest, "› Quota details, Check now,
+is the click target), then buttons in `action`. The longest, "› Quota details, Check now,
 Turn on, Usage", is about 255 wide. Codex's API billing link is "OpenAI API" in secondary, gap 8,
 then "Check balance": the label is needed, because under a subscription bar a bare "Check balance"
 reads as that subscription's balance.
@@ -206,7 +210,7 @@ Fable weekly                54% · resets in 3d   note secondary; right-aligned
 Claude usage                                     source, secondary
 Last checked Dec 15, 2026 at 2:05 PM             secondary
 gap 8
-Check now    View Claude usage                   buttons, accent
+Check now    View Claude usage                   buttons, `action`
 gap 4
 Claude API                        Check balance  only with "Show API billing link" on
 gap 4
@@ -265,7 +269,7 @@ monospaced, selectable); "Public IP". All three closed add 60.
 - Every system module hidden: the zone and its hairline are absent.
 
 **What changed from today.** CPU Idle is dropped. RAM "used of total" and Disk "used of total" are
-the value's tooltip and part of its VoiceOver value. Download, Upload and battery Level are shown
+the tooltip of the whole line and part of its VoiceOver value. Download, Upload and battery Level are shown
 once instead of twice. The rings and the blue, purple, cyan, green and orange are gone.
 
 ### 4.4 Footer (36 high)

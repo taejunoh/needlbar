@@ -235,14 +235,14 @@ struct SystemZoneDrawnTests {
 
     // MARK: Tooltips, stale, dimming
 
-    @Test func hoveringTheRamAndDiskValuesShowsUsedOfTotalAndNothingElseDoes() throws {
+    @Test func hoveringAnywhereOnTheRamOrDiskLineShowsUsedOfTotal() throws {
         try panel(try Fixtures.model()) { hosted, _ in
             let ram = try row(hosted, "RAM"), disk = try row(hosted, "Disk")
             #expect(hosted.toolTip(x: ram.minX + 90, y: ram.minY + 11) == "20.5 GiB used of 32.0 GiB")
             #expect(hosted.toolTip(x: disk.minX + 90, y: disk.minY + 11) == "407.7 GB used of 994.4 GB")
-            // Neither the label, the bar nor the other rows' values have one.
-            #expect(hosted.toolTip(x: ram.minX + 10, y: ram.minY + 11) == nil)
-            #expect(hosted.toolTip(x: ram.minX + 200, y: ram.minY + 11) == nil)
+            // The label and the bar count too. The CPU line has no tooltip.
+            #expect(hosted.toolTip(x: ram.minX + 10, y: ram.minY + 11) == "20.5 GiB used of 32.0 GiB")
+            #expect(hosted.toolTip(x: ram.minX + 200, y: ram.minY + 11) == "20.5 GiB used of 32.0 GiB")
             let cpu = try row(hosted, "CPU")
             #expect(hosted.toolTip(x: cpu.minX + 90, y: cpu.minY + 11) == nil)
             // The volume name is the only other text with one: its whole name.

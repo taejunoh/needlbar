@@ -16,11 +16,16 @@ enum DesignStyle {
 
     /// Brand cobalt. The one colour for data: quota bars, capacity bars, the first series.
     static let data = Color(nsColor: dataNSColor())
+    /// The panel's text buttons. The panel opens without activating the app, and there AppKit draws
+    /// the system accent as grey, so the buttons would look like captions.
+    static let action = Color(nsColor: dynamicNSColor { DesignTokens.action(dark: $0) })
 
-    static func dataNSColor() -> NSColor {
+    static func dataNSColor() -> NSColor { dynamicNSColor { DesignTokens.data(dark: $0) } }
+
+    private static func dynamicNSColor(_ token: @escaping @Sendable (_ dark: Bool) -> WidgetStatusRGB) -> NSColor {
         NSColor(name: nil) { appearance in
             let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            let rgb = DesignTokens.data(dark: dark)
+            let rgb = token(dark)
             return NSColor(
                 srgbRed: CGFloat(rgb.red) / 255, green: CGFloat(rgb.green) / 255, blue: CGFloat(rgb.blue) / 255,
                 alpha: 1)

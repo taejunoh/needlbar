@@ -63,6 +63,23 @@ the Settings release: until PR 5 the layout page and the five module pages are t
   15 and 27, the 27 selection, ⌘W, the position after a relaunch, VoiceOver in the sidebar. The sidebar row pitch is
   28 linked against 14 or 15 and 32 against 27 (the system's).
 
+## 2026-12-16 Dashboard redesign: installed check and two panel fixes (branch claude/redesign-panel-fixes, not released)
+
+PRs #102 to #104 are merged. A local build of `859faa0` replaced the app in `/Applications` (backup
+`needlbar-runtime/backups/pre-redesign-4143f73.qXD9Rs`).
+
+Seen on macOS 27 in dark mode: the AI rows first with Low marked, the system rows and graphs,
+battery health 90% as in System Settings, Quota details growing the panel, and "Checking…" beside
+the name. Two faults, both because the panel opens without activating the app:
+
+- **Tooltips never showed.** AppKit shows them only in an active app. The panel now sets
+  `allowsToolTipsWhenApplicationIsInactive`, and RAM and Disk show theirs anywhere on the line.
+- **Action buttons were grey** and read as captions. They now use the fixed blue `action` token, at
+  least 4.5:1 on the panel.
+
+Tests: `make swift-test` passes (796 app tests). Still to check: both fixes on an installed build,
+light mode, Increase Contrast, always-visible scroll bars, VoiceOver, and the widget.
+
 ## 2026-12-15 Redesign PR 3: system zone, header, footer, battery health (branch claude/redesign-system-zone, stacked on PR 2, not released)
 
 Spec: `docs/superpowers/specs/2026-12-15-dashboard-redesign-design.md`, section 8.3. With PR 2 this
