@@ -174,7 +174,8 @@ public final class MenuBarController: NSObject {
         openCursorSpending: @escaping @MainActor () -> Void = { _ = CursorSpendingAction.open() },
         openClaudeUsage: @escaping @MainActor () -> Bool = { ClaudeUsageAction.open() },
         openAPIBilling: @escaping @MainActor (ProviderAPIBillingAction) -> Bool = { ProviderAPIBillingActionRouter.open($0) },
-        claudeStatusLineManager: ClaudeStatusLineConnectionManager = ClaudeStatusLineConnectionManager()
+        claudeStatusLineManager: ClaudeStatusLineConnectionManager = ClaudeStatusLineConnectionManager(),
+        settingsFrameAutosaveName: String? = SettingsWindowController.frameAutosaveName
     ) {
         self.configuration = configuration
         self.snapshotStore = snapshotStore
@@ -208,7 +209,8 @@ public final class MenuBarController: NSObject {
                         ClaudeStatusLineCacheRepository().activeGeneration()
                     })
                 }
-            }
+            },
+            frameAutosaveName: settingsFrameAutosaveName
         )
         self.cachedCombinedSnapshot = CombinedUsageSnapshot(
             system: nil, providers: [], capturedAt: .distantPast, systemAvailability: [:]
@@ -240,7 +242,8 @@ public final class MenuBarController: NSObject {
         onQuitRequested: @escaping @MainActor () -> Void = {},
         openCursorSpending: @escaping @MainActor () -> Void = { _ = CursorSpendingAction.open() },
         openClaudeUsage: @escaping @MainActor () -> Bool = { ClaudeUsageAction.open() },
-        openAPIBilling: @escaping @MainActor (ProviderAPIBillingAction) -> Bool = { ProviderAPIBillingActionRouter.open($0) }
+        openAPIBilling: @escaping @MainActor (ProviderAPIBillingAction) -> Bool = { ProviderAPIBillingActionRouter.open($0) },
+        settingsFrameAutosaveName: String? = SettingsWindowController.frameAutosaveName
     ) {
         self.init(
             configuration: configuration,
@@ -265,7 +268,8 @@ public final class MenuBarController: NSObject {
             onQuitRequested: onQuitRequested,
             openCursorSpending: openCursorSpending,
             openClaudeUsage: openClaudeUsage,
-            openAPIBilling: openAPIBilling
+            openAPIBilling: openAPIBilling,
+            settingsFrameAutosaveName: settingsFrameAutosaveName
         )
     }
 

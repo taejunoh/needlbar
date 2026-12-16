@@ -1386,7 +1386,8 @@ struct MenuBarControllerTests {
             notificationService: QuotaNotificationService(store: store, preferences: preferences),
             statusItemFactory: FakeStatusItemFactory(),
             globalMouseDownMonitor: FakeGlobalMouseDownMonitor(),
-            panelPresenter: FakeMenuPanelPresenter())
+            panelPresenter: FakeMenuPanelPresenter(),
+            settingsFrameAutosaveName: nil)
         await controller.startObserving()
         defer { controller.stopObserving() }
         func codexRow() -> SystemDashboardPresentation.AIProvider? {
@@ -1474,7 +1475,8 @@ private func makeMenuBarController(
         statusItemFactory: FakeStatusItemFactory(),
         globalMouseDownMonitor: FakeGlobalMouseDownMonitor(),
         panelPresenter: panelPresenter,
-        onRetryRequested: onRetryRequested
+        onRetryRequested: onRetryRequested,
+        settingsFrameAutosaveName: nil
     )
 }
 
@@ -1528,7 +1530,8 @@ private func makeMenuBarController(
         onQuitRequested: onQuitRequested,
         openCursorSpending: openCursorSpending,
         openClaudeUsage: openClaudeUsage,
-        openAPIBilling: openAPIBilling
+        openAPIBilling: openAPIBilling,
+        settingsFrameAutosaveName: nil
     )
 }
 
