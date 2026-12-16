@@ -4,8 +4,8 @@ Needlbar v0.1 is local-first.
 
 v0.3 adds a local system-monitor surface for CPU, RAM, disk, network,
 battery, and AI usage. System metrics are collected in memory on the Mac and
-are displayed only in the menu bar and complete dashboard popover. They are
-not added to JSON export, widgets, notifications, repository analytics, or
+are displayed only in the menu bar, the dashboard panel and the read-only System Info
+page of Settings. They are not added to JSON export, widgets, notifications, repository analytics, or
 provider requests.
 
 Dashboard transfer trends retain at most 60 samples in memory. They contain
@@ -27,7 +27,7 @@ history database or history export.
 - Network transfer speed and local interface addresses are collected from local macOS
   APIs. Local-IP display is off by default, independently of public-IP display;
   enabling it shows a primary address and an optional disclosure of other addresses.
-  Public-IP display is disabled by default and can be enabled in Settings; when
+  Public-IP display is disabled by default and can be enabled on the Menu Bar & Dashboard page of Settings; when
   enabled, Needlbar makes a bounded HTTPS request to the fixed `api64.ipify.org` endpoint,
   caches the address in memory for at least five minutes, and applies a two-second timeout.
   The public address is never logged, exported, included in diagnostics, or sent to a
@@ -108,7 +108,7 @@ statement.
 
 ## Local JSON export
 
-Settings exposes one user-initiated JSON export for the current normalized snapshot. The destination is selected by the user and remains a local file; Needlbar does not upload it, refresh provider data, or authenticate while exporting. The writer creates or replaces the selected file with mode `0600`, using a private same-directory temporary file and an atomic commit.
+The Data & Privacy page of Settings exposes one user-initiated JSON export for the current normalized snapshot. The destination is selected by the user and remains a local file; Needlbar does not upload it, refresh provider data, or authenticate while exporting. The writer creates or replaces the selected file with mode `0600`, using a private same-directory temporary file and an atomic commit.
 
 The document contains only normalized usage and quota values, UTC timestamps, fixed non-user-specific quota category labels (`claude.session`, `claude.weekly`, `codex.primary`, and `codex.secondary`), and safe freshness/status codes. These labels are schema categories, not identity data. The export excludes credentials, account IDs, user IDs, organization IDs, device IDs, provider-generated IDs, raw local paths, raw provider responses or diagnostics, prompts, assistant responses, and source code. Quota window titles and underlying error messages are not exported.
 
@@ -160,8 +160,8 @@ could not check Claude Code and suggests running `claude` in Terminal to check i
 continues. When `/usage` reports no plan usage, it shows **Claude Code didn't report plan usage**
 and names `claude auth login`. It offers no button and never runs `claude auth` itself.
 
-Cursor Settings contains one `Open Cursor Spending` action and no credential field or
-connection controls. The provider popover offers the same action when Cursor quota is
+The Cursor page of Settings (shown as Grok) contains one `Open Cursor Spending` action and no
+credential field or connection controls. The dashboard row offers the same action when Cursor quota is
 unavailable. The action opens exactly `https://cursor.com/dashboard/spending`; a failure to
 open it is transient UI state and does not mutate usage or quota snapshots.
 

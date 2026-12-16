@@ -31,7 +31,7 @@ figure stays and is marked **Stale**.
 
 ## Where it appears
 
-Gemini starts on the dashboard and off in the menu bar, with **Usage** as its value. Settings can
+Gemini starts on the dashboard and off in the menu bar, with **Usage** as its value. The Menu Bar & Dashboard page and the Gemini page of Settings can
 change each of these. **Remaining** shows "—". The widget's Today total includes Gemini. Analytics,
 diagnostics and the version 1 JSON export do not.
 

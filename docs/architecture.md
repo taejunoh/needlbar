@@ -3,9 +3,10 @@
 Needlbar is a native macOS menu-bar application with a Swift presentation shell and Rust-owned provider integrations. The bridge is deliberately narrow: Swift receives versioned JSON snapshots, while provider credentials and raw provider responses remain on the Rust side.
 
 The v0.3 system monitor keeps system collection and presentation in Swift. One
-adaptive status item combines CPU, RAM, disk, network, battery, and AI usage;
-dashboard rows are the configured-order intersection with `visibleModules`,
-and content-driven sizing clamps to the available screen space. System values
+adaptive status item combines CPU, RAM, disk, network, battery, and AI usage.
+The dashboard draws the AI zone first, whenever AI is visible there, and then
+one row for each system module in the configured order that is also in
+`visibleModules`; content-driven sizing clamps to the available screen space. System values
 are collected on a one-second service tick and are merged with provider values
 through an in-memory `CombinedSnapshotStore`.
 
@@ -14,7 +15,7 @@ through an in-memory `CombinedSnapshotStore`.
 ```text
 Needlbar.app
 ├── AppKit / NSStatusItem shell
-├── SwiftUI overview, provider, and Settings surfaces
+├── SwiftUI dashboard and Settings surfaces
 └── NeedlbarCore
     ├── normalized ProviderSnapshot state
     ├── independent usage and quota repositories
@@ -60,7 +61,21 @@ Gemini usage is what was run in Antigravity, whatever the model. The bridge asks
 
 For the v0.2.0 local JSON export, `ProviderSnapshotStore` captures one immutable export value for all providers in one actor turn. Version 1 of the document holds exactly Claude, Codex and Cursor; Gemini is left out. `NeedlbarCore` validates that value, deterministically encodes the versioned JSON document, and writes it through the private same-directory atomic writer. AppKit owns only the save panel and export UI state; it does not capture, encode, or write provider data.
 
-`Needlbar` owns AppKit lifecycle, status items, popovers, Settings, and native window presentation.
+`Needlbar` owns AppKit lifecycle, status items, the dashboard panel, Settings, and native window presentation.
+
+The design values of the dashboard and Settings (type roles, the fixed `data`, `action` and grey
+series colours, spacing, radii and sizes) are plain numbers in `DesignTokens`, in
+`Sources/NeedlbarWidgetSupport`, because the widget extension is compiled from that folder and cannot
+link the app. The app's `DesignStyle` turns them into SwiftUI `Color` and `Font`. See
+[`docs/brand.md`](brand.md) for the colour rules.
+
+Settings is a sidebar window of eight pages: Menu Bar & Dashboard; Claude, Codex, Grok and Gemini;
+Notifications; Data & Privacy; and System Info. `SettingsNavigation` holds the selected page, and the
+window controller sets the window title from it. Menu Bar & Dashboard edits `SystemMonitorSettingsModel`:
+one module order, one provider order and visibility for each surface. A drag, ⌥⌘↑ and ⌥⌘↓, or the
+Move Up and Move Down menu items all end in `moveModule(_:by:)` or `moveAIProvider(_:by:)`. Its preview
+is drawn by the menu bar's own renderer from the current snapshot and starts no collection, request or
+timer. System Info reads the existing presentation models and shows read-only facts about the Mac.
 
 ### v0.3 system monitor
 
@@ -87,8 +102,8 @@ snapshots. The model keeps no more than 60 memory-only trend samples and does
 not duplicate them when only provider data changes. Stale/unavailable transfer
 samples are gaps. `SystemDashboardPopoverView` observes that model so an open
 panel updates without being re-presented or losing disclosure state. The
-screen-bounded dashboard uses configured-order rows filtered by `visibleModules`,
-with content-driven sizing and screen clamping; existing anchoring, outside-click
+screen-bounded dashboard draws the AI zone first and then the system rows in configured
+order, filtered by `visibleModules`, with content-driven sizing and screen clamping; existing anchoring, outside-click
 dismissal, provider login, and Cursor Spending seams remain intact.
 
 Native memory accounting excludes file-backed and purgeable cache from consumed
@@ -157,7 +172,7 @@ The widget projection is bounded, versioned, and written atomically with private
 
 Usage and quota are separate repository calls and separate state streams. A provider can have fresh usage with unavailable quota, or fresh quota with stale usage. A failed refresh records the latest safe failure while preserving the previous successful snapshot. The UI labels stale/error/authentication states without replacing a known value with zero or an empty payload.
 
-The overview aggregates today's usage and cost from available usage snapshots. Its quota headline selects the lowest remaining percentage among eligible enabled-provider windows. Provider popovers preserve all quota windows and reset timestamps rather than collapsing them into one value.
+Each dashboard row shows one quota figure for its provider, the lowest remaining percentage among that provider's windows that are still valid (`ProviderQuotaFigureSelector`). Claude's **Quota details** lists the other windows and their reset times rather than collapsing them into that one value.
 
 ## Provider data flow
 

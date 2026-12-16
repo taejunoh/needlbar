@@ -24,8 +24,8 @@ request.
 
 ## Quota and dashboard action
 
-Cursor personal quota is unavailable inside Needlbar. Settings and the Cursor provider
-popover offer one `Open Cursor Spending` action, which opens exactly:
+Cursor personal quota is unavailable inside Needlbar. The Cursor page of Settings and the
+dashboard row (shown as Grok) offer one `Open Cursor Spending` action, which opens exactly:
 
 ```text
 https://cursor.com/dashboard/spending

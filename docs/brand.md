@@ -67,8 +67,31 @@ These are Icon Composer's renders of the shipped file with its default tint:
 
 <img src="images/brand/icon-appearances.png" alt="The app icon in the default, dark, tinted light, tinted dark, clear light and clear dark styles" width="780" />
 
-These are icon colours. They do not replace the app's status colours or system accent, and orange and
-red stay reserved for warnings and errors.
+These are icon colours. Inside the app, colour follows the next section.
+
+## Colour inside the app
+
+The dashboard and Settings use a few fixed colours, not the system accent colour, so a user's accent
+setting cannot turn a bar into a warning. Standard controls in Settings, such as checkboxes and the
+selected sidebar row, do follow the accent. The values are in `Sources/NeedlbarWidgetSupport/DesignTokens.swift`.
+
+| Use | Light | Dark |
+|---|---|---|
+| `data`: bars and graphs, the first series | `#2347D9` | `#7C97FF` |
+| `dataSecondary`: the second series of a graph | black at 45% | white at 40% |
+| `action`: text buttons such as Check now | `#2347D9` | `#9DB2FF` |
+
+- **Cobalt `data`** is the one colour for bars and graphs. The first series of a graph is a 1.5 pt line
+  over a 12% fill.
+- **The second series is grey**, and it also differs in form (a 1 pt line, no fill), so two series never
+  rest on colour alone. Read and Write, or Download and Upload, are the two series.
+- **The `action` blue** is for buttons only. It is lighter in dark mode so 11 pt button text reaches
+  4.5:1 on the panel.
+- **Orange and red are for status only.** Orange marks a warning, such as Low quota or a failed check,
+  and red marks an error or Critical quota. Each comes with a word or a symbol, never colour alone.
+- A bar's empty track is black at 10% in light and white at 10% in dark, and a last-known reading is
+  drawn at reduced opacity. Increase Contrast raises the grey series, and the track in light mode.
+- A source test keeps other hues out of the app's views outside Analytics.
 
 ## Rules
 

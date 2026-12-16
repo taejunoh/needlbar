@@ -64,7 +64,7 @@ reading wins regardless of source, and no source invents a value.
   Mac and regaining a connection do not themselves start a run; a reset that passed while the Mac
   slept starts one within about a minute of waking, when the once-a-minute check finds it. If
   Codex is failing, each dashboard open retries Codex; that retry starts no Claude run and no dialog.
-- **On opening the dashboard (since 2026-11-30):** an open is the Overview panel
+- **On opening the dashboard (since 2026-11-30):** an open is the dashboard panel
   appearing, after a click on the menu bar item or through the `needlbar://overview` link that a
   tap on the widget opens. The click that closes the panel, opening Settings or Analytics, and a
   panel left open do not count. With automatic checks on, an open starts one run if 5 minutes have
@@ -83,20 +83,21 @@ reading wins regardless of source, and no source invents a value.
   Settings show one figure, the lower of Session and Weekly among the readings that are still
   valid, even when that one is last known and the other is current. A last-known figure is dimmed
   in the menu bar, whose tooltip and VoiceOver label read like "Claude 64%, last known, checked
-  14:05" ("received" for a status-line reading); the row and Settings say **Last known** with the
-  time. A reading whose limit has reset since it was taken is no longer shown as a percent: the
+  14:05" ("received" for a status-line reading); the row says **Last known** with the age of the
+  reading, and Settings says it with the time. A reading whose limit has reset since it was taken is no longer shown as a percent: the
   figure moves to the other window or to "—", and the row and Settings say **Awaiting fresh
   reading**, with the window's name in front when the other window still shows. A reading taken at
   or after its reset time is kept. Fable keeps its own value and is never the figure.
-- **The dashboard row (since 2026-12-01):** while Claude's metric is Remaining and
-  the reading is current, the row is three lines: the figure, "Quota remaining" with the reading's
-  age (since v0.3.17, for example "· 12m ago") and with "Fable" and its percent at the right, and
-  **Quota details**. Inside the details, under the source, the
-  checked time and Fable's reset, are **Check now**, a **View Claude usage** link and the optional
-  Claude API link. **Check now** is on the row instead while automatic checks are off, while the
+- **The dashboard row (redrawn in v0.3.18):** while Claude's metric is Remaining, the row shows the
+  figure and a bar, then a caption with the window, the time until it resets and the age of the reading
+  (for example "Session · resets in 3h · checked 12m ago"), with "Fable" and its percent at the right of
+  that line, and **Quota details**. Inside the details, after the other windows ("Weekly 81% · resets
+  in 4d"), the source, the checked time and Fable's checked time, are **Check now**, a **View Claude
+  usage** link and the optional Claude API link. The name is marked **Low** under 20% and **Critical**
+  under 10% while the reading is current. **Check now** is on the row instead while automatic checks are off, while the
   last run left a failure reason, and while there is no reading; a reading that has only aged past
-  its 20 minutes leaves it in the details. The usage link is the **Usage** button beside the
-  figure while the reading is not recent or came from the status line, and inside the details
+  its 20 minutes leaves it in the details. The usage link is the **Usage** button on the
+  row's action line while the reading is not recent or came from the status line, and inside the details
   otherwise, so there are never two (with the details closed and a current reading, none is visible). Fable takes a line of its own, in its earlier form,
   when it carries a reason of its own or when only one of Fable and the figure is last known, and
   also when the caption is too long to share the line. That change left the row for any other metric as it was.
