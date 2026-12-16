@@ -169,7 +169,7 @@ struct SettingsWindowTitleTests {
                let root = v.window?.contentView, root.convert(v.bounds, from: v).minX >= minX {
                 found.append(scroll)
             }
-            v.subviews.forEach(walk)
+            for subview in v.subviews { walk(subview) }
         }
         walk(view)
         return found
