@@ -100,7 +100,6 @@ struct DesignStyleTests {
         let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = hosting
-        window.makeKeyAndOrderFront(nil)
         defer { window.close() }
         for _ in 0..<6 {
             window.display()
@@ -251,6 +250,44 @@ struct DesignStyleTests {
     /// The worst backdrops PR #100 measured behind the panel's text.
     private static let lightBackdrop = StatusPalette.RGB(0xF2, 0xF2, 0xF2)
     private static let darkBackdrop = StatusPalette.RGB(0x39, 0x39, 0x39)
+
+    @Test func buttonTextReachesFourPointFiveToOneOnTheWorstBackdrops() {
+        let light = DesignTokens.action(dark: false), dark = DesignTokens.action(dark: true)
+        let onLight = StatusStyleTests.contrast(.init(light.red, light.green, light.blue), Self.lightBackdrop)
+        let onDark = StatusStyleTests.contrast(.init(dark.red, dark.green, dark.blue), Self.darkBackdrop)
+        #expect(onLight >= 4.5, "\(onLight)")
+        #expect(onDark >= 4.5, "\(onDark)")
+    }
+
+    /// The panel's buttons keep their colour in a window that is not active, where a borderless
+    /// button turns grey.
+    @Test func panelButtonsAreBlueInAnInactiveWindow() throws {
+        func bluest(_ enabled: Bool) throws -> CGFloat {
+            let view = Button("Check now") {}.buttonStyle(DashboardActionButtonStyle()).font(.caption)
+                .disabled(!enabled).padding(8).background(Color.white)
+            let host = NSHostingView(rootView: view)
+            host.appearance = NSAppearance(named: .aqua)
+            host.frame = NSRect(origin: .zero, size: host.fittingSize)
+            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            defer { window.close() }
+            host.layoutSubtreeIfNeeded()
+            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            var most: CGFloat = 0
+            for y in 0..<bitmap.pixelsHigh {
+                for x in 0..<bitmap.pixelsWide {
+                    guard let c = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+                    most = max(most, c.blueComponent - c.redComponent)
+                }
+            }
+            return most
+        }
+        let enabled = try bluest(true), disabled = try bluest(false)
+        #expect(enabled > 0.4, "\(enabled)")
+        #expect(disabled < 0.1, "\(disabled)")
+    }
 
     @Test func dataReachesThreeToOneOnTheWorstBackdrops() {
         let light = StatusStyleTests.contrast(DesignTokens.data(dark: false), Self.lightBackdrop)

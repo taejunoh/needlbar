@@ -16,6 +16,7 @@ public final class SettingsWindowController: NSWindowController {
     private let networkInformationPresentation: SettingsNetworkInformationPresentation
     private var screenObservation: SettingsScreenObservation?
     private let navigation: SettingsNavigation
+    private let show: WindowPresentation.Show
     private var titleSubscription: AnyCancellable?
     /// True until the window has been placed once: when no saved frame came back, the first show
     /// centres it. Later shows leave it where the user put it.
@@ -42,10 +43,12 @@ public final class SettingsWindowController: NSWindowController {
         openClaudeUsage: @escaping () -> Bool = { ClaudeUsageAction.open() },
         claudeStatusLineManager: ClaudeStatusLineConnectionManager = ClaudeStatusLineConnectionManager(),
         onClaudeStatusLineDisconnected: @escaping @MainActor () -> Void = {},
-        frameAutosaveName: String? = SettingsWindowController.frameAutosaveName
+        frameAutosaveName: String? = SettingsWindowController.frameAutosaveName,
+        show: @escaping WindowPresentation.Show = WindowPresentation.onScreen
     ) {
         let navigation = SettingsNavigation()
         self.navigation = navigation
+        self.show = show
         let preview = SettingsPreviewModel()
         let claudeQuotaPresentation = SettingsClaudeQuotaPresentation()
         let cpuInformationPresentation = SettingsCPUInformationPresentation()
@@ -73,7 +76,10 @@ public final class SettingsWindowController: NSWindowController {
             width: SettingsWindowMetrics.contentWidth, height: SettingsWindowMetrics.minimumHeight)
         window.contentMaxSize = NSSize(width: SettingsWindowMetrics.contentWidth, height: .greatestFiniteMagnitude)
         window.standardWindowButton(.zoomButton)?.isEnabled = false
+        // The page draws its own title over the page pane: the system title would straddle the
+        // sidebar's edge. The title stays set for VoiceOver and the Window menu.
         window.title = navigation.page.title
+        window.titleVisibility = .hidden
         let hostingView = NSHostingView(rootView: SettingsView(
             configuration: configuration,
             actions: actions,
@@ -99,6 +105,26 @@ public final class SettingsWindowController: NSWindowController {
         hostingView.frame = container.bounds
         hostingView.autoresizingMask = [.width, .height]
         container.addSubview(hostingView)
+        // The page's title, over the title bar above the page pane and on top of the page: a surface
+        // that hides what a scrolled page has under the title bar, and the text on it.
+        let titleSurface = SettingsTitleSurfaceView()
+        let titleStrip = SettingsTitleStripHostingView(rootView: SettingsTitleStripOverlay(navigation: navigation))
+        titleStrip.sizingOptions = []
+        for view in [titleSurface, titleStrip] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            titleSurface.leadingAnchor.constraint(
+                equalTo: container.leadingAnchor, constant: SettingsWindowMetrics.sidebarWidth + 1),
+            titleSurface.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            titleSurface.topAnchor.constraint(equalTo: container.topAnchor),
+            titleSurface.bottomAnchor.constraint(equalTo: container.safeAreaLayoutGuide.topAnchor),
+            titleStrip.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            titleStrip.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            titleStrip.topAnchor.constraint(equalTo: container.topAnchor),
+            titleStrip.bottomAnchor.constraint(equalTo: container.safeAreaLayoutGuide.topAnchor),
+        ])
         window.contentView = container
         window.isReleasedWhenClosed = false
         // The position and height come back from the last launch; the width is fixed.
@@ -133,7 +159,8 @@ public final class SettingsWindowController: NSWindowController {
         openClaudeUsage: @escaping () -> Bool = { ClaudeUsageAction.open() },
         claudeStatusLineManager: ClaudeStatusLineConnectionManager = ClaudeStatusLineConnectionManager(),
         onClaudeStatusLineDisconnected: @escaping @MainActor () -> Void = {},
-        frameAutosaveName: String? = SettingsWindowController.frameAutosaveName
+        frameAutosaveName: String? = SettingsWindowController.frameAutosaveName,
+        show: @escaping WindowPresentation.Show = WindowPresentation.onScreen
     ) {
         self.init(
             configuration: configuration,
@@ -147,7 +174,8 @@ public final class SettingsWindowController: NSWindowController {
             openClaudeUsage: openClaudeUsage,
             claudeStatusLineManager: claudeStatusLineManager,
             onClaudeStatusLineDisconnected: onClaudeStatusLineDisconnected,
-            frameAutosaveName: frameAutosaveName
+            frameAutosaveName: frameAutosaveName,
+            show: show
         )
     }
 
@@ -159,9 +187,7 @@ public final class SettingsWindowController: NSWindowController {
     public func showSettings() {
         fitToCurrentScreen()
         centerOnFirstShow()
-        showWindow(nil)
-        window?.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        show(self)
     }
 
     /// Centres the window the first time it is shown without a saved frame, and never again.

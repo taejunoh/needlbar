@@ -40,6 +40,12 @@ public enum DesignTokens {
         dark ? WidgetStatusRGB(0x7C, 0x97, 0xFF) : WidgetStatusRGB(0x23, 0x47, 0xD9)
     }
 
+    /// The panel's text buttons. Fixed like `data`, and lighter in dark so 11 pt text reaches 4.5:1
+    /// on the panel (`data` reaches 4.25:1 there).
+    public static func action(dark: Bool) -> WidgetStatusRGB {
+        dark ? WidgetStatusRGB(0x9D, 0xB2, 0xFF) : WidgetStatusRGB(0x23, 0x47, 0xD9)
+    }
+
     /// The second series only, drawn black in light and white in dark. It differs from `data` in
     /// form as well (a thinner line with no fill).
     public static func dataSecondaryOpacity(dark: Bool, increasedContrast: Bool) -> Double {

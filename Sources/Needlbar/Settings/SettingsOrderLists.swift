@@ -111,8 +111,7 @@ struct SettingsRowDropDelegate: DropDelegate {
         isTargeted = false
         guard let provider = info.itemProviders(for: [type]).first else { return false }
         let accept = accept
-        provider.loadDataRepresentation(forTypeIdentifier: typeIdentifier) { data, error in
-            try? "DBG load data=\(String(describing: data)) error=\(String(describing: error)) types=\(provider.registeredTypeIdentifiers)\n".appendLine(to: "/tmp/zz.log")
+        provider.loadDataRepresentation(forTypeIdentifier: typeIdentifier) { data, _ in
             guard let data, let id = String(data: data, encoding: .utf8) else { return }
             Task { @MainActor in accept(id) }
         }
@@ -439,10 +438,4 @@ enum SettingsAnnouncement {
     /// Says `text` to VoiceOver, and to nobody when it is off. A test replaces it to read what
     /// would have been said.
     @MainActor static var post: (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
-}
-
-extension String {
-    func appendLine(to path: String) throws {
-        if let h = FileHandle(forWritingAtPath: path) { h.seekToEndOfFile(); h.write(data(using: .utf8)!); try h.close() }
-    }
 }

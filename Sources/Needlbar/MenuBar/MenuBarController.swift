@@ -175,7 +175,7 @@ public final class MenuBarController: NSObject {
         openClaudeUsage: @escaping @MainActor () -> Bool = { ClaudeUsageAction.open() },
         openAPIBilling: @escaping @MainActor (ProviderAPIBillingAction) -> Bool = { ProviderAPIBillingActionRouter.open($0) },
         claudeStatusLineManager: ClaudeStatusLineConnectionManager = ClaudeStatusLineConnectionManager(),
-        settingsFrameAutosaveName: String? = SettingsWindowController.frameAutosaveName
+        showSettingsWindow: @escaping WindowPresentation.Show = WindowPresentation.onScreen
     ) {
         self.configuration = configuration
         self.snapshotStore = snapshotStore
@@ -210,7 +210,7 @@ public final class MenuBarController: NSObject {
                     })
                 }
             },
-            frameAutosaveName: settingsFrameAutosaveName
+            show: showSettingsWindow
         )
         self.cachedCombinedSnapshot = CombinedUsageSnapshot(
             system: nil, providers: [], capturedAt: .distantPast, systemAvailability: [:]
@@ -243,7 +243,7 @@ public final class MenuBarController: NSObject {
         openCursorSpending: @escaping @MainActor () -> Void = { _ = CursorSpendingAction.open() },
         openClaudeUsage: @escaping @MainActor () -> Bool = { ClaudeUsageAction.open() },
         openAPIBilling: @escaping @MainActor (ProviderAPIBillingAction) -> Bool = { ProviderAPIBillingActionRouter.open($0) },
-        settingsFrameAutosaveName: String? = SettingsWindowController.frameAutosaveName
+        showSettingsWindow: @escaping WindowPresentation.Show = WindowPresentation.onScreen
     ) {
         self.init(
             configuration: configuration,
@@ -269,7 +269,7 @@ public final class MenuBarController: NSObject {
             openCursorSpending: openCursorSpending,
             openClaudeUsage: openClaudeUsage,
             openAPIBilling: openAPIBilling,
-            settingsFrameAutosaveName: settingsFrameAutosaveName
+            showSettingsWindow: showSettingsWindow
         )
     }
 
