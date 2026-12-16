@@ -43,21 +43,22 @@ public final class SystemMonitorSettingsModel: ObservableObject {
         return surface == .menuBar ? preference.menuBarVisible : preference.dashboardVisible
     }
 
-    public func move(_ module: MonitorModuleID, before target: MonitorModuleID) {
-        guard module != target, value.order.contains(module), value.order.contains(target) else { return }
-        var next = value
-        next.order.removeAll { $0 == module }
-        guard let index = next.order.firstIndex(of: target) else { return }
-        next.order.insert(module, at: index)
-        commit(next)
-    }
-
     public func moveModules(from offsets: IndexSet, to destination: Int) {
         var next = value
         next.order.move(fromOffsets: offsets, toOffset: destination)
         guard Set(next.order) == Set(MonitorModuleID.allCases), next.order.count == MonitorModuleID.allCases.count else {
             return
         }
+        commit(next)
+    }
+
+    /// Moves a module one step up (`-1`) or down (`+1`) in the saved order. Nothing happens at an
+    /// end, for a module that is not in the order or for an offset that leaves it. The keyboard
+    /// shortcut, the context menu and the VoiceOver actions all call this.
+    public func moveModule(_ module: MonitorModuleID, by offset: Int) {
+        guard let order = Self.moved(module, by: offset, in: value.order) else { return }
+        var next = value
+        next.order = order
         commit(next)
     }
 
@@ -104,12 +105,11 @@ public final class SystemMonitorSettingsModel: ObservableObject {
         value = configuration.systemMonitor
     }
 
-    public func moveAIProvider(_ provider: ProviderID, before target: ProviderID) {
-        guard provider != target, value.aiOrder.contains(provider), value.aiOrder.contains(target) else { return }
+    /// Moves a provider one step up (`-1`) or down (`+1`) in `aiOrder`; see `moveModule(_:by:)`.
+    public func moveAIProvider(_ provider: ProviderID, by offset: Int) {
+        guard let order = Self.moved(provider, by: offset, in: value.aiOrder) else { return }
         var next = value
-        next.aiOrder.removeAll { $0 == provider }
-        guard let index = next.aiOrder.firstIndex(of: target) else { return }
-        next.aiOrder.insert(provider, at: index)
+        next.aiOrder = order
         commit(next)
     }
 
@@ -124,6 +124,17 @@ public final class SystemMonitorSettingsModel: ObservableObject {
 
     public func refresh() {
         value = configuration.systemMonitor
+    }
+
+    /// `items` with `item` moved by `offset` places, or nil when it would not move.
+    private static func moved<Item: Equatable>(_ item: Item, by offset: Int, in items: [Item]) -> [Item]? {
+        guard offset != 0, let index = items.firstIndex(of: item), items.indices.contains(index + offset) else {
+            return nil
+        }
+        var next = items
+        next.remove(at: index)
+        next.insert(item, at: index + offset)
+        return next
     }
 
     private func commit(_ next: SystemMonitorConfiguration) {

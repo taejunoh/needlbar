@@ -1,4 +1,3 @@
-import SwiftUI
 import Testing
 @testable import NeedlbarApp
 
@@ -24,16 +23,5 @@ struct PerCoreActivitySummaryTests {
 
     @Test func valuesAreClampedToTheZeroToHundredRange() {
         #expect(PerCoreActivitySummary.value([150, -20]) == "2 cores, average 50%, highest 100%")
-    }
-}
-
-@Suite(.serialized, .mainActorHangGuard)
-@MainActor
-struct SettingsStudioHeadingTests {
-    @Test func aSettingsSectionTitleIsOneHeading() throws {
-        try AccessibilityHostedView(SettingsStudioSection(title: "Show in dashboard") { Text("Body") }) { hosted in
-            let headings = hosted.items.filter { $0.role == "AXHeading" }
-            #expect(headings.map(\.label) == ["Show in dashboard"], "\(hosted.items)")
-        }
     }
 }

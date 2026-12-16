@@ -10,7 +10,7 @@ import Testing
     let model = SystemMonitorSettingsModel(configuration: configuration)
 
     model.setVisible(.network, false)
-    model.move(.ai, before: .cpu)
+    model.moveModule(.ai, by: -5)
     model.setPublicIPEnabled(true)
     model.setLocalIPEnabled(true)
     model.setAIProvider(.claude, metric: .cost)
@@ -46,8 +46,9 @@ import Testing
     let configuration = ModuleConfiguration(defaults: defaults)
     let model = SystemMonitorSettingsModel(configuration: configuration)
 
-    model.move(.network, before: .cpu)
-    model.move(.network, before: .network)
+    model.moveModules(from: IndexSet(integer: 3), to: 0)
+    model.moveModules(from: IndexSet(integer: 3), to: 3)
+    model.moveModule(.network, by: 1)
 
     let order = configuration.systemMonitor.order
     #expect(order.count == MonitorModuleID.allCases.count)
@@ -80,7 +81,8 @@ import Testing
     let configuration = ModuleConfiguration(defaults: defaults)
     let model = SystemMonitorSettingsModel(configuration: configuration)
 
-    model.moveAIProvider(.cursor, before: .claude)
+    model.moveAIProvider(.cursor, by: -1)
+    model.moveAIProvider(.cursor, by: -1)
 
     let saved = configuration.systemMonitor
     #expect(saved.aiOrder == [.cursor, .claude, .codex, .gemini])

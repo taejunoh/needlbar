@@ -646,11 +646,12 @@ public struct SystemDashboardPresentation: Equatable, Sendable {
         return "\(Int(value.value.rounded()))%"
     }
 
-    private static func binaryBytes(_ value: UInt64?, fractionDigits: Int = 1) -> String {
+    /// Also System Info's amounts: one formatter for the dashboard and Settings.
+    static func binaryBytes(_ value: UInt64?, fractionDigits: Int = 1) -> String {
         format(value, divisor: 1_024, units: ["B", "KiB", "MiB", "GiB", "TiB"], fractionDigits: fractionDigits)
     }
 
-    private static func decimalBytes(_ value: UInt64?) -> String {
+    static func decimalBytes(_ value: UInt64?) -> String {
         format(value, divisor: 1_000, units: ["B", "KB", "MB", "GB", "TB"])
     }
 

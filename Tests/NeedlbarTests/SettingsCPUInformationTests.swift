@@ -1,6 +1,4 @@
-import AppKit
 import Foundation
-import SwiftUI
 import Testing
 @testable import NeedlbarApp
 @testable import NeedlbarCore
@@ -21,11 +19,10 @@ struct SettingsCPUInformationTests {
         #expect(presentation.value.idlePercent == 75)
         #expect(presentation.value.perCorePercents == [10, 40, 25])
         #expect(presentation.value.status == .fresh(capturedAt: capturedAt))
-        #expect(SettingsCPUInformationView(presentation: presentation).freshnessText
-            == "Sampled \(capturedAt.formatted(date: .abbreviated, time: .shortened))")
+        #expect(presentation.value.sampledText == capturedAt.formatted(date: .abbreviated, time: .shortened))
     }
 
-    @Test func staleSamplesFromDifferentDaysRenderDifferentSuccessfulDates() throws {
+    @Test func staleSamplesFromDifferentDaysSayDifferentSuccessfulDates() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         let firstSuccess = try #require(calendar.date(from: DateComponents(
@@ -43,16 +40,10 @@ struct SettingsCPUInformationTests {
         let second = SettingsCPUInformationPresentation(snapshot: Self.snapshot(
             usage: 25, perCore: [25], availability: .stale(lastSuccessfulAt: secondSuccess), capturedAt: failedAttempt
         ))
-        let firstImage = try SettingsCPUInformationTestHost(presentation: first)
-            .render(width: 477, appearance: .darkAqua)
-        let secondImage = try SettingsCPUInformationTestHost(presentation: second)
-            .render(width: 477, appearance: .darkAqua)
-        let firstPNG = try #require(SettingsCPUInformationTestHost.pngData(firstImage))
-        let secondPNG = try #require(SettingsCPUInformationTestHost.pngData(secondImage))
-        let firstText = SettingsCPUInformationView(presentation: first).freshnessText
-        let secondText = SettingsCPUInformationView(presentation: second).freshnessText
+        let firstText = first.value.sampledText
+        let secondText = second.value.sampledText
 
-        #expect(firstPNG != secondPNG)
+        #expect(firstText.hasPrefix("Last known · "))
         #expect(firstText.contains(firstSuccess.formatted(date: .abbreviated, time: .shortened)))
         #expect(secondText.contains(secondSuccess.formatted(date: .abbreviated, time: .shortened)))
         #expect(firstText != secondText)
@@ -168,49 +159,6 @@ struct SettingsCPUInformationTests {
         #expect(missingFields.value.perCorePercents == nil)
     }
 
-    @Test func hostedCPUInformationRendersAtNarrowAndNormalDetailWidths() throws {
-        let presentation = SettingsCPUInformationPresentation(snapshot: Self.snapshot(
-            usage: 25,
-            perCore: Array(repeating: 25, count: 15),
-            availability: .fresh(capturedAt: Date(timeIntervalSince1970: 80_000))
-        ))
-
-        for (name, width, appearance) in [
-            ("light-normal", 677.0, NSAppearance.Name.aqua),
-            ("dark-minimum", 477.0, NSAppearance.Name.darkAqua),
-        ] {
-            let host = SettingsCPUInformationTestHost(presentation: presentation)
-            let image = try host.render(width: width, appearance: appearance)
-            #expect(image.pixelsWide == Int(width))
-            #expect(image.pixelsHigh > 0)
-            try host.writePNG(image, name: name)
-        }
-    }
-
-    @Test func longCoreGroupNamesWrapAtMinimumDetailWidth() throws {
-        let presentation = SettingsCPUInformationPresentation(snapshot: Self.snapshot(
-            usage: 25,
-            perCore: Array(repeating: 25, count: 15),
-            availability: .fresh(capturedAt: Date(timeIntervalSince1970: 80_000)),
-            hardware: CPUHardwareInfo(
-                name: "Apple M5 Pro",
-                physicalCoreCount: 15,
-                logicalCoreCount: 15,
-                coreGroups: [
-                    CPUHardwareInfo.CoreGroup(name: "Super cluster with wide high-performance cores", physicalCoreCount: 5)!,
-                    CPUHardwareInfo.CoreGroup(name: "Performance cluster optimized for sustained workloads", physicalCoreCount: 10)!,
-                ]
-            )
-        ))
-        let image = try SettingsCPUInformationTestHost(presentation: presentation)
-            .render(width: 477, appearance: .darkAqua)
-
-        #expect(image.pixelsWide == 477)
-        #expect(image.pixelsHigh > 155)
-        let host = SettingsCPUInformationTestHost(presentation: presentation)
-        try host.writePNG(image, name: "long-groups-minimum")
-    }
-
     @Test func reviewFixtureKeepsDeterministicAppleSiliconCPUData() {
         let snapshot = SettingsStudioReviewFixtures.cpuSnapshot()
         let cpu = snapshot.system?.cpu
@@ -258,61 +206,4 @@ struct SettingsCPUInformationTests {
             systemAvailability: [.cpu: availability]
         )
     }
-}
-
-@MainActor
-private struct SettingsCPUInformationTestHost {
-    let presentation: SettingsCPUInformationPresentation
-
-    func render(width: CGFloat, appearance: NSAppearance.Name) throws -> NSBitmapImageRep {
-        _ = NSApplication.shared
-        let content = SettingsCPUInformationView(presentation: presentation)
-            .frame(width: width, alignment: .topLeading)
-            .background(Color(nsColor: .windowBackgroundColor))
-        let hostingView = NSHostingView(rootView: content)
-        let frame = NSRect(x: 0, y: 0, width: width, height: hostingView.fittingSize.height)
-        hostingView.frame = frame
-        let nativeAppearance = try #require(NSAppearance(named: appearance))
-        hostingView.appearance = nativeAppearance
-        let window = NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.appearance = nativeAppearance
-        window.contentView = hostingView
-        window.display()
-        defer { window.close() }
-        for _ in 0..<6 {
-            window.display()
-            hostingView.layoutSubtreeIfNeeded()
-            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
-        }
-        let bitmap = NSBitmapImageRep(
-            bitmapDataPlanes: nil,
-            pixelsWide: Int(width),
-            pixelsHigh: max(1, Int(frame.height.rounded(.up))),
-            bitsPerSample: 8,
-            samplesPerPixel: 4,
-            hasAlpha: true,
-            isPlanar: false,
-            colorSpaceName: .deviceRGB,
-            bytesPerRow: 0,
-            bitsPerPixel: 0
-        )!
-        hostingView.cacheDisplay(in: hostingView.bounds, to: bitmap)
-        return bitmap
-    }
-
-    func writePNG(_ image: NSBitmapImageRep, name: String) throws {
-        let directory = URL(fileURLWithPath: "/tmp/needlbar-cpu-settings-review", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        guard let data = Self.pngData(image) else { throw CPUInformationImageError.pngUnavailable }
-        try data.write(to: directory.appendingPathComponent("\(name).png"), options: .atomic)
-    }
-
-    static func pngData(_ image: NSBitmapImageRep) -> Data? {
-        image.representation(using: .png, properties: [:])
-    }
-}
-
-private enum CPUInformationImageError: Error {
-    case pngUnavailable
 }

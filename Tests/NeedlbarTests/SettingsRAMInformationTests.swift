@@ -1,6 +1,4 @@
-import AppKit
 import Foundation
-import SwiftUI
 import Testing
 @testable import NeedlbarApp
 @testable import NeedlbarCore
@@ -49,10 +47,10 @@ struct SettingsRAMInformationTests {
         #expect(first.value.compressedBytes == 8 * Self.gib)
         #expect(first.value.wiredBytes == 6 * Self.gib)
         #expect(first.value.swapUsedBytes == 2 * Self.gib)
-        #expect(SettingsRAMInformationView(presentation: first).freshnessText.contains("Last known"))
-        #expect(SettingsRAMInformationView(presentation: first).freshnessText.contains(Self.time.formatted(date: .abbreviated, time: .shortened)))
-        #expect(!SettingsRAMInformationView(presentation: first).freshnessText.contains(Self.time.addingTimeInterval(60).formatted(date: .abbreviated, time: .shortened)))
-        #expect(SettingsRAMInformationView(presentation: first).freshnessText != SettingsRAMInformationView(presentation: second).freshnessText)
+        #expect(first.value.sampledText.contains("Last known"))
+        #expect(first.value.sampledText.contains(Self.time.formatted(date: .abbreviated, time: .shortened)))
+        #expect(!first.value.sampledText.contains(Self.time.addingTimeInterval(60).formatted(date: .abbreviated, time: .shortened)))
+        #expect(first.value.sampledText != second.value.sampledText)
     }
 
     @Test func unavailableOrMissingAvailabilityClearsOrphansAndPriorDynamics() {
@@ -121,51 +119,6 @@ struct SettingsRAMInformationTests {
         #expect(snapshot.system?.memory.usedBytes == 36 * Self.gib)
         #expect(snapshot.systemAvailability[.memory] == .fresh(capturedAt: Self.time))
         #expect(snapshot.system?.cpu.totalUsage?.value == 25)
-    }
-
-    @Test func attachedNativeRAMCardRendersNormalMinimumStaleAndUnavailableFixtures() throws {
-        let fixtures: [(String, Double, NSAppearance.Name, CombinedUsageSnapshot)] = [
-            ("light-normal", 677, .aqua, Self.snapshot()),
-            ("dark-minimum", 477, .darkAqua, Self.snapshot()),
-            ("stale-critical", 477, .darkAqua, Self.snapshot(pressure: "critical", availability: .stale(lastSuccessfulAt: Self.time))),
-            ("unavailable", 477, .darkAqua, Self.snapshot(availability: .unavailable(code: "memoryUnavailable")))
-        ]
-        for (name, width, appearance, snapshot) in fixtures {
-            let bitmap = try Self.render(snapshot: snapshot, width: width, appearance: appearance)
-            #expect(bitmap.pixelsWide == Int(width))
-            #expect(bitmap.pixelsHigh > 0)
-            let data = try #require(bitmap.representation(using: .png, properties: [:]))
-            let directory = URL(fileURLWithPath: "/tmp/needlbar-ram-settings-review", isDirectory: true)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            try data.write(to: directory.appendingPathComponent("\(name).png"), options: .atomic)
-        }
-    }
-
-    private static func render(snapshot: CombinedUsageSnapshot, width: CGFloat, appearance: NSAppearance.Name) throws -> NSBitmapImageRep {
-        _ = NSApplication.shared
-        let content = SettingsRAMInformationView(presentation: SettingsRAMInformationPresentation(snapshot: snapshot))
-            .frame(width: width, alignment: .topLeading)
-            .background(Color(nsColor: .windowBackgroundColor))
-        let hosting = NSHostingView(rootView: content)
-        let frame = NSRect(x: 0, y: 0, width: width, height: hosting.fittingSize.height)
-        hosting.frame = frame
-        let nativeAppearance = try #require(NSAppearance(named: appearance))
-        hosting.appearance = nativeAppearance
-        let window = NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.appearance = nativeAppearance
-        window.contentView = hosting
-        defer { window.close() }
-        for _ in 0..<6 {
-            window.display()
-            hosting.layoutSubtreeIfNeeded()
-            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
-        }
-        let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(width),
-            pixelsHigh: max(1, Int(frame.height.rounded(.up))), bitsPerSample: 8, samplesPerPixel: 4,
-            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
-        hosting.cacheDisplay(in: hosting.bounds, to: bitmap)
-        return bitmap
     }
 
     static func snapshot(total: UInt64? = 48 * gib, used: UInt64? = 36 * gib, available: UInt64? = 12 * gib, compressed: UInt64? = 8 * gib, wired: UInt64? = 6 * gib, swap: UInt64? = 2 * gib, pressure: String? = "normal", availability: MetricAvailability? = .fresh(capturedAt: time)) -> CombinedUsageSnapshot {

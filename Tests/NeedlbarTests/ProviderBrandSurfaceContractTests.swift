@@ -76,8 +76,13 @@ struct ProviderBrandSurfaceContractTests {
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
         let model = SystemMonitorSettingsModel(configuration: ModuleConfiguration(defaults: defaults))
-        let pane = SettingsStudioConfigurationPane(model: model, page: .layout, surface: .menuBar)
-            .frame(width: 700, height: 660)
+        let pane = Form {
+            SettingsModulesSection(model: model)
+            SettingsProvidersSection(model: model)
+            SettingsNetworkSection(model: model)
+        }
+        .settingsFormAppearance()
+        .frame(width: 700, height: 660)
         let light = Self.host(pane, appearance: .aqua)
         let dark = Self.host(pane, appearance: .darkAqua)
 
@@ -129,7 +134,7 @@ struct ProviderBrandSurfaceContractTests {
         "Sources/Needlbar/Modules/Overview/SystemDashboardPopoverView.swift",
         "Sources/Needlbar/Modules/Overview/OverviewPopoverView.swift",
         "Sources/Needlbar/Modules/Provider/ProviderPopoverView.swift",
-        "Sources/Needlbar/Settings/SettingsStudioConfigurationPane.swift",
+        "Sources/Needlbar/Settings/SettingsOrderLists.swift",
         "Sources/Needlbar/Settings/SettingsSidebarView.swift",
     ]
 

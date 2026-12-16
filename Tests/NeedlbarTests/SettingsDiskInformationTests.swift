@@ -1,6 +1,4 @@
-import AppKit
 import Foundation
-import SwiftUI
 import Testing
 @testable import NeedlbarApp
 @testable import NeedlbarCore
@@ -34,11 +32,11 @@ struct SettingsDiskInformationTests {
         #expect(first.value.usedPercent == 75)
         #expect(first.value.readBytesPerSecond == 12_582_912)
         #expect(first.value.writeBytesPerSecond == 3_145_728)
-        let text = SettingsDiskInformationView(presentation: first).freshnessText
+        let text = first.value.sampledText
         #expect(text.contains("Last known"))
         #expect(text.contains(Self.time.formatted(date: .abbreviated, time: .shortened)))
         #expect(!text.contains(Self.time.addingTimeInterval(60).formatted(date: .abbreviated, time: .shortened)))
-        #expect(text != SettingsDiskInformationView(presentation: nextDay).freshnessText)
+        #expect(text != nextDay.value.sampledText)
     }
 
     @Test func unknownTotalIsNotInferredAndZeroCapacitySuppressesDynamics() {
@@ -102,9 +100,6 @@ struct SettingsDiskInformationTests {
             #expect(presentation.value.writeBytesPerSecond == write)
             #expect(presentation.value.usedPercent == 75)
         }
-        #expect(SettingsDiskInformationView.rateText(0) == "0 B/s")
-        #expect(SettingsDiskInformationView.rateText(nil) == "—")
-        #expect(SettingsDiskInformationView.rateText(12_582_912) == "12.0 MiB/s")
     }
 
     @Test func volumeLabelsAreTrimmedOrSafelyReplacedWithoutErasingValues() {
@@ -129,25 +124,6 @@ struct SettingsDiskInformationTests {
         #expect(snapshot.system?.memory.totalBytes == 51_539_607_552)
     }
 
-    @Test func attachedNativeDiskCardRendersLightMinimumLongNameStaleAndUnavailable() throws {
-        let fixtures: [(String, CGFloat, NSAppearance.Name, CombinedUsageSnapshot)] = [
-            ("light-normal", 677, .aqua, Self.snapshot()),
-            ("dark-minimum", 477, .darkAqua, Self.snapshot()),
-            ("long-name", 477, .darkAqua, Self.snapshot(name: String(repeating: "Long Macintosh HD volume name ", count: 5))),
-            ("stale", 477, .darkAqua, Self.snapshot(availability: .stale(lastSuccessfulAt: Self.time))),
-            ("unavailable", 477, .darkAqua, Self.snapshot(availability: .unavailable(code: "diskUnavailable")))
-        ]
-        for (name, width, appearance, snapshot) in fixtures {
-            let bitmap = try Self.render(snapshot: snapshot, width: width, appearance: appearance)
-            #expect(bitmap.pixelsWide == Int(width))
-            #expect(bitmap.pixelsHigh > 0)
-            let data = try #require(bitmap.representation(using: .png, properties: [:]))
-            let directory = URL(fileURLWithPath: "/tmp/needlbar-disk-settings-review", isDirectory: true)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            try data.write(to: directory.appendingPathComponent("\(name).png"), options: .atomic)
-        }
-    }
-
     private static func expectUnavailableDynamics(_ value: SettingsDiskInformationValue) {
         #expect(value.usedBytes == nil)
         #expect(value.availableBytes == nil)
@@ -156,30 +132,6 @@ struct SettingsDiskInformationTests {
         #expect(value.writeBytesPerSecond == nil)
         #expect(value.successfulAt == nil)
         #expect(value.status == .unavailable)
-    }
-
-    private static func render(snapshot: CombinedUsageSnapshot, width: CGFloat, appearance: NSAppearance.Name) throws -> NSBitmapImageRep {
-        _ = NSApplication.shared
-        let content = SettingsDiskInformationView(presentation: SettingsDiskInformationPresentation(snapshot: snapshot))
-            .frame(width: width, alignment: .topLeading).background(Color(nsColor: .windowBackgroundColor))
-        let hosting = NSHostingView(rootView: content)
-        let frame = NSRect(x: 0, y: 0, width: width, height: hosting.fittingSize.height)
-        hosting.frame = frame
-        let nativeAppearance = try #require(NSAppearance(named: appearance))
-        hosting.appearance = nativeAppearance
-        let window = NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.appearance = nativeAppearance
-        window.contentView = hosting
-        defer { window.close() }
-        for _ in 0..<6 {
-            window.display()
-            hosting.layoutSubtreeIfNeeded()
-            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
-        }
-        let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(width), pixelsHigh: max(1, Int(frame.height.rounded(.up))), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
-        hosting.cacheDisplay(in: hosting.bounds, to: bitmap)
-        return bitmap
     }
 
     static func snapshot(name: String = "Macintosh HD", total: UInt64? = 1_099_511_627_776, used: UInt64? = 824_633_720_832, available: UInt64? = 274_877_906_944, read: UInt64? = 12_582_912, write: UInt64? = 3_145_728, hasDisk: Bool = true, availability: MetricAvailability? = .fresh(capturedAt: time)) -> CombinedUsageSnapshot {

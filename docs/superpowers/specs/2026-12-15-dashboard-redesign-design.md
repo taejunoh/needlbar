@@ -430,9 +430,12 @@ No storage changes: one order, one provider order, visibility per surface, as to
   | Group | Rows | Note under the group |
   |---|---|---|
   | CPU | Model; Cores; Core groups; Sampled (or "Last known · <time>") | none |
-  | Memory | Total; Compressed; Wired; Swap; Pressure; Sampled | "Compressed and Wired are included in Used. Swap uses disk space." |
-  | Disk | System volume (/); Total; Sampled | "Capacity is for the system volume. I/O is for its backing device and may include other volumes." |
-  | Network | Reported interface names; Traffic sampled | The two existing notes on combined traffic and the cached public IP |
+  | Memory | Total; Compressed; Wired; Swap; Pressure; Sampled | "Compressed and Wired are part of used memory. Swap uses disk space." |
+  | Disk | System volume (/); Total; Sampled | "Capacity is for the system volume." |
+  | Network | Reported interface names; Traffic sampled | "Names reported by macOS. They may include loopback and VPN interfaces." |
+
+  The notes explain only the rows the page shows: the old notes on a used share, I/O, combined traffic and the
+  cached public IP went with those figures (amended after the PR 5 review).
 
 ### 6.6 Dropped or merged
 
@@ -713,9 +716,20 @@ releases are independent and may be one. PR 1 could ship alone (colours and widg
 - **Tests to add.** Moves by one step and at both ends. Each list row has the two VoiceOver actions
   and fully labelled checkboxes. The preview caption for nothing left out, three left out and the
   icon fallback. System Info shows each fact once and no live rate. No module page in the sidebar.
-- **Hand checks.** Dragging inside the grouped form on macOS 14, 15 and 27. ⌥⌘↑ and ⌥⌘↓. A
-  VoiceOver move and its announcement. The preview following each change. The up and down buttons
-  are removed only after these pass.
+- **Hand checks** (required before release; no test sends an event or starts a drag). A
+  physical drag of a row in both lists on macOS 14, 15 and 27, and that text or a file (a
+  `.plist` too) from another app is refused without highlighting a row; one physical drag before
+  merge, since no test proves what the drag item puts on the pasteboard; press Esc while dragging
+  over a row and the highlight goes away. A click on a row's empty middle focuses the
+  row, and ⌥⌘↑ and ⌥⌘↓ then move it, also from a checkbox in it. A VoiceOver move and its
+  announcement. The preview following each change. System Info values select and copy. The up
+  and down buttons are removed only after these pass.
+- **As built.** A grouped form is not a list: rows are dragged with `onDrag` and `onDrop`, the
+  dragged row's id stays in process (120 s, renewed while it is held over a row of its list)
+  under a marker item of a declared type, and the whole row reacts. A drop refuses anything that
+  carries a file URL, since a property-list file conforms to the marker's type. The focused row
+  draws its own outline, dimmed when the window is not active, and is the row's accessibility
+  element: name, place and the two move actions, with the checkboxes beside it and no container.
 
 ## 9. Risks
 

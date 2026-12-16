@@ -38,6 +38,8 @@ enum DesignStyle {
     static let plot = Grey.plot
     /// The second series only, in the same chart as `data`.
     static let dataSecondary = Grey.dataSecondary
+    /// The strip behind the menu bar preview in Settings: black 6%, white 8% in dark.
+    static let previewStrip = Grey.previewStrip
 
     /// A grey that is black in light and white in dark, at the token's opacity for the
     /// environment. A `ShapeStyle`, so it resolves where it is drawn.
@@ -45,12 +47,14 @@ enum DesignStyle {
         case dataSecondary
         case track
         case plot
+        case previewStrip
 
         func opacity(dark: Bool, increasedContrast: Bool) -> Double {
             switch self {
             case .dataSecondary: DesignTokens.dataSecondaryOpacity(dark: dark, increasedContrast: increasedContrast)
             case .track: DesignTokens.trackOpacity(dark: dark, increasedContrast: increasedContrast)
             case .plot: DesignTokens.plotOpacity(increasedContrast: increasedContrast)
+            case .previewStrip: dark ? 0.08 : 0.06
             }
         }
 

@@ -17,6 +17,18 @@ struct SettingsCPUInformationValue: Equatable {
     let status: SettingsCPUInformationStatus
     let lastSuccessfulAt: Date?
     let reason: String?
+
+    /// The "Sampled" row of System Info: the time of the sample, "Last known · <time>" when the
+    /// reading is old, or the reason there is none.
+    var sampledText: String {
+        switch status {
+        case let .fresh(capturedAt): capturedAt.formatted(date: .abbreviated, time: .shortened)
+        case let .stale(lastSuccessfulAt):
+            "Last known · \(lastSuccessfulAt.formatted(date: .abbreviated, time: .shortened))"
+        case .warmingUp: reason ?? "Waiting for the first CPU sample"
+        case .unavailable: reason ?? "CPU information is unavailable"
+        }
+    }
 }
 
 @MainActor

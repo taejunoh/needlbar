@@ -15,7 +15,7 @@ public final class SettingsWindowController: NSWindowController {
     private let diskInformationPresentation: SettingsDiskInformationPresentation
     private let networkInformationPresentation: SettingsNetworkInformationPresentation
     private var screenObservation: SettingsScreenObservation?
-    private let navigation: SettingsNavigation
+    let navigation: SettingsNavigation
     private let show: WindowPresentation.Show
     private var titleSubscription: AnyCancellable?
     /// True until the window has been placed once: when no saved frame came back, the first show

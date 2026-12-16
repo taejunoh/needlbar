@@ -345,21 +345,6 @@ struct SettingsStudioTests {
         #expect(saved.ai == initial.ai)
     }
 
-    @Test func settingsSectionUsesAllocatedDetailWidth() throws {
-        let measurement = SettingsStudioWidthMeasurement()
-        let content = SettingsStudioMeasuringLayout(measurement: measurement) {
-            SettingsStudioSection(title: "Show in dashboard") {
-                SettingsStudioToggle(title: "CPU", value: .constant(true))
-            }
-        }.frame(width: 500, height: 160, alignment: .topLeading)
-        let host = NSHostingView(rootView: content)
-        host.frame = NSRect(x: 0, y: 0, width: 500, height: 160)
-        host.layoutSubtreeIfNeeded()
-        _ = host.fittingSize
-        let width = try #require(measurement.width)
-        #expect(width >= 499)
-    }
-
     @Test func hostingLayoutDoesNotOverwriteWindowMinimum() async throws {
         let name = "SettingsStudio.window-minimum.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: name))
@@ -396,18 +381,6 @@ struct SettingsStudioTests {
             configuration: configuration, availableWidth: 240))
         #expect(model.result.tooltip == "CPU —")
         #expect(model.result.configuredModuleIDs == [.cpu])
-    }
-
-    @Test func tabsAreTheTwoSurfacesAndAlertsIsNotOne() {
-        #expect(SettingsStudioTab.allCases == [.menuBar, .dashboard])
-        #expect(SettingsStudioTab.menuBar.surface == .menuBar)
-        #expect(SettingsStudioTab.dashboard.surface == .dashboard)
-        #expect(SettingsStudioPage.layout.tabs == [.menuBar, .dashboard])
-        #expect(SettingsStudioPage.module(.cpu).tabs == [.menuBar, .dashboard])
-        // Provider, Notifications and Data pages edit no surface: they have no picker.
-        #expect(SettingsStudioPage.notifications.tabs.isEmpty)
-        #expect(SettingsStudioPage.data.tabs.isEmpty)
-        #expect(SettingsStudioPage.provider(.claude).tabs.isEmpty)
     }
 
     static var emptySnapshot: CombinedUsageSnapshot {
@@ -491,24 +464,4 @@ struct SettingsStudioTests {
         #expect(SystemDashboardPresentation(snapshot: Self.emptySnapshot,
             configuration: configuration).moduleIDs == [.ai, .memory])
     }
-}
-
-private struct SettingsStudioMeasuringLayout: Layout {
-    let measurement: SettingsStudioWidthMeasurement
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard let view = subviews.first else { return .zero }
-        let size = view.sizeThatFits(proposal)
-        if proposal.width == 500 { measurement.record(size.width) }
-        return size
-    }
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: proposal)
-    }
-}
-
-private final class SettingsStudioWidthMeasurement: @unchecked Sendable {
-    private let lock = NSLock()
-    private var measuredWidth: CGFloat?
-    var width: CGFloat? { lock.withLock { measuredWidth } }
-    func record(_ width: CGFloat) { lock.withLock { measuredWidth = width } }
 }

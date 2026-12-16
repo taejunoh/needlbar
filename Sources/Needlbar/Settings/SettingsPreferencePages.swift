@@ -2,8 +2,7 @@ import AppKit
 import NeedlbarCore
 import SwiftUI
 
-/// Notifications and Data & Privacy, and the layout and module pages that stay as they were
-/// until the Menu Bar & Dashboard page and System Info replace them.
+/// Notifications, Data & Privacy and the Menu Bar & Dashboard page.
 extension SettingsView {
     var notificationsPage: some View {
         Form {
@@ -37,50 +36,32 @@ extension SettingsView {
         .settingsFormAppearance()
     }
 
-    // MARK: Layout and module pages (replaced by PR 5)
+    // MARK: Menu Bar & Dashboard
 
-    @ViewBuilder
-    func legacyPage(page: SettingsStudioPage, tab: Binding<SettingsStudioTab>) -> some View {
-        let selectedTab = tab.wrappedValue
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                if page == .layout, let line = InstallLocationSettingsLine(location: installLocation) {
+    /// The install notice and the menu bar preview stay put; the groups under them scroll.
+    var layoutPage: some View {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 12) {
+                if let line = InstallLocationSettingsLine(location: installLocation) {
                     installLocationLine(line)
                 }
-                Picker("Settings surface", selection: tab) {
-                    ForEach(page.tabs) { Text($0.rawValue).tag($0) }
-                }.pickerStyle(.segmented)
-                if page == .module(.cpu) {
-                    SettingsCPUInformationView(presentation: cpuInformationPresentation)
-                }
-                if page == .module(.memory) {
-                    SettingsRAMInformationView(presentation: ramInformationPresentation)
-                }
-                if page == .module(.disk) {
-                    SettingsDiskInformationView(presentation: diskInformationPresentation)
-                }
-                if page == .module(.network) {
-                    SettingsNetworkInformationView(
-                        presentation: networkInformationPresentation,
-                        ipVisibility: SettingsNetworkIPVisibility(
-                            tab: selectedTab,
-                            localEnabled: systemMonitorModel.value.localIPEnabled,
-                            publicEnabled: systemMonitorModel.value.publicIPEnabled
-                        )
-                    )
-                }
-                if page == .layout { SettingsPreviewView(model: preview) }
-                SettingsStudioConfigurationPane(model: systemMonitorModel, page: page, surface: selectedTab.surface)
-                Spacer(minLength: 0)
+                SettingsPreviewView(model: preview)
             }
             .padding(SettingsWindowMetrics.padding)
             .frame(maxWidth: .infinity, alignment: .leading)
+            Divider()
+            Form {
+                SettingsModulesSection(model: systemMonitorModel)
+                SettingsProvidersSection(model: systemMonitorModel)
+                SettingsNetworkSection(model: systemMonitorModel)
+            }
+            .settingsFormAppearance()
         }
     }
 
     @ViewBuilder private func installLocationLine(_ line: InstallLocationSettingsLine) -> some View {
         HStack(spacing: 8) {
-            Text(line.text).font(.callout).foregroundStyle(.secondary)
+            Text(line.text).font(DesignStyle.label).foregroundStyle(.secondary)
             if line.showsReveal {
                 Button(InstallLocationSettingsLine.revealTitle, action: revealInstalledBundle)
             }

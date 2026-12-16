@@ -76,7 +76,6 @@ public struct SettingsView: View {
     /// The selected page. The window controller owns it, so the selection outlives this view
     /// and the window title follows it.
     @ObservedObject var navigation: SettingsNavigation
-    @State var selectedTab: SettingsStudioTab = .menuBar
     @State var claudeUsageState = SettingsClaudeUsageRowState()
     @State var claudeStatusLineState: ConnectionState = .disconnected
     @State var claudeStatusLineError: String?
@@ -200,9 +199,8 @@ public struct SettingsView: View {
     }
 
     public var body: some View {
-        settingsWindowContent(
-            page: Binding(get: { navigation.page }, set: { navigation.page = $0 }),
-            tab: $selectedTab)
+        settingsWindowContent(page: Binding(get: { navigation.page }, set: { navigation.page = $0 }))
+        .environment(\.settingsFocusedRowName, navigation.focusedRowName)
         .task { await QuotaPresentationTicker.run { claudeQuotaPresentation.reproject(at: $0) } }
         .onReceive(NotificationCenter.default.publisher(for: ModuleConfiguration.systemMonitorDidChangeNotification)
             .receive(on: RunLoop.main)) { note in
@@ -214,10 +212,7 @@ public struct SettingsView: View {
     /// A plain two-pane layout, not a split view, so no sidebar toggle or toolbar appears.
     /// The sidebar's material runs under the transparent title bar; the page sits beside it.
     @ViewBuilder
-    func settingsWindowContent(
-        page: Binding<SettingsStudioPage>,
-        tab: Binding<SettingsStudioTab>
-    ) -> some View {
+    func settingsWindowContent(page: Binding<SettingsStudioPage>) -> some View {
         HStack(spacing: 0) {
             SettingsSidebarView(selection: page)
             Divider().ignoresSafeArea()
@@ -225,19 +220,20 @@ public struct SettingsView: View {
             // content does not pull the sidebar across the window.
             ZStack(alignment: .topLeading) {
                 Color.clear
-                settingsDetailContent(page: page.wrappedValue, tab: tab)
+                settingsDetailContent(page: page.wrappedValue)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
     @ViewBuilder
-    func settingsDetailContent(page: SettingsStudioPage, tab: Binding<SettingsStudioTab>) -> some View {
+    func settingsDetailContent(page: SettingsStudioPage) -> some View {
         switch page {
-        case .layout, .module: legacyPage(page: page, tab: tab)
+        case .layout: layoutPage
         case let .provider(provider): providerPage(provider)
         case .notifications: notificationsPage
         case .data: dataPage
+        case .systemInfo: systemInfoPage
         }
     }
 
