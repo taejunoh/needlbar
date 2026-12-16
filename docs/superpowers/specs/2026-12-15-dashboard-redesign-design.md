@@ -716,9 +716,15 @@ releases are independent and may be one. PR 1 could ship alone (colours and widg
 - **Tests to add.** Moves by one step and at both ends. Each list row has the two VoiceOver actions
   and fully labelled checkboxes. The preview caption for nothing left out, three left out and the
   icon fallback. System Info shows each fact once and no live rate. No module page in the sidebar.
-- **Hand checks.** Dragging inside the grouped form on macOS 14, 15 and 27. ⌥⌘↑ and ⌥⌘↓. A
-  VoiceOver move and its announcement. The preview following each change. The up and down buttons
-  are removed only after these pass.
+- **Hand checks** (required before release; no test sends an event or starts a drag). A
+  physical drag of a row in both lists on macOS 14, 15 and 27, and that text or a file from
+  another app is refused without highlighting a row. A click on a row's empty middle focuses the
+  row, and ⌥⌘↑ and ⌥⌘↓ then move it, also from a checkbox in it. A VoiceOver move and its
+  announcement. The preview following each change. System Info values select and copy. The up
+  and down buttons are removed only after these pass.
+- **As built.** A grouped form is not a list: rows are dragged with `onDrag` and `onDrop`, the
+  dragged row's id stays in process under a marker item of a declared type, and the whole row
+  reacts. The focused row draws its own outline.
 
 ## 9. Risks
 

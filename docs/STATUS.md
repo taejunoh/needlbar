@@ -20,18 +20,31 @@ Data & Privacy; System Info. `SettingsStudioPage` is `.layout`, `.provider`, `.n
   spec's caption) and "Network on the dashboard" (the two IP switches, each on its own, and the existing caption).
   Storage is unchanged: one order, one provider order, visibility per surface; nothing is migrated.
 - Reordering without a mouse, all ending in one `SystemMonitorSettingsModel.moveModule(_:by:)` or `moveAIProvider(_:by:)`
-  (-1 up, +1 down, nothing at an end): ⌥⌘↑ and ⌥⌘↓ while a row has the focus (`onKeyPress` on the focusable row), "Move
-  Up" and "Move Down" in the row's context menu (dimmed at the ends), and the same two as VoiceOver actions. A row's value is
-  its place ("2 of 6"), and a move is announced ("CPU, 2 of 6"). Dragging a row onto another uses `draggable` and
-  `dropDestination` carrying the row's own identity as text (a drop accepts only its own list's rows): a grouped form is
-  not a list, so `onMove` does nothing there. The up and down buttons are removed.
+  (-1 up, +1 down, nothing at an end): ⌥⌘↑ and ⌥⌘↓ while a row, or a checkbox in it, has the focus (`onKeyPress` on the
+  row), "Move Up" and "Move Down" in the row's context menu (dimmed at the ends), and the same two as VoiceOver actions. A
+  row's value is its place ("2 of 6"), and a move is announced ("CPU, 2 of 6"). The row's tooltip says "Drag to reorder, or
+  press ⌥⌘↑ or ⌥⌘↓." The up and down buttons are removed.
+- Dragging: a grouped form is not a list, so `onMove` does nothing there; a row uses `onDrag` and `onDrop`. A dragged row
+  puts a marker of a declared type (a property list, own process only: nothing readable reaches another app) on the
+  pasteboard, and its list and id stay in process (`SettingsDragState`, 30 s). A type of our own that the system does not
+  declare comes back from the pasteboard with nothing in it, which a test showed and an Info.plist entry would cure but a
+  test process does not have. A drop accepts only the marker while a row of the same list is being dragged and highlights
+  only then, so text, a file, a row of the other list or a stale marker are refused and nothing lights up. Dragged down a row
+  lands after the one it is dropped on, dragged up before it.
+- The whole row reacts: the 32 pt content and the gap above and below it up to the next row, the whole width, empty middle
+  included (checkboxes keep their own clicks). The focused row is drawn by the row (an outline and a quiet fill, 4.6:1 and
+  4.7:1 on the worst backdrops, 3:1 needed), not by the system ring, which landed on a checkbox. The row's focus target
+  sits behind the checkboxes and a tap on the row focuses it.
 - Row height: the list rows ask for 32 and come out at about 36 to 37. A grouped form adds 10 pt above and below and keeps a
   row at 36 pt or more (measured on SDK 14, 15 and 27: a padded 32 row was 52); `settingsListRowHeight` reports the content
-  shorter so a row is at the form's minimum, not 52.
+  shorter so a row is at the form's minimum, not 52. The pinned preview starts 20 pt under the title bar, which the
+  window's own title strip fills, and the list scrolls under neither.
 - System Info: read-only label and value rows over the four presentation models (`SystemInfoContent`, values selectable):
   CPU (Model, Cores, Core groups, Sampled), Memory (Total, Compressed, Wired, Swap, Pressure, Sampled; GiB), Disk (System
   volume (/), Total in GB as on the dashboard, Sampled), Network (Reported interface names, Traffic sampled), with the notes
-  under the groups. Stale says "Last known · <time>"; nothing read says "—" (VoiceOver "Unavailable") and why in the sampled
+  under the groups (Memory: "Compressed and Wired are part of used memory. Swap uses disk space."; Disk: "Capacity is for
+  the system volume."; Network: "Names reported by macOS. They may include loopback and VPN interfaces."; the spec's table
+  is amended: the old notes explained figures that are no longer on the page). Stale says "Last known · <time>"; nothing read says "—" (VoiceOver "Unavailable") and why in the sampled
   row. Pressure at warning or critical is a `StatusText`. Only the volume name may truncate (middle, tooltip). No rate,
   percentage or address.
 - Deleted with their last reader: the four `Settings*InformationView` files, `SettingsStudioConfigurationPane`,
@@ -39,13 +52,30 @@ Data & Privacy; System Info. `SettingsStudioPage` is `.layout`, `.provider`, `.n
   picker, `SettingsNetworkIPVisibility`, the per-view `freshnessText`/`stateLabel` (now `sampledText` and
   `trafficSampledText` on the values). `PerCoreActivityBars` stays: the dashboard draws it. The presentation models keep
   their live fields (usage, idle, per core, rates, addresses): their model-level tests are the rule tests of 8.5.
-- `MenuBarController` takes `settingsFrameAutosaveName` so its tests no longer write the real window frame.
-- Tests: `SettingsMenuBarDashboardPageTests` (moves and both ends, the three paths, drag drop arithmetic, caption, rules),
-  `SettingsSystemInfoTests`; `SettingsWindowLayoutTests` (eight pages, page-area ink, known text); the four information
-  suites keep their model cases and lose the card renders and `freshnessText`.
-- Hand checks still open: dragging a row inside the grouped form and ⌥⌘↑ and ⌥⌘↓ on a focused row on macOS 14, 15 and 27
-  (neither can be driven offscreen), a VoiceOver move and its announcement, the preview following each change, a click
-  focusing a row, the sidebar selection on macOS 27 (draws black offscreen).
+- `SystemMonitorSettingsModel.move(_:before:)` and `moveAIProvider(_:before:)` are gone (only tests called them).
+- Tests: nothing here posts or sends an event, orders a window, activates the app or starts a drag session. They run on the
+  real Settings window, built and laid out and never ordered (`SettingsOffscreenHost`): accessibility frames, the menu a
+  point would open (`menu(for:)`), the drag-destination methods with a fake `NSDraggingInfo` on a private, uniquely named
+  pasteboard, accessibility actions and presses, and bitmaps. `SettingsOrderRowWiringTests` covers the reaction at the
+  edges, the empty middle and beside the checkboxes, drops (down, up, own list, refusals), the context menu items and their
+  ends, the announcement, both IP switches, the compact defaults and the preview; `SettingsOrderRowLookTests` the focus
+  outline (3:1) and the tooltip; `SettingsMenuBarDashboardPageTests`, `SettingsSystemInfoTests`,
+  `SettingsWindowLayoutTests`; the four information suites keep their model cases. `SettingsReviewPicturesTests` draws
+  the review pictures when `NEEDLBAR_REVIEW_PICTURES` names a folder.
+- Hand checks, required before the Settings release (nothing above can do them without a mouse or a keyboard):
+  1. A physical drag of a row, in both lists, on macOS 14, 15 and 27: it starts, the target row highlights, a drop
+     reorders, a drop of text or a file from another app does nothing and highlights nothing.
+  2. A click on a row's empty middle focuses the row (outline drawn, no ring on a checkbox), and ⌥⌘↑ and ⌥⌘↓ then move it,
+     also while a checkbox in the row has the focus (Keyboard navigation on).
+  3. A VoiceOver move: "Move Up" or "Move Down" from the actions menu and the announcement ("CPU, 2 of 6").
+  4. The preview following each change, and its place below the title strip with the page scrolled.
+  5. System Info values select and copy, including Pressure at warning and critical.
+  6. The sidebar selection on macOS 27 (it draws black offscreen), and a real right click on a row.
+- Follow-up: the presentation models still carry fields nothing reads any more (usage, idle and per-core percentages of
+  `SettingsCPUInformationValue`; used and available bytes and the used percent of `SettingsRAMInformationValue`; the same and
+  the read and write rates of `SettingsDiskInformationValue`; the rates, local and public addresses of
+  `SettingsNetworkInformationValue`). Their model-level tests are the rule tests of 8.5; remove the fields and those cases
+  together when the spec says so.
 
 ## 2026-12-16 Redesign PR 4: Settings window and its provider, Notifications and Data pages (branch claude/redesign-settings, from main with PRs 1 to 3, not released)
 
