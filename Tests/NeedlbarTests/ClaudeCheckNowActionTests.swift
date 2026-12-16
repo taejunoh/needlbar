@@ -269,7 +269,7 @@ extension ClaudeCheckNowActionTests {
             openCursorSpending: {},
             openClaudeUsage: { counts.others += 1; return true },
             claudeQuotaPresentation: SettingsClaudeQuotaPresentation(snapshot: combined(snapshot), now: now)
-        ).claudeUsageRowContent
-        try AccessibilityHostedView(row, body: { try body($0, counts) })
+        ).hostedClaudeQuotaForm()
+        try AccessibilityHostedView(row, width: 520, body: { try body($0, counts) })
     }
 }

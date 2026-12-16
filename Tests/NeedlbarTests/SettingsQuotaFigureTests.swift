@@ -70,7 +70,7 @@ struct SettingsQuotaFigureTests {
         return try #require(presentation.ai.first { $0.provider == .claude })
     }
 
-    /// The plain texts of the Settings Claude row, in order.
+    /// The plain texts of the Settings Quota rows, in order: each row's label, then its value.
     private func settingsRowTexts(_ snapshot: ProviderSnapshot, at now: Date) throws -> [String] {
         let name = "SettingsQuotaFigure.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: name))
@@ -83,10 +83,16 @@ struct SettingsQuotaFigureTests {
             notificationService: QuotaNotificationService(store: ProviderSnapshotStore(), preferences: preferences),
             openCursorSpending: {},
             claudeQuotaPresentation: SettingsClaudeQuotaPresentation(snapshot: combined(snapshot, at: now), now: now)
-        ).claudeUsageRowContent
+        ).hostedClaudeQuotaForm()
         var texts: [String] = []
         try AccessibilityHostedView(row, width: 520) { hosted in texts = hosted.staticTexts }
         return texts
+    }
+
+    /// The value shown beside a row's label, or nil when that row is not drawn.
+    private func value(of label: String, in texts: [String]) -> String? {
+        guard let index = texts.firstIndex(of: label), index + 1 < texts.count else { return nil }
+        return texts[index + 1]
     }
 
     // MARK: - The model
@@ -201,38 +207,38 @@ struct SettingsQuotaFigureTests {
 
     @Test func aCurrentFigureKeepsItsQuotaLine() throws {
         let texts = try settingsRowTexts(try claude(), at: checkedAt.addingTimeInterval(60))
-        #expect(texts.contains("Quota 64%"), "\(texts)")
-        #expect(texts.contains("Claude usage"), "\(texts)")
-        #expect(texts.contains("Last checked \(text(checkedAt))"), "\(texts)")
-        #expect(!texts.contains { $0.hasPrefix("Last known quota") }, "\(texts)")
+        #expect(value(of: "Quota", in: texts) == "64%", "\(texts)")
+        #expect(value(of: "Source", in: texts) == "Claude usage", "\(texts)")
+        #expect(value(of: "Last checked", in: texts) == text(checkedAt), "\(texts)")
+        #expect(!texts.contains { $0.contains("Last known") }, "\(texts)")
         #expect(!texts.contains { $0.hasSuffix("Awaiting fresh reading") }, "\(texts)")
     }
 
     @Test func aLowerLastKnownWindowIsTheLineSettingsShows() throws {
         let texts = try settingsRowTexts(try mixed(), at: mixedNow)
-        #expect(texts.contains("Last known quota 30%"), "\(texts)")
-        #expect(texts.contains("Claude usage"), "\(texts)")
-        #expect(texts.contains("Last checked \(text(checkedAt))"), "\(texts)")
-        #expect(!texts.contains("Quota 80%"), "\(texts)")
+        #expect(value(of: "Quota", in: texts) == "30% · Last known", "\(texts)")
+        #expect(value(of: "Source", in: texts) == "Claude usage", "\(texts)")
+        #expect(value(of: "Last checked", in: texts) == text(checkedAt), "\(texts)")
+        #expect(!texts.contains("80%"), "\(texts)")
         #expect(!texts.contains("Reported by Claude Code"), "\(texts)")
     }
 
     @Test func aSupersededWindowIsNamedUnderTheFigureThatIsLeft() throws {
         let snapshot = try claude(sessionReset: checkedAt.addingTimeInterval(100))
         let texts = try settingsRowTexts(snapshot, at: checkedAt.addingTimeInterval(21 * 60))
-        let lastKnown = try #require(texts.firstIndex(of: "Last known quota 80%"), "\(texts)")
+        let lastKnown = try #require(texts.firstIndex(of: "80% · Last known"), "\(texts)")
         #expect(texts.firstIndex(of: "Session · Awaiting fresh reading") == lastKnown + 1, "\(texts)")
-        #expect(!texts.contains("Last known quota 64%"), "\(texts)")
+        #expect(!texts.contains("64% · Last known"), "\(texts)")
     }
 
     @Test func afterEveryResetSettingsAwaitsAFreshReadingAndNamesNoPercent() throws {
         let texts = try settingsRowTexts(
             try claude(status: .stale(lastSuccessfulAt: checkedAt)), at: checkedAt.addingTimeInterval(4 * 86_400))
         #expect(texts.filter { $0 == "Awaiting fresh reading" }.count == 1, "\(texts)")
-        #expect(texts.contains("Claude usage"), "\(texts)")
-        #expect(texts.contains("Last checked \(text(checkedAt))"), "\(texts)")
-        #expect(!texts.contains { $0.hasPrefix("Last known quota") }, "\(texts)")
-        #expect(!texts.contains { $0.hasPrefix("Quota ") && $0.hasSuffix("%") }, "\(texts)")
-        #expect(!texts.contains("Quota unavailable"), "\(texts)")
+        #expect(value(of: "Quota", in: texts) == "Unavailable", "\(texts)")
+        #expect(value(of: "Source", in: texts) == "Claude usage", "\(texts)")
+        #expect(value(of: "Last checked", in: texts) == text(checkedAt), "\(texts)")
+        #expect(!texts.contains { $0.contains("Last known") }, "\(texts)")
+        #expect(!texts.contains { $0.hasSuffix("%") && $0 != "—" }, "\(texts)")
     }
 }

@@ -323,8 +323,8 @@ struct SettingsStudioTests {
         model.setAPIBillingLinkVisible(false, for: .claude)
         #expect(store.systemMonitor.ai[.claude]?.apiBillingLinkVisible == false)
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let source = try String(contentsOf: root.appendingPathComponent("Sources/Needlbar/Settings/SettingsView.swift"), encoding: .utf8)
-        #expect(source.contains("SettingsStudioSection(title: \"API Billing\")"))
+        let source = try String(contentsOf: root.appendingPathComponent("Sources/Needlbar/Settings/SettingsProviderPages.swift"), encoding: .utf8)
+        #expect(source.contains("Text(\"API billing\")"))
         #expect(source.contains("Show API billing link"))
         #expect(!source.contains("ProviderAPIBillingActionRouter.open"))
     }
@@ -370,11 +370,11 @@ struct SettingsStudioTests {
             notificationService: QuotaNotificationService(store: ProviderSnapshotStore(), preferences: preferences),
             openCursorSpending: {})
         let window = try #require(controller.window)
-        window.contentMinSize = NSSize(width: 760, height: 560)
-        window.setContentSize(NSSize(width: 760, height: 560))
+        window.contentMinSize = NSSize(width: 720, height: 500)
+        window.setContentSize(NSSize(width: 720, height: 500))
         window.contentView?.layoutSubtreeIfNeeded()
         try await Task.sleep(for: .milliseconds(50))
-        #expect(window.contentMinSize == NSSize(width: 760, height: 560))
+        #expect(window.contentMinSize == NSSize(width: 720, height: 500))
     }
 
     @Test func settingsWindowFitsSmallAndOffsetScreens() {
@@ -398,15 +398,16 @@ struct SettingsStudioTests {
         #expect(model.result.configuredModuleIDs == [.cpu])
     }
 
-    @Test func tabsCannotRouteAlertsIntoVisibility() {
-        #expect(SettingsStudioTab.alerts.surface == nil)
+    @Test func tabsAreTheTwoSurfacesAndAlertsIsNotOne() {
+        #expect(SettingsStudioTab.allCases == [.menuBar, .dashboard])
         #expect(SettingsStudioTab.menuBar.surface == .menuBar)
         #expect(SettingsStudioTab.dashboard.surface == .dashboard)
         #expect(SettingsStudioPage.layout.tabs == [.menuBar, .dashboard])
+        #expect(SettingsStudioPage.module(.cpu).tabs == [.menuBar, .dashboard])
+        // Provider, Notifications and Data pages edit no surface: they have no picker.
         #expect(SettingsStudioPage.notifications.tabs.isEmpty)
         #expect(SettingsStudioPage.data.tabs.isEmpty)
-        #expect(SettingsStudioPage.module(.cpu).tabs == [.menuBar, .dashboard, .alerts])
-        #expect(SettingsStudioPage.provider(.claude).tabs == [.menuBar, .dashboard, .alerts])
+        #expect(SettingsStudioPage.provider(.claude).tabs.isEmpty)
     }
 
     static var emptySnapshot: CombinedUsageSnapshot {

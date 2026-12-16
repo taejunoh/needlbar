@@ -104,12 +104,12 @@ struct GeminiRowTests {
             notificationPreferences: preferences,
             notificationService: QuotaNotificationService(store: ProviderSnapshotStore(), preferences: preferences),
             openCursorSpending: {})
-        let content = settings.settingsDetailContent(page: .provider(.gemini), tab: .constant(.dashboard))
-        try AccessibilityHostedView(content, width: 620) { hosted in
+        let content = settings.hostedPage(.provider(.gemini))
+        try AccessibilityHostedView(content, width: 720) { hosted in
             #expect(hosted.staticTexts.contains(
                 "Usage from Antigravity, including other models it runs. Remaining quota is not available."),
                 "\(hosted.staticTexts)")
-            #expect(!hosted.staticTexts.contains("API Billing"))
+            #expect(!hosted.staticTexts.contains("API billing"))
             let actions = hosted.buttons.filter { $0.contains("Sign in") || $0.contains("Open") || $0.contains("usage") }
             #expect(actions.isEmpty, "\(hosted.buttons)")
         }

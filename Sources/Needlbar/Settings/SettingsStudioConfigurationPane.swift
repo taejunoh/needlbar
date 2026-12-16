@@ -77,21 +77,7 @@ struct SettingsStudioConfigurationPane: View {
                     Text("Addresses appear in the dashboard only and are never exported. Public IP uses a fixed HTTPS endpoint and is cached for at least five minutes.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
-            case let .provider(id):
-                SettingsStudioSection(title: surface == .menuBar ? "Show in menu bar" : "Show in dashboard") {
-                    providerToggle(id)
-                    Divider()
-                    HStack {
-                        Text("Display value (shared)")
-                        Spacer(minLength: 12)
-                        Picker("Display value (shared)", selection: Binding(
-                            get: { (model.value.ai[id] ?? .defaults(for: id)).metric },
-                            set: { model.setAIProvider(id, metric: $0) })) {
-                            ForEach(AIProviderDisplayMetric.allCases, id: \.self) { Text($0.title).tag($0) }
-                        }.labelsHidden()
-                    }.font(.system(size: 17)).frame(minHeight: 54)
-                }
-            case .notifications, .data: EmptyView()
+            case .provider, .notifications, .data: EmptyView()
             }
         }
     }

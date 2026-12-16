@@ -60,8 +60,8 @@ fileprivate final class SettingsStudioReviewHost: NSObject, NSApplicationDelegat
         application.setActivationPolicy(.regular)
 
         let fixtures: [(NSAppearance.Name, String, NSSize)] = [
-            (.aqua, "Light · Default", NSSize(width: 960, height: 720)),
-            (.darkAqua, "Dark · Minimum", NSSize(width: 760, height: 560)),
+            (.aqua, "Light · Default", NSSize(width: 720, height: 560)),
+            (.darkAqua, "Dark · Minimum", NSSize(width: 720, height: 440)),
         ]
         openWindowCount = fixtures.count
         for (appearance, label, size) in fixtures {
@@ -70,7 +70,9 @@ fileprivate final class SettingsStudioReviewHost: NSObject, NSApplicationDelegat
                 actions: actions,
                 notificationPreferences: preferences,
                 notificationService: notificationService,
-                openCursorSpending: {}
+                openCursorSpending: {},
+                // Two windows cannot share one autosave name, and a review leaves no frame behind.
+                frameAutosaveName: nil
             )
             guard let window = controller.window else {
                 finish(timedOut: true)

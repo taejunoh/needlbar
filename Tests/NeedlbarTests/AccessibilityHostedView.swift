@@ -160,12 +160,17 @@ final class AccessibilityHostedView {
 
     private static func walk(_ element: Any, into items: inout [(item: Item, node: NSObject)], depth: Int) {
         guard depth < 40, let node = element as? NSObject else { return }
-        let role = (node.value(forKey: "accessibilityRole") as? String) ?? ""
-        let label = (node.value(forKey: "accessibilityLabel") as? String) ?? ""
-        let value = (node.value(forKey: "accessibilityValue") as? String) ?? ""
-        let help = (node.value(forKey: "accessibilityHelp") as? String) ?? ""
+        // A source list's outline rows are not key-value coding compliant for these keys, and
+        // asking them raises. A node that does not answer a key has nothing to report for it.
+        func read(_ key: String) -> Any? {
+            node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil
+        }
+        let role = (read("accessibilityRole") as? String) ?? ""
+        let label = (read("accessibilityLabel") as? String) ?? ""
+        let value = (read("accessibilityValue") as? String) ?? ""
+        let help = (read("accessibilityHelp") as? String) ?? ""
         if !(node is NSView) { items.append((Item(role: role, label: label, value: value, help: help), node)) }
-        for child in (node.value(forKey: "accessibilityChildren") as? [Any]) ?? [] {
+        for child in (read("accessibilityChildren") as? [Any]) ?? [] {
             walk(child, into: &items, depth: depth + 1)
         }
     }

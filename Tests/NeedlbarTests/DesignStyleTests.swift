@@ -299,8 +299,6 @@ struct DesignStyleTests {
     /// The only places outside `Analytics` allowed to use one. Each must still match a line, so the
     /// list cannot go stale. Genuine status colours are not here: they come from `StatusPalette`.
     private static let allowedHueUses: [(file: String, line: String, why: String)] = [
-        ("Settings/SettingsStudioComponents.swift", "Color.accentColor",
-         "the Settings sidebar selection, where AppKit puts the accent"),
         ("Modules/Overview/SevenDayUsageChart.swift", ".stroke(.tint",
          "an unused chart in OverviewPopoverView, which nothing in the app shows"),
     ]
