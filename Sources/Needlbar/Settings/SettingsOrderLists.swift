@@ -1,5 +1,6 @@
 import NeedlbarCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Where a row can go. The keyboard shortcut, the context menu and the VoiceOver actions each
 /// end in one of these, and a list turns it into one call of the model's move.
@@ -44,6 +45,8 @@ extension View {
 enum SettingsFormMetrics {
     /// What a grouped form adds above and below a row's content, measured on macOS 14, 15 and 27.
     static let rowVerticalPadding: CGFloat = 10
+    /// What is left of a row's 36 to 37 pt above and below the 32 pt content (about 2.5 pt each).
+    static let rowEdgeGap: CGFloat = 3
 }
 
 extension SettingsRowKeys {
@@ -58,21 +61,25 @@ extension SettingsRowKeys {
     }
 }
 
-/// What a row carries when it is dragged: its list and its identity, as text. A drop accepts
-/// only a payload of its own list, so text dragged in from elsewhere does nothing.
+/// What a row carries when it is dragged: its identity under a private type of its own list. The
+/// types are plain identifiers of ours, so no Info.plist declaration is needed, and the data is
+/// offered to this process only: nothing readable reaches another app, and text or a file from
+/// elsewhere, or a row of the other list, is not accepted and does not highlight a row.
 enum SettingsDragPayload {
-    private static let modulePrefix = "needlbar.settings.module:"
-    private static let providerPrefix = "needlbar.settings.provider:"
+    static let moduleTypeIdentifier = "com.needlbar.settings-row.module"
+    static let providerTypeIdentifier = "com.needlbar.settings-row.provider"
 
-    static func text(for module: MonitorModuleID) -> String { modulePrefix + module.rawValue }
-    static func text(for provider: ProviderID) -> String { providerPrefix + provider.rawValue }
+    static func type(_ identifier: String) -> UTType { UTType(exportedAs: identifier) }
 
-    static func module(from text: String) -> MonitorModuleID? {
-        text.hasPrefix(modulePrefix) ? MonitorModuleID(rawValue: String(text.dropFirst(modulePrefix.count))) : nil
-    }
-
-    static func provider(from text: String) -> ProviderID? {
-        text.hasPrefix(providerPrefix) ? ProviderID(rawValue: String(text.dropFirst(providerPrefix.count))) : nil
+    /// The item a dragged row puts on the pasteboard: `id` under `typeIdentifier`, own process only.
+    static func itemProvider(typeIdentifier: String, id: String) -> NSItemProvider {
+        let provider = NSItemProvider()
+        let data = Data(id.utf8)
+        provider.registerDataRepresentation(forTypeIdentifier: typeIdentifier, visibility: .ownProcess) { completion in
+            completion(data, nil)
+            return nil
+        }
+        return provider
     }
 
     /// The arguments of the model's `moveModules(from:to:)` for dropping the row at `source` on the
@@ -84,6 +91,35 @@ enum SettingsDragPayload {
     }
 }
 
+/// Takes a dragged row of one list: it is offered only the list's private type, highlights only
+/// for it, and reads the row's identity from the item.
+struct SettingsRowDropDelegate: DropDelegate {
+    let typeIdentifier: String
+    @Binding var isTargeted: Bool
+    let accept: @MainActor (String) -> Void
+
+    private var type: UTType { SettingsDragPayload.type(typeIdentifier) }
+
+    func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [type]) }
+    func dropEntered(info: DropInfo) { isTargeted = validateDrop(info: info) }
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        validateDrop(info: info) ? DropProposal(operation: .move) : DropProposal(operation: .cancel)
+    }
+    func dropExited(info: DropInfo) { isTargeted = false }
+
+    func performDrop(info: DropInfo) -> Bool {
+        isTargeted = false
+        guard let provider = info.itemProviders(for: [type]).first else { return false }
+        let accept = accept
+        provider.loadDataRepresentation(forTypeIdentifier: typeIdentifier) { data, error in
+            try? "DBG load data=\(String(describing: data)) error=\(String(describing: error)) types=\(provider.registeredTypeIdentifiers)\n".appendLine(to: "/tmp/zz.log")
+            guard let data, let id = String(data: data, encoding: .utf8) else { return }
+            Task { @MainActor in accept(id) }
+        }
+        return true
+    }
+}
+
 enum SettingsListPosition {
     /// What VoiceOver says after a move: "CPU, 2 of 6". `index` counts from zero.
     static func announcement(name: String, index: Int, count: Int) -> String {
@@ -91,13 +127,37 @@ enum SettingsListPosition {
     }
 }
 
+/// How the focused row is drawn: an outline and a quiet fill, since the system's ring would land
+/// on whichever checkbox the focus reached. The outline is black or white at 55% (75% with
+/// Increase Contrast): about 4.6:1 on `#F2F2F2` and 4.7:1 on `#393939`, over the 3:1 a focus
+/// indicator needs.
+enum SettingsRowFocusStyle {
+    static func outlineOpacity(increasedContrast: Bool) -> Double { increasedContrast ? 0.75 : 0.55 }
+    static let fillOpacity = 0.06
+    static let dropFillOpacity = 0.08
+    static let lineWidth: CGFloat = 1.5
+    static let cornerRadius: CGFloat = 6
+    /// The row's tooltip: the ways to move it.
+    static let tooltip = "Drag to reorder, or press ⌥⌘↑ or ⌥⌘↓."
+}
+
 /// One row of an order list: a grip, the icon, the name and a checkbox for each surface. The
 /// row is one container for VoiceOver, with its position as the value and the two move actions;
-/// the same two moves are in the context menu and on ⌥⌘↑ and ⌥⌘↓ while the row has the focus.
-/// Dragging a row onto another moves it there. A grouped form is not a list, so `onMove` is not
-/// available: the row is dragged and dropped as text carrying the row's own identity.
+/// the same two moves are in the context menu and on ⌥⌘↑ and ⌥⌘↓ while the row, or a checkbox in
+/// it, has the focus. Dragging a row onto another of its list moves it there. A grouped form is
+/// not a list, so `onMove` is not available: the row is dragged as an item of the list's private
+/// type and dropped through a drop delegate.
+///
+/// The content is 32 high and everything that reacts (drag, drop, context menu, focus, the
+/// highlight and the tooltip) is attached to it with the whole rectangle as its shape; only then
+/// is the content reported shorter (`settingsListRowHeight`) so the form's row is not 52. The
+/// checkboxes keep their own clicks.
 struct SettingsOrderRow<Icon: View>: View {
+    private enum FocusPart: Hashable { case row, menuBar, dashboard }
+
     @State private var isDropTarget = false
+    @FocusState private var focus: FocusPart?
+    @Environment(\.colorSchemeContrast) private var contrast
 
     static var columnWidth: CGFloat { 72 }
     static var height: CGFloat { 32 }
@@ -106,23 +166,27 @@ struct SettingsOrderRow<Icon: View>: View {
     /// Zero-based place in the list, and the list's length.
     let position: Int
     let count: Int
-    /// What dragging the row carries, and what happens when another row is dropped on this one.
-    let dragPayload: String
-    let drop: (String) -> Bool
+    /// The private drag type of the list, this row's identity under it, and what happens when the
+    /// row of that list with the given identity is dropped on this one.
+    let dragType: String
+    let dragID: String
+    let drop: @MainActor (String) -> Void
     let icon: Icon
     @Binding var menuBar: Bool
     @Binding var dashboard: Bool
     let move: (SettingsMoveDirection) -> Void
 
     init(
-        name: String, position: Int, count: Int, dragPayload: String, drop: @escaping (String) -> Bool,
+        name: String, position: Int, count: Int, dragType: String, dragID: String,
+        drop: @escaping @MainActor (String) -> Void,
         @ViewBuilder icon: () -> Icon,
         menuBar: Binding<Bool>, dashboard: Binding<Bool>, move: @escaping (SettingsMoveDirection) -> Void
     ) {
         self.name = name
         self.position = position
         self.count = count
-        self.dragPayload = dragPayload
+        self.dragType = dragType
+        self.dragID = dragID
         self.drop = drop
         self.icon = icon()
         _menuBar = menuBar
@@ -144,31 +208,62 @@ struct SettingsOrderRow<Icon: View>: View {
                 .lineLimit(1)
                 .accessibilityHidden(true)
             Spacer(minLength: 8)
-            checkbox("Show \(name) in the menu bar", isOn: $menuBar)
-            checkbox("Show \(name) in the dashboard", isOn: $dashboard)
+            checkbox("Show \(name) in the menu bar", isOn: $menuBar, part: .menuBar)
+            checkbox("Show \(name) in the dashboard", isOn: $dashboard, part: .dashboard)
         }
         .frame(height: Self.height)
-        .settingsListRowHeight(Self.height)
-        .background(isDropTarget ? Color.primary.opacity(0.08) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
-        .draggable(dragPayload)
-        .dropDestination(for: String.self) { items, _ in
-            guard let payload = items.first else { return false }
-            return drop(payload)
-        } isTargeted: { isDropTarget = $0 }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(name)
-        .accessibilityValue("\(position + 1) of \(count)")
-        .accessibilityAction(named: SettingsMoveDirection.up.title) { move(.up) }
-        .accessibilityAction(named: SettingsMoveDirection.down.title) { move(.down) }
+        .background {
+            RoundedRectangle(cornerRadius: SettingsRowFocusStyle.cornerRadius)
+                .fill(Color.primary.opacity(fillOpacity))
+        }
+        .overlay {
+            if focus != nil {
+                RoundedRectangle(cornerRadius: SettingsRowFocusStyle.cornerRadius)
+                    .strokeBorder(
+                        Color.primary.opacity(SettingsRowFocusStyle.outlineOpacity(increasedContrast: contrast == .increased)),
+                        lineWidth: SettingsRowFocusStyle.lineWidth)
+                    .allowsHitTesting(false)
+            }
+        }
+        // The reacting area is the whole row: the 32 pt content and the gap above and below it up
+        // to the next row, the whole width, empty middle included.
+        .padding(.vertical, SettingsFormMetrics.rowEdgeGap)
+        .contentShape(Rectangle())
+        // The row's own focus target sits behind the checkboxes, not around them: a click on the
+        // row then focuses the row, where a focusable container hands the focus to its first
+        // checkbox and the system draws its ring there. Keys from the row or from a checkbox
+        // reach `onKeyPress` below, which is on their common parent.
+        .background {
+            Color.clear
+                .contentShape(Rectangle())
+                .focusable()
+                .focused($focus, equals: .row)
+                .focusEffectDisabled()
+        }
+        .onTapGesture { focus = .row }
+        .onKeyPress(keys: [.upArrow, .downArrow], phases: [.down, .repeat]) { press in
+            SettingsRowKeys.handle(press.key, modifiers: press.modifiers, move: move)
+        }
+        .onDrag { SettingsDragPayload.itemProvider(typeIdentifier: dragType, id: dragID) }
+        .onDrop(of: [SettingsDragPayload.type(dragType)], delegate: SettingsRowDropDelegate(
+            typeIdentifier: dragType, isTargeted: $isDropTarget, accept: drop))
         .contextMenu {
             ForEach(Self.menuItems(position: position, count: count), id: \.direction.title) { item in
                 Button(item.direction.title) { move(item.direction) }.disabled(!item.isEnabled)
             }
         }
-        .focusable()
-        .onKeyPress(keys: [.upArrow, .downArrow], phases: [.down, .repeat]) { press in
-            SettingsRowKeys.handle(press.key, modifiers: press.modifiers, move: move)
-        }
+        .help(SettingsRowFocusStyle.tooltip)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(name)
+        .accessibilityValue("\(position + 1) of \(count)")
+        .accessibilityAction(named: SettingsMoveDirection.up.title) { move(.up) }
+        .accessibilityAction(named: SettingsMoveDirection.down.title) { move(.down) }
+        .settingsListRowHeight(Self.height)
+    }
+
+    private var fillOpacity: Double {
+        if isDropTarget { return SettingsRowFocusStyle.dropFillOpacity }
+        return focus != nil ? SettingsRowFocusStyle.fillOpacity : 0
     }
 
     /// The context menu: "Move Up" and "Move Down", each dimmed at the end of the list where it
@@ -178,11 +273,13 @@ struct SettingsOrderRow<Icon: View>: View {
          SettingsMoveMenuItem(direction: .down, isEnabled: position < count - 1)]
     }
 
-    private func checkbox(_ label: String, isOn: Binding<Bool>) -> some View {
+    private func checkbox(_ label: String, isOn: Binding<Bool>, part: FocusPart) -> some View {
         Toggle(isOn: isOn) { EmptyView() }
             .labelsHidden()
             .toggleStyle(.checkbox)
             .accessibilityLabel(label)
+            .focused($focus, equals: part)
+            .focusEffectDisabled(false)
             .frame(width: Self.columnWidth)
     }
 }
@@ -219,7 +316,8 @@ struct SettingsModulesSection: View {
             ForEach(Array(model.orderedModules.enumerated()), id: \.element) { index, module in
                 SettingsOrderRow(
                     name: module.listTitle, position: index, count: model.orderedModules.count,
-                    dragPayload: SettingsDragPayload.text(for: module), drop: { drop($0, onto: module) },
+                    dragType: SettingsDragPayload.moduleTypeIdentifier, dragID: module.rawValue,
+                    drop: { drop($0, onto: module) },
                     icon: { Image(systemName: module.systemImage).foregroundStyle(.secondary) },
                     menuBar: visibility(module, .menuBar), dashboard: visibility(module, .dashboard),
                     move: { move(module, $0) })
@@ -242,15 +340,14 @@ struct SettingsModulesSection: View {
     }
 
     /// A row dropped on another: the same list, moved to where it was dropped.
-    private func drop(_ text: String, onto module: MonitorModuleID) -> Bool {
-        guard let dragged = SettingsDragPayload.module(from: text),
+    private func drop(_ id: String, onto module: MonitorModuleID) {
+        guard let dragged = MonitorModuleID(rawValue: id),
               let source = model.orderedModules.firstIndex(of: dragged),
               let target = model.orderedModules.firstIndex(of: module),
-              let move = SettingsDragPayload.move(from: source, onto: target) else { return false }
+              let move = SettingsDragPayload.move(from: source, onto: target) else { return }
         withAnimation(MotionPolicy.animation(.easeInOut(duration: 0.2), reduceMotion: reduceMotion)) {
             model.moveModules(from: move.offsets, to: move.destination)
         }
-        return true
     }
 
     /// The one step move: every way to move a row by one place ends here.
@@ -280,7 +377,8 @@ struct SettingsProvidersSection: View {
             ForEach(Array(model.orderedProviders.enumerated()), id: \.element) { index, provider in
                 SettingsOrderRow(
                     name: provider.displayName, position: index, count: model.orderedProviders.count,
-                    dragPayload: SettingsDragPayload.text(for: provider), drop: { drop($0, onto: provider) },
+                    dragType: SettingsDragPayload.providerTypeIdentifier, dragID: provider.rawValue,
+                    drop: { drop($0, onto: provider) },
                     icon: { ProviderBrandIcon(provider: provider, accessibility: .decorative).scaleEffect(16.0 / 18.0) },
                     menuBar: visibility(provider, .menuBar), dashboard: visibility(provider, .dashboard),
                     move: { move(provider, $0) })
@@ -297,15 +395,14 @@ struct SettingsProvidersSection: View {
             set: { model.setAIProvider(provider, visible: $0, surface: surface) })
     }
 
-    private func drop(_ text: String, onto provider: ProviderID) -> Bool {
-        guard let dragged = SettingsDragPayload.provider(from: text),
+    private func drop(_ id: String, onto provider: ProviderID) {
+        guard let dragged = ProviderID(rawValue: id),
               let source = model.orderedProviders.firstIndex(of: dragged),
               let target = model.orderedProviders.firstIndex(of: provider),
-              let move = SettingsDragPayload.move(from: source, onto: target) else { return false }
+              let move = SettingsDragPayload.move(from: source, onto: target) else { return }
         withAnimation(MotionPolicy.animation(.easeInOut(duration: 0.2), reduceMotion: reduceMotion)) {
             model.moveAIProviders(from: move.offsets, to: move.destination)
         }
-        return true
     }
 
     private func move(_ provider: ProviderID, _ direction: SettingsMoveDirection) {
@@ -339,8 +436,13 @@ struct SettingsNetworkSection: View {
 }
 
 enum SettingsAnnouncement {
-    /// Says `text` to VoiceOver, and to nobody when it is off.
-    @MainActor static func post(_ text: String) {
-        AccessibilityNotification.Announcement(text).post()
+    /// Says `text` to VoiceOver, and to nobody when it is off. A test replaces it to read what
+    /// would have been said.
+    @MainActor static var post: (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
+}
+
+extension String {
+    func appendLine(to path: String) throws {
+        if let h = FileHandle(forWritingAtPath: path) { h.seekToEndOfFile(); h.write(data(using: .utf8)!); try h.close() }
     }
 }

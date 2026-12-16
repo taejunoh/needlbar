@@ -64,7 +64,7 @@ enum SystemInfoContent {
             SystemInfoRow(label: "Swap", value: gibibytes(value.swapUsedBytes)),
             SystemInfoRow(label: "Pressure", value: pressure?.capitalized, tone: StatusTone.memoryPressure(pressure)),
             SystemInfoRow(label: "Sampled", value: value.sampledText),
-        ], notes: ["Compressed and Wired are included in Used. Swap uses disk space."])
+        ], notes: ["Compressed and Wired are part of used memory. Swap uses disk space."])
     }
 
     static func diskGroup(_ value: SettingsDiskInformationValue) -> SystemInfoGroup {
@@ -72,7 +72,7 @@ enum SystemInfoContent {
             SystemInfoRow(label: "System volume (/)", value: value.name, truncatesInTheMiddle: true),
             SystemInfoRow(label: "Total", value: value.totalBytes.map { SystemDashboardPresentation.decimalBytes($0) }),
             SystemInfoRow(label: "Sampled", value: value.sampledText),
-        ], notes: ["Capacity is for the system volume. I/O is for its backing device and may include other volumes."])
+        ], notes: ["Capacity is for the system volume."])
     }
 
     static func networkGroup(_ value: SettingsNetworkInformationValue) -> SystemInfoGroup {
@@ -86,10 +86,7 @@ enum SystemInfoContent {
                 value: names ?? (known ? "None reported" : nil),
                 note: omitted),
             SystemInfoRow(label: "Traffic sampled", value: value.trafficSampledText),
-        ], notes: [
-            "Combined traffic across reported network interfaces. May include loopback and VPN traffic.",
-            "Public IP may be cached; the traffic sample time is not its lookup time.",
-        ])
+        ], notes: ["Names reported by macOS. They may include loopback and VPN interfaces."])
     }
 
     private static func gibibytes(_ bytes: UInt64?) -> String? {

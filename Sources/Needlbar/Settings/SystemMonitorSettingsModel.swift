@@ -43,15 +43,6 @@ public final class SystemMonitorSettingsModel: ObservableObject {
         return surface == .menuBar ? preference.menuBarVisible : preference.dashboardVisible
     }
 
-    public func move(_ module: MonitorModuleID, before target: MonitorModuleID) {
-        guard module != target, value.order.contains(module), value.order.contains(target) else { return }
-        var next = value
-        next.order.removeAll { $0 == module }
-        guard let index = next.order.firstIndex(of: target) else { return }
-        next.order.insert(module, at: index)
-        commit(next)
-    }
-
     public func moveModules(from offsets: IndexSet, to destination: Int) {
         var next = value
         next.order.move(fromOffsets: offsets, toOffset: destination)
@@ -112,15 +103,6 @@ public final class SystemMonitorSettingsModel: ObservableObject {
     public func setAPIBillingLinkVisible(_ visible: Bool, for provider: ProviderID) {
         configuration.setAPIBillingLinkVisible(visible, for: provider)
         value = configuration.systemMonitor
-    }
-
-    public func moveAIProvider(_ provider: ProviderID, before target: ProviderID) {
-        guard provider != target, value.aiOrder.contains(provider), value.aiOrder.contains(target) else { return }
-        var next = value
-        next.aiOrder.removeAll { $0 == provider }
-        guard let index = next.aiOrder.firstIndex(of: target) else { return }
-        next.aiOrder.insert(provider, at: index)
-        commit(next)
     }
 
     /// Moves a provider one step up (`-1`) or down (`+1`) in `aiOrder`; see `moveModule(_:by:)`.

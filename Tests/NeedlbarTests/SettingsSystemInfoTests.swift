@@ -81,15 +81,17 @@ struct SettingsSystemInfoTests {
         #expect(rows(groups[3]) == ["Reported interface names": "en0 · utun3", "Traffic sampled": Self.sampledText])
     }
 
-    @Test func theNotesUnderTheGroupsAreTheExistingOnes() {
+    @Test func theNotesOnlyExplainWhatTheRowsShow() {
         let groups = Self.groups(Self.sample())
         #expect(groups[0].notes.isEmpty)
-        #expect(groups[1].notes == ["Compressed and Wired are included in Used. Swap uses disk space."])
-        #expect(groups[2].notes == ["Capacity is for the system volume. I/O is for its backing device and may include other volumes."])
-        #expect(groups[3].notes == [
-            "Combined traffic across reported network interfaces. May include loopback and VPN traffic.",
-            "Public IP may be cached; the traffic sample time is not its lookup time.",
-        ])
+        #expect(groups[1].notes == ["Compressed and Wired are part of used memory. Swap uses disk space."])
+        #expect(groups[2].notes == ["Capacity is for the system volume."])
+        #expect(groups[3].notes == ["Names reported by macOS. They may include loopback and VPN interfaces."])
+        // The old notes explained a used share, I/O and combined traffic: none of that is on the page.
+        let everyNote = groups.flatMap(\.notes).joined(separator: " ")
+        for gone in ["included in Used", "I/O", "backing device", "Combined traffic", "Public IP", "lookup time"] {
+            #expect(!everyNote.contains(gone), "\(gone)")
+        }
     }
 
     @Test func diskSizesUseGigabytesAsTheDashboardDoes() throws {

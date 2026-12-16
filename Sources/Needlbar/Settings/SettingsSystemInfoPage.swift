@@ -55,6 +55,7 @@ struct SettingsInfoRow: View {
             StatusText(row.displayValue, tone: tone)
                 .multilineTextAlignment(.trailing)
                 .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
         } else if row.truncatesInTheMiddle {
             Text(row.displayValue)
                 .lineLimit(1)

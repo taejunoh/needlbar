@@ -274,16 +274,6 @@ struct SettingsMenuBarDashboardPageTests {
         #expect(fixture.saved.aiOrder == [.gemini, .claude, .codex, .cursor])
     }
 
-    @Test func aDropAcceptsOnlyARowOfItsOwnList() {
-        #expect(SettingsDragPayload.module(from: SettingsDragPayload.text(for: .disk)) == .disk)
-        #expect(SettingsDragPayload.provider(from: SettingsDragPayload.text(for: .cursor)) == .cursor)
-        #expect(SettingsDragPayload.module(from: SettingsDragPayload.text(for: ProviderID.claude)) == nil)
-        #expect(SettingsDragPayload.provider(from: SettingsDragPayload.text(for: MonitorModuleID.cpu)) == nil)
-        #expect(SettingsDragPayload.module(from: "cpu") == nil, "plain text dragged in from elsewhere")
-        #expect(SettingsDragPayload.module(from: "needlbar.settings.module:nope") == nil)
-        #expect(SettingsDragPayload.provider(from: "") == nil)
-    }
-
     @Test func bothListsAcceptADropAndEachRowCanBeDragged() throws {
         let fixture = try Defaults()
         defer { fixture.cleanup() }

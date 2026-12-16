@@ -426,9 +426,12 @@ No storage changes: one order, one provider order, visibility per surface, as to
   | Group | Rows | Note under the group |
   |---|---|---|
   | CPU | Model; Cores; Core groups; Sampled (or "Last known · <time>") | none |
-  | Memory | Total; Compressed; Wired; Swap; Pressure; Sampled | "Compressed and Wired are included in Used. Swap uses disk space." |
-  | Disk | System volume (/); Total; Sampled | "Capacity is for the system volume. I/O is for its backing device and may include other volumes." |
-  | Network | Reported interface names; Traffic sampled | The two existing notes on combined traffic and the cached public IP |
+  | Memory | Total; Compressed; Wired; Swap; Pressure; Sampled | "Compressed and Wired are part of used memory. Swap uses disk space." |
+  | Disk | System volume (/); Total; Sampled | "Capacity is for the system volume." |
+  | Network | Reported interface names; Traffic sampled | "Names reported by macOS. They may include loopback and VPN interfaces." |
+
+  The notes explain only the rows the page shows: the old notes on a used share, I/O, combined traffic and the
+  cached public IP went with those figures (amended after the PR 5 review).
 
 ### 6.6 Dropped or merged
 
