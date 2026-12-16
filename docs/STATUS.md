@@ -62,6 +62,32 @@ the Settings release: until PR 5 the layout page and the five module pages are t
   sdk 14 and 15 pictures draw it grey. Hand checks still due: the sidebar under the transparent title bar on macOS 14,
   15 and 27, the 27 selection, ⌘W, the position after a relaunch, VoiceOver in the sidebar. The sidebar row pitch is
   28 linked against 14 or 15 and 32 against 27 (the system's).
+- Window title: AppKit's own title started right after the window buttons, so "Menu Bar & Dashboard" began on the sidebar and
+  ended on the page. `window.title` still follows the page (VoiceOver, the Window menu) and `titleVisibility` is `.hidden`;
+  the page's name is drawn over the page pane only (`SettingsTitleStrip.swift`): the title-bar font, one line, from the
+  page's 20 pt padding, centred on the window buttons, dimmed when the window is inactive (`controlActiveState`), no mouse
+  events (`hitTest` is nil, so the strip drags the window), not an accessibility element. The controller hosts it above the
+  page because a SwiftUI scroll view is an AppKit view that extends under the title bar and is drawn over anything SwiftUI
+  puts beside it; under the text is a `.windowBackground` visual effect view, which is the canvas of every page (the window
+  paints that material; `NSColor.windowBackgroundColor` is a different grey under SDK 14 and 15, and an empty `ScrollView` or
+  `Form` does not paint it), so a scrolled page is hidden under the title bar and the strip matches the page. The longest
+  title is 150 pt in a 519 pt pane. Tests: `SettingsWindowTitleTests`, whole window offscreen in both appearances: no ink
+  right of the buttons over the sidebar, the title over the page from the padding and centred on the buttons for every page,
+  no seam to the page, the strip unchanged when the page is scrolled, hit testing and accessibility. Mutation-checked:
+  restoring the visible title, taking the sidebar spacer out, letting the strip take hits and dropping the surface each fail.
+  Run also under copies of the test helper stamped for SDK 14.0 and 15.0 (`vtool`), where the page canvas is grey. Hand check
+  still due: a scrolled page under the strip in a real window on 14, 15 and 27 (an offscreen drawing cannot show how the material
+  composites, so the tests prove the picture and not the compositor).
+- Tests no longer show windows or status items (`MenuBarController`'s Settings action reached
+  `SettingsWindowController.showSettings()`, which orders the window front and activates the app). `WindowPresentation.onScreen`
+  is the app's way to show a window controller's window; `SettingsWindowController`, `AnalyticsWindowController` and
+  `MenuBarController` take it as `show` / `showSettingsWindow` and tests pass a `WindowPresentationRecorder`. The render helpers
+  no longer order their windows front, the `MenuBarController` test helper defaults to the fake status item factory, and the
+  Analytics shell fixture host orders its window front only for the opt-in capture. Opt-in fixtures that still show windows:
+  `settingsStudioNativeReview` (`NEEDLBAR_SETTINGS_NATIVE_REVIEW=1`) and the Analytics fixture capture
+  (`NEEDLBAR_ANALYTICS_FIXTURE_CAPTURE_DIRECTORY`). A read-only `CGWindowListCopyWindowInfo` poll every 50 ms during the
+  suites found no window owned by the test process. `make swift-test SWIFT_TEST_FILTER=NeedlbarTests` after both changes:
+  828 tests in 69 suites passed.
 
 ## 2026-12-16 Dashboard redesign: installed check and two panel fixes (branch claude/redesign-panel-fixes, not released)
 
