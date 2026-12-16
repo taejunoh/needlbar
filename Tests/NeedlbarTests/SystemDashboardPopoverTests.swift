@@ -963,7 +963,6 @@ private func renderClaudeCompactFixturePNG(
     window.appearance = appearance
     window.contentView = hosted
     defer { window.close() }
-    window.makeKeyAndOrderFront(nil)
     window.display()
     hosted.layoutSubtreeIfNeeded()
 

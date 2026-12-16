@@ -31,12 +31,12 @@ func settingsStudioNativeReview() throws {
     }
     var controllers: [SettingsWindowController] = []
     for (appearance, title, size) in [
-        (NSAppearance.Name.aqua, "Light · Default", NSSize(width: 960, height: 720)),
-        (NSAppearance.Name.darkAqua, "Dark · Minimum", NSSize(width: 760, height: 560)),
+        (NSAppearance.Name.aqua, "Light · Default", NSSize(width: 720, height: 560)),
+        (NSAppearance.Name.darkAqua, "Dark · Minimum", NSSize(width: 720, height: 440)),
     ] {
         let controller = SettingsWindowController(configuration: configuration,
             actions: SettingsActions(), notificationPreferences: preferences,
-            notificationService: service, openCursorSpending: {})
+            notificationService: service, openCursorSpending: {}, frameAutosaveName: nil)
         let window = try #require(controller.window)
         window.delegate = reviewDelegate
         window.title = "Needlbar Settings Fixture — \(title)"

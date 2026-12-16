@@ -230,8 +230,8 @@ struct ClaudeCheckInFlightTests {
             openClaudeUsage: { true },
             claudeQuotaPresentation: SettingsClaudeQuotaPresentation(
                 snapshot: ClaudeCheckNowActionTests.combined(snapshot), now: now)
-        ).claudeUsageRowContent
-        try AccessibilityHostedView(row, body: body)
+        ).hostedClaudeQuotaForm()
+        try AccessibilityHostedView(row, width: 520, body: body)
     }
 }
 

@@ -18,15 +18,6 @@ struct ProviderBrandSurfaceContractTests {
             #expect(!source.contains("presentation.provider.systemImage"), "Legacy provider systemImage usage remains in \(relativePath)")
             #expect(!source.contains("row.provider.systemImage"), "Legacy provider systemImage usage remains in \(relativePath)")
         }
-
-        let settingsSource = try String(
-            contentsOf: Self.repositoryRoot.appendingPathComponent("Sources/Needlbar/Settings/SettingsView.swift"),
-            encoding: .utf8
-        )
-        #expect(
-            settingsSource.components(separatedBy: "HStack(alignment: .top, spacing: 8)").count - 1 >= 2,
-            "Claude/Codex and Cursor connection rows must top-align their brand icons"
-        )
     }
 
     @MainActor @Test("overview popover hosts and lays out in aqua and dark aqua")
@@ -139,8 +130,7 @@ struct ProviderBrandSurfaceContractTests {
         "Sources/Needlbar/Modules/Overview/OverviewPopoverView.swift",
         "Sources/Needlbar/Modules/Provider/ProviderPopoverView.swift",
         "Sources/Needlbar/Settings/SettingsStudioConfigurationPane.swift",
-        "Sources/Needlbar/Settings/SettingsStudioComponents.swift",
-        "Sources/Needlbar/Settings/SettingsView.swift",
+        "Sources/Needlbar/Settings/SettingsSidebarView.swift",
     ]
 
     private static let appearanceNames: [NSAppearance.Name] = [.aqua, .darkAqua]

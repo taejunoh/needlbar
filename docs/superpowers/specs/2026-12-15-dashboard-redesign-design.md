@@ -366,7 +366,7 @@ window title names the page.
 |---|---|
 | Size | 720 x 560 (today 960 x 720). Width fixed; height resizable from 440 to the screen |
 | Sidebar | 200 wide, its material running under a transparent title bar (full-size content view) |
-| Title | The selected page's name |
+| Title | The selected page's name. `window.title` carries it (VoiceOver, the Window menu) and the system title is hidden (`titleVisibility = .hidden`): AppKit draws it right after the window buttons, so it started on the sidebar and ended on the page. The page draws its own in the title bar over the page pane: title-bar font, one line, from the page's 20 pt padding, centred on the window buttons, dimmed when the window is inactive, no mouse events (the strip still drags the window), not in the accessibility tree. It sits on the window's background, the canvas of every page, so a scrolled page does not run through it |
 | Buttons | Close only: not minimizable, no zoom |
 | Position | Remembered between launches (frame autosave) |
 | Page | Opens on the first page; keeps the selection while the app runs |
@@ -672,7 +672,7 @@ releases are independent and may be one. PR 1 could ship alone (colours and widg
 - **Interfaces.** `SettingsStudioPage` is unchanged in this PR (`.module` stays until PR 5);
   `SettingsStudioTab.alerts` goes. The window: style mask `[.titled, .closable, .resizable,
   .fullSizeContentView]`, transparent title bar, frame autosave name, content width fixed at 720,
-  minimum height 440. `SettingsView` reports the selected page's title to the controller.
+  minimum height 440. `SettingsNavigation` holds the selected page; the controller sets `window.title` from it, hides the system title and hosts the page's title over the page pane (`SettingsTitleStrip.swift`: the text, and a window-background material under it).
 - **Unchanged, and the tests that hold it.** The automatic-checks switch and its two captions
   (`ClaudeAutomaticChecksSettingsTests`). Settings and the dashboard draw quota words from one
   figure (`SettingsQuotaFigureTests`). Check now keeps one width (`ClaudeUsageConnectionRowLayoutTests`).
@@ -682,9 +682,9 @@ releases are independent and may be one. PR 1 could ship alone (colours and widg
 - **Tests that change on purpose.** `SettingsCardSpacingLayoutTests` (the cards go) and
   `SettingsStudioNativeReviewTests`.
 - **Tests to add.** The window is not minimizable, has a fixed width, an autosave name, and a title
-  that follows the page. Every page is reachable from the sidebar. Each control in the table of 6.4
+  that follows the page, hidden system title, the page's title drawn over the page pane and not over the sidebar, its surface matching the page's, and a scrolled page leaving the strip as it was (`SettingsWindowTitleTests`, run against binaries stamped for SDK 14, 15 and 27). Every page is reachable from the sidebar. Each control in the table of 6.4
   exists exactly once.
-- **Hand checks.** The sidebar under the transparent title bar on macOS 14, 15 and 27. ⌘W. The
+- **Hand checks.** The sidebar under the transparent title bar on macOS 14, 15 and 27. The page title in the title bar, and a scrolled page under it. ⌘W. The
   position after a relaunch. Light and dark. VoiceOver in the sidebar.
 
 ### 8.5 PR 5: Menu Bar & Dashboard page, System Info

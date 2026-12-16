@@ -278,7 +278,6 @@ private struct SettingsCPUInformationTestHost {
         window.isReleasedWhenClosed = false
         window.appearance = nativeAppearance
         window.contentView = hostingView
-        window.makeKeyAndOrderFront(nil)
         window.display()
         defer { window.close() }
         for _ in 0..<6 {
