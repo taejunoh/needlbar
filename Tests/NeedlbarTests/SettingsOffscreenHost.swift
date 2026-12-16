@@ -177,7 +177,7 @@ final class SettingsOffscreenHost {
         func walk(_ view: NSView) {
             if let control = view as? NSControl, String(describing: type(of: control)).contains("Switch"),
                control.convert(control.bounds, to: nil).contains(centre) { found = control }
-            view.subviews.forEach(walk)
+            for subview in view.subviews { walk(subview) }
         }
         if let content = window.contentView { walk(content) }
         return found
@@ -294,7 +294,7 @@ final class SettingsOffscreenHost {
         func walk(_ view: NSView) {
             if !view.registeredDraggedTypes.isEmpty, view.convert(view.bounds, to: nil).contains(point),
                !view.isHiddenOrHasHiddenAncestor { hits.append(view) }
-            view.subviews.forEach(walk)
+            for subview in view.subviews { walk(subview) }
         }
         if let content = window.contentView { walk(content) }
         return hits.last

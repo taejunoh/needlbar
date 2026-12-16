@@ -172,6 +172,9 @@ enum SettingsRowFocusStyle {
     static let dropFillOpacity = 0.08
     static let lineWidth: CGFloat = 1.5
     static let cornerRadius: CGFloat = 6
+    /// How far the outline and fill reach past the row's content on each side, so the outline
+    /// clears the grip and the last column.
+    static let outset: CGFloat = 6
     /// The row's tooltip: the ways to move it.
     static let tooltip = "Drag to reorder, or press ⌥⌘↑ or ⌥⌘↓."
 }
@@ -264,6 +267,7 @@ struct SettingsOrderRow<Icon: View>: View {
         .background {
             RoundedRectangle(cornerRadius: SettingsRowFocusStyle.cornerRadius)
                 .fill(Color.primary.opacity(fillOpacity))
+                .padding(.horizontal, -SettingsRowFocusStyle.outset)
         }
         .overlay {
             if showsFocus {
@@ -271,6 +275,7 @@ struct SettingsOrderRow<Icon: View>: View {
                     .strokeBorder(
                         Color.primary.opacity(SettingsRowFocusStyle.outlineOpacity(increasedContrast: contrast == .increased)),
                         lineWidth: SettingsRowFocusStyle.lineWidth)
+                    .padding(.horizontal, -SettingsRowFocusStyle.outset)
                     .allowsHitTesting(false)
             }
         }
