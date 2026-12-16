@@ -221,8 +221,13 @@ public struct SettingsView: View {
         HStack(spacing: 0) {
             SettingsSidebarView(selection: page)
             Divider().ignoresSafeArea()
-            settingsDetailContent(page: page.wrappedValue, tab: tab)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // The page takes the rest of the width and height whatever it draws: a page with no
+            // content does not pull the sidebar across the window.
+            ZStack(alignment: .topLeading) {
+                Color.clear
+                settingsDetailContent(page: page.wrappedValue, tab: tab)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 

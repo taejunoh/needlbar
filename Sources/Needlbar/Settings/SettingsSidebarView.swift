@@ -21,7 +21,8 @@ struct SettingsSidebarView: View {
             }
         }
         .listStyle(.sidebar)
-        // The system's medium sidebar row: 28 with the list's 4 pt between rows.
+        // The system row: a 28 pitch when linked against 14 or 15, 28 high with 4 between when
+        // linked against 27. A frame or inset does not change the 27 pitch.
         .environment(\.sidebarRowSize, .medium)
         .frame(width: SettingsWindowMetrics.sidebarWidth)
     }

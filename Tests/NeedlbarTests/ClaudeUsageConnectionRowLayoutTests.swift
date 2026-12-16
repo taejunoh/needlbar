@@ -38,15 +38,26 @@ struct ClaudeUsageConnectionRowLayoutTests {
         }
     }
 
-    @Test func aLongLastKnownReasonWrapsWholeInTheDetailWidth() throws {
-        let (settings, defaultsName, defaults) = try Self.settings(snapshot: Self.lastKnownSnapshot())
+    /// A failed check whose reason has a detail line, which is long enough to wrap when narrow.
+    @Test func aReasonWithADetailLineWrapsWholeWhenTheWidthIsShort() throws {
+        let detail = "If this continues, run claude in Terminal to check its sign-in."
+        let (settings, defaultsName, defaults) = try Self.settings(snapshot: Self.unavailableSnapshot(
+            reason: .claudeCodeCheckFailed))
         defer { defaults.removePersistentDomain(forName: defaultsName) }
+        var wide: NSRect?
         try AccessibilityHostedView(settings.hostedClaudeQuotaForm(), width: Self.detailWidth) { hosted in
-            let texts = hosted.staticTexts
-            #expect(texts.contains("Could not update quota"), "\(texts)")
-            #expect(texts.contains("Fable weekly"), "\(texts)")
-            #expect(texts.contains("47% · Last known"), "\(texts)")
+            #expect(hosted.staticTexts.contains(detail), "\(hosted.staticTexts)")
+            wide = hosted.frame(role: "AXStaticText", value: detail)
         }
+        var narrow: NSRect?
+        try AccessibilityHostedView(settings.hostedClaudeQuotaForm(), width: 250) { hosted in
+            #expect(hosted.staticTexts.contains(detail), "the whole detail is the text, never cut: \(hosted.staticTexts)")
+            narrow = hosted.frame(role: "AXStaticText", value: detail)
+        }
+        let oneLine = try #require(wide).height
+        let wrapped = try #require(narrow).height
+        #expect(oneLine > 0 && oneLine < 20, "one caption line is about 14 pt: \(oneLine)")
+        #expect(wrapped >= oneLine * 2 - 1, "wrapped \(wrapped) pt against one line \(oneLine) pt")
     }
 
     // MARK: - Fixtures
@@ -111,10 +122,10 @@ struct ClaudeUsageConnectionRowLayoutTests {
             usageStatus: .unavailable, quotaStatus: .fresh, updatedAt: now, quotaLastSuccessfulAt: now)
     }
 
-    private static func unavailableSnapshot() -> ProviderSnapshot {
+    private static func unavailableSnapshot(reason: ClaudeQuotaFailureReason = .couldNotUpdateQuota) -> ProviderSnapshot {
         ProviderSnapshot(
             provider: .claude, usage: nil, quota: nil, usageStatus: .unavailable,
             quotaStatus: .error(message: "fixture only", lastSuccessfulAt: nil), updatedAt: now,
-            claudeQuotaFailureReason: .couldNotUpdateQuota)
+            claudeQuotaFailureReason: reason)
     }
 }

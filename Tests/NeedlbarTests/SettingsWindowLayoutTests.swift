@@ -27,39 +27,98 @@ struct SettingsWindowLayoutTests {
         #expect(ProviderID.allCases.map(\.displayName) == ["Claude", "Codex", "Grok", "Gemini"])
     }
 
-    @Test func settingsStateMatrixRendersInBothAppearancesAndWindowHeights() throws {
+    /// One text each page must show, whichever state it is in. A blank page has none of them.
+    static func knownText(for page: SettingsStudioPage, tab: SettingsStudioTab) -> String {
+        switch page {
+        case .layout: "Use compact defaults for this surface"
+        case .module(.cpu): "CPU information"
+        case .module(.memory): "RAM information"
+        case .module(.disk): "Disk information"
+        case .module(.network): "Network information"
+        case .module: tab == .menuBar ? "Show in menu bar" : "Show in dashboard"
+        case .provider: "Shown in"
+        case .notifications: "Quota threshold alerts"
+        case .data: "Export snapshot…"
+        }
+    }
+
+    /// The page area of the window: right of the sidebar and its divider, the whole height.
+    private static func pageArea(height: CGFloat) -> NSRect {
+        NSRect(x: SettingsWindowMetrics.sidebarWidth + 2, y: 0,
+               width: SettingsWindowMetrics.contentWidth - SettingsWindowMetrics.sidebarWidth - 2, height: height)
+    }
+
+    @Test func settingsStateMatrixDrawsEveryPageInBothAppearancesAndWindowHeights() throws {
         let fixture = try Self.fixture()
         defer { fixture.cleanup() }
         let states = Self.states
         for height in [SettingsWindowMetrics.defaultHeight, SettingsWindowMetrics.minimumHeight] {
             for appearance in [NSAppearance.Name.aqua, .darkAqua] {
                 for (page, tab, label) in states {
+                    let content = fixture.settings.settingsWindowContent(page: .constant(page), tab: .constant(tab))
                     let bitmap = try SettingsRendering.bitmap(
-                        fixture.settings.settingsWindowContent(page: .constant(page), tab: .constant(tab)),
-                        size: NSSize(width: SettingsWindowMetrics.contentWidth, height: height),
+                        content, size: NSSize(width: SettingsWindowMetrics.contentWidth, height: height),
                         appearance: appearance)
-                    #expect(SettingsRendering.hasInk(bitmap), "\(label) \(Int(height)) \(appearance.rawValue)")
+                    // The page area only: the sidebar is in the picture and is never blank.
+                    let share = SettingsRendering.inkShare(bitmap, in: Self.pageArea(height: height))
+                    #expect(share > 0.001, "\(label) \(Int(height)) \(appearance.rawValue): ink \(share)")
                 }
+            }
+        }
+        // The known text of each page, in each state, in the accessibility tree of the same view.
+        for (page, tab, label) in states {
+            let content = fixture.settings.settingsWindowContent(page: .constant(page), tab: .constant(tab))
+                .frame(width: SettingsWindowMetrics.contentWidth, height: 900)
+            let expected = Self.knownText(for: page, tab: tab)
+            try AccessibilityHostedView(content, width: SettingsWindowMetrics.contentWidth) { hosted in
+                #expect(hosted.items.contains { $0.label == expected || $0.value == expected },
+                        "\(label) shows \"\(expected)\": \(hosted.items)")
             }
         }
         #expect(states.count == 18)
     }
 
     @Test func layoutAndModulePagesDrawWithMissingAndLongData() throws {
+        let normal = try Self.fixture()
+        defer { normal.cleanup() }
         let missing = try Self.fixture(snapshot: nil)
         defer { missing.cleanup() }
         let long = try Self.fixture(snapshot: Self.longSnapshot())
         defer { long.cleanup() }
-        for fixture in [missing, long] {
-            for module in [MonitorModuleID.cpu, .memory, .disk, .network] {
+        let width = SettingsWindowMetrics.contentWidth - SettingsWindowMetrics.sidebarWidth - 1
+        func bottom(_ fixture: Fixture, _ page: SettingsStudioPage) throws -> CGFloat {
+            var result: CGFloat = 0
+            let content = fixture.settings.settingsDetailContent(page: page, tab: .constant(.dashboard)).frame(height: 3000)
+            try AccessibilityHostedView(content, width: width) { result = $0.contentBottom() }
+            return result
+        }
+        for module in [MonitorModuleID.cpu, .memory, .disk, .network] {
+            let page = SettingsStudioPage.module(module)
+            let expected = Self.knownText(for: page, tab: .dashboard)
+            for fixture in [normal, missing, long] {
+                let content = fixture.settings.settingsDetailContent(page: page, tab: .constant(.dashboard))
+                    .frame(height: 3000)
+                try AccessibilityHostedView(content, width: width) { hosted in
+                    #expect(hosted.items.contains { $0.label == expected || $0.value == expected }, "\(module) \(hosted.items)")
+                }
                 for appearance in [NSAppearance.Name.aqua, .darkAqua] {
                     let bitmap = try SettingsRendering.bitmap(
-                        fixture.settings.settingsDetailContent(page: .module(module), tab: .constant(.dashboard)),
-                        size: NSSize(width: Self.detailWidth, height: 800), appearance: appearance)
-                    #expect(SettingsRendering.hasInk(bitmap), "\(module) \(appearance.rawValue)")
+                        fixture.settings.settingsDetailContent(page: page, tab: .constant(.dashboard)),
+                        size: NSSize(width: width, height: 800), appearance: appearance)
+                    #expect(SettingsRendering.inkShare(bitmap, in: NSRect(x: 0, y: 0, width: width, height: 800)) > 0.0005,
+                            "\(module) \(appearance.rawValue)")
                 }
             }
+            // Long names wrap, so a page with long data is taller than the same page with ordinary data.
+            if module != .memory {
+                let ordinary = try bottom(normal, page), tall = try bottom(long, page)
+                #expect(tall > ordinary, "\(module): long \(tall) vs ordinary \(ordinary)")
+                #expect(tall > 350, "\(module): \(tall)")
+            }
         }
+        // The layout page holds both order lists: tall, whatever the data.
+        let layoutBottom = try bottom(normal, .layout)
+        #expect(layoutBottom > 560, "layout page: \(layoutBottom)")
     }
 
     @Test func exportFeedbackShowsForSyntheticSuccessAndFailure() async throws {

@@ -33,7 +33,7 @@ extension SettingsView {
             }
             apiBillingGroup(provider)
         }
-        .formStyle(.grouped)
+        .settingsFormAppearance()
     }
 
     // MARK: Display
@@ -49,13 +49,14 @@ extension SettingsView {
 
     @ViewBuilder
     private func providerDisplayGroup(_ provider: ProviderID) -> some View {
-        Section("Display") {
+        Section {
             Picker("Value", selection: Binding(
                 get: { displayPreference(provider).metric },
                 set: { systemMonitorModel.setAIProvider(provider, metric: $0) })
             ) {
                 ForEach(AIProviderDisplayMetric.settingsOrder, id: \.self) { Text($0.title).tag($0) }
             }
+            .pickerStyle(.menu)
             LabeledContent("Shown in") {
                 HStack(spacing: 8) {
                     Text(shownInText(provider)).foregroundStyle(.secondary).textSelection(.enabled)
@@ -64,6 +65,8 @@ extension SettingsView {
                     Button("Change…") { navigation.page = .layout }
                 }
             }
+        } header: {
+            SettingsGroupTitle("Display")
         }
     }
 
@@ -78,10 +81,9 @@ extension SettingsView {
     var claudeQuotaGroup: some View {
         Section {
             claudeQuotaRows
+            SettingsFootnote(text: "Quota comes from Claude Code's /usage report, run on this Mac. Sign-in stays with Claude Code.")
         } header: {
-            Text("Quota")
-        } footer: {
-            Text("Quota comes from Claude Code's /usage report, run on this Mac. Sign-in stays with Claude Code.")
+            SettingsGroupTitle("Quota")
         }
     }
 
@@ -149,10 +151,9 @@ extension SettingsView {
         if let enabled = actions.claudeAutomaticChecksEnabled {
             Section {
                 claudeAutomaticChecksRows
+                SettingsFootnote(text: claudeAutomaticChecksCaption(enabled: enabled))
             } header: {
-                Text("Automatic checks")
-            } footer: {
-                Text(claudeAutomaticChecksCaption(enabled: enabled))
+                SettingsGroupTitle("Automatic checks")
             }
         }
     }
@@ -178,20 +179,19 @@ extension SettingsView {
             if let claudeStatusLineError {
                 StatusText(claudeStatusLineError, tone: .actionFailed)
             }
+            SettingsFootnote(texts: [
+                "Updates arrive when an active Claude Code session emits status-line data. The first value may take time to appear.",
+                "Your existing status-line command is kept in a private local copy, including after disconnect, so delayed invocations can finish.",
+            ])
         } header: {
-            Text("Claude Code status line")
-        } footer: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Updates arrive when an active Claude Code session emits status-line data. The first value may take time to appear.")
-                Text("Your existing status-line command is kept in a private local copy, including after disconnect, so delayed invocations can finish.")
-            }
+            SettingsGroupTitle("Claude Code status line")
         }
     }
 
     // MARK: Connections
 
     var codexConnectionGroup: some View {
-        Section("Connection") {
+        Section {
             let state = actions.loginState(for: .codex)
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 loginStatusLine(state)
@@ -199,6 +199,8 @@ extension SettingsView {
                 Button("Sign in with ChatGPT") { actions.connect(.codex) }
                     .disabled(isLoginInFlight(for: .codex))
             }
+        } header: {
+            SettingsGroupTitle("Connection")
         }
     }
 
@@ -214,20 +216,24 @@ extension SettingsView {
     }
 
     var grokConnectionGroup: some View {
-        Section("Connection") {
+        Section {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text("Grok Build, formerly Cursor. Usage comes from an existing local Cursor cache. Quota is available in Grok Spending.")
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 12)
                 Button("Open Grok Spending", action: openCursorSpending)
             }
+        } header: {
+            SettingsGroupTitle("Connection")
         }
     }
 
     var geminiConnectionGroup: some View {
-        Section("Connection") {
+        Section {
             Text("Usage from Antigravity, including other models it runs. Remaining quota is not available.")
                 .foregroundStyle(.secondary)
+        } header: {
+            SettingsGroupTitle("Connection")
         }
     }
 
@@ -240,10 +246,9 @@ extension SettingsView {
                 SettingsSwitchRow(title: "Show API billing link", isOn: Binding(
                     get: { systemMonitorModel.value.ai[provider]?.apiBillingLinkVisible ?? false },
                     set: { systemMonitorModel.setAPIBillingLinkVisible($0, for: provider) }))
+                SettingsFootnote(text: "\(action.providerLabel) · \(action.destination.absoluteString)")
             } header: {
-                Text("API billing")
-            } footer: {
-                Text("\(action.providerLabel) · \(action.destination.absoluteString)")
+                SettingsGroupTitle("API billing")
             }
         }
     }

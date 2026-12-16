@@ -61,7 +61,7 @@ struct SettingsStudioTests {
             actions: SettingsActions(),
             notificationPreferences: preferences,
             notificationService: QuotaNotificationService(store: ProviderSnapshotStore(), preferences: preferences),
-            openCursorSpending: {}
+            openCursorSpending: {}, frameAutosaveName: nil
         )
         let lastSuccess = Date()
         let failedAttempt = lastSuccess.addingTimeInterval(10_000)
@@ -114,7 +114,7 @@ struct SettingsStudioTests {
             actions: SettingsActions(),
             notificationPreferences: preferences,
             notificationService: QuotaNotificationService(store: ProviderSnapshotStore(), preferences: preferences),
-            openCursorSpending: {}
+            openCursorSpending: {}, frameAutosaveName: nil
         )
 
         controller.update(snapshot: SettingsStudioReviewFixtures.cpuSnapshot(), configuration: configuration.systemMonitor)
@@ -140,7 +140,7 @@ struct SettingsStudioTests {
             configuration: configuration, actions: SettingsActions(),
             notificationPreferences: preferences,
             notificationService: QuotaNotificationService(store: ProviderSnapshotStore(), preferences: preferences),
-            openCursorSpending: {}
+            openCursorSpending: {}, frameAutosaveName: nil
         )
         controller.update(snapshot: SettingsStudioReviewFixtures.cpuSnapshot(), configuration: monitor)
         #expect(controller.ramInformationState.totalBytes == 51_539_607_552)
@@ -164,7 +164,7 @@ struct SettingsStudioTests {
         let preferences = QuotaNotificationPreferences(defaults: defaults)
         let controller = SettingsWindowController(configuration: configuration, actions: SettingsActions(),
             notificationPreferences: preferences,
-            notificationService: QuotaNotificationService(store: ProviderSnapshotStore(), preferences: preferences), openCursorSpending: {})
+            notificationService: QuotaNotificationService(store: ProviderSnapshotStore(), preferences: preferences), openCursorSpending: {}, frameAutosaveName: nil)
         controller.update(snapshot: SettingsStudioReviewFixtures.cpuSnapshot(), configuration: monitor)
         #expect(!configuration.systemMonitor.menuBarVisibleModules.contains(.disk))
         #expect(!configuration.systemMonitor.dashboardVisibleModules.contains(.disk))
@@ -196,7 +196,7 @@ struct SettingsStudioTests {
         let controller = SettingsWindowController(configuration: configuration, actions: SettingsActions(),
             notificationPreferences: preferences,
             notificationService: QuotaNotificationService(store: ProviderSnapshotStore(), preferences: preferences),
-            openCursorSpending: {})
+            openCursorSpending: {}, frameAutosaveName: nil)
 
         let fresh = SettingsStudioReviewFixtures.freshNetworkSnapshot()
         controller.update(snapshot: fresh, configuration: monitor)
@@ -324,7 +324,7 @@ struct SettingsStudioTests {
         #expect(store.systemMonitor.ai[.claude]?.apiBillingLinkVisible == false)
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let source = try String(contentsOf: root.appendingPathComponent("Sources/Needlbar/Settings/SettingsProviderPages.swift"), encoding: .utf8)
-        #expect(source.contains("Text(\"API billing\")"))
+        #expect(source.contains("SettingsGroupTitle(\"API billing\")"))
         #expect(source.contains("Show API billing link"))
         #expect(!source.contains("ProviderAPIBillingActionRouter.open"))
     }
@@ -368,7 +368,7 @@ struct SettingsStudioTests {
         let controller = SettingsWindowController(configuration: ModuleConfiguration(defaults: defaults),
             actions: SettingsActions(), notificationPreferences: preferences,
             notificationService: QuotaNotificationService(store: ProviderSnapshotStore(), preferences: preferences),
-            openCursorSpending: {})
+            openCursorSpending: {}, frameAutosaveName: nil)
         let window = try #require(controller.window)
         window.contentMinSize = NSSize(width: 720, height: 500)
         window.setContentSize(NSSize(width: 720, height: 500))

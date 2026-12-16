@@ -17,7 +17,9 @@ public final class SettingsWindowController: NSWindowController {
     private var screenObservation: SettingsScreenObservation?
     private let navigation: SettingsNavigation
     private var titleSubscription: AnyCancellable?
-    private let hasSavedFrame: Bool
+    /// True until the window has been placed once: when no saved frame came back, the first show
+    /// centres it. Later shows leave it where the user put it.
+    private(set) var needsCentering: Bool
     /// The page the window shows; it keeps its value while the app runs.
     var selectedPage: SettingsStudioPage {
         get { navigation.page }
@@ -101,10 +103,10 @@ public final class SettingsWindowController: NSWindowController {
         window.isReleasedWhenClosed = false
         // The position and height come back from the last launch; the width is fixed.
         if let frameAutosaveName {
-            hasSavedFrame = window.setFrameUsingName(frameAutosaveName)
+            needsCentering = !window.setFrameUsingName(frameAutosaveName)
             window.setFrameAutosaveName(frameAutosaveName)
         } else {
-            hasSavedFrame = false
+            needsCentering = true
         }
         super.init(window: window)
         titleSubscription = navigation.$page.sink { [weak window] page in window?.title = page.title }
@@ -151,10 +153,17 @@ public final class SettingsWindowController: NSWindowController {
 
     public func showSettings() {
         fitToCurrentScreen()
-        if !hasSavedFrame, window?.isVisible != true { window?.center() }
+        centerOnFirstShow()
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// Centres the window the first time it is shown without a saved frame, and never again.
+    func centerOnFirstShow() {
+        guard needsCentering else { return }
+        needsCentering = false
+        window?.center()
     }
 
     public func update(snapshot: CombinedUsageSnapshot, configuration: SystemMonitorConfiguration) {
@@ -180,12 +189,19 @@ public final class SettingsWindowController: NSWindowController {
     /// The width is fixed; the height runs from the minimum to the screen's visible height.
     private func fitToCurrentScreen() {
         guard let window, let screen = window.screen ?? NSScreen.main else { return }
-        let available = screen.visibleFrame.insetBy(dx: 8, dy: 8)
-        let chrome = window.frame.height - window.contentLayoutRect.height
+        fit(toVisibleFrame: screen.visibleFrame)
+    }
+
+    /// Limits the window to `visibleFrame` less 8 pt all round. The content view is full size,
+    /// so the content is the whole window: its limits are the frame's, with nothing to subtract
+    /// for the title bar.
+    func fit(toVisibleFrame visibleFrame: NSRect) {
+        guard let window else { return }
+        let available = visibleFrame.insetBy(dx: 8, dy: 8)
         let width = min(SettingsWindowMetrics.contentWidth, available.width)
         window.contentMinSize = NSSize(
-            width: width, height: min(SettingsWindowMetrics.minimumHeight, max(1, available.height - chrome)))
-        window.contentMaxSize = NSSize(width: width, height: max(1, available.height - chrome))
+            width: width, height: min(SettingsWindowMetrics.minimumHeight, max(1, available.height)))
+        window.contentMaxSize = NSSize(width: width, height: max(1, available.height))
         window.setFrame(Self.fittedFrame(window.frame, in: available), display: false)
     }
 }

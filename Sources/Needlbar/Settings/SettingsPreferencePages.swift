@@ -10,13 +10,12 @@ extension SettingsView {
             Section {
                 SettingsSwitchRow(title: "Quota threshold alerts", isOn: Binding(
                     get: { notificationPreferences.isEnabled }, set: { setQuotaAlertsEnabled($0) }))
+                SettingsFootnote(text: notificationStatusCopy)
             } header: {
-                Text("Quota reminders")
-            } footer: {
-                Text(notificationStatusCopy)
+                SettingsGroupTitle("Quota reminders")
             }
         }
-        .formStyle(.grouped)
+        .settingsFormAppearance()
     }
 
     var dataPage: some View {
@@ -30,13 +29,12 @@ extension SettingsView {
                     Spacer(minLength: 12)
                     Button("Export snapshot…", action: exportSnapshot).disabled(isExportButtonDisabled)
                 }
+                SettingsFootnote(text: "IP addresses and credentials are not included in snapshot exports.")
             } header: {
-                Text("Snapshot export")
-            } footer: {
-                Text("IP addresses and credentials are not included in snapshot exports.")
+                SettingsGroupTitle("Snapshot export")
             }
         }
-        .formStyle(.grouped)
+        .settingsFormAppearance()
     }
 
     // MARK: Layout and module pages (replaced by PR 5)

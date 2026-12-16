@@ -87,6 +87,18 @@ struct SettingsProviderPagesTests {
 
     private func count(_ texts: [String], _ text: String) -> Int { texts.filter { $0 == text }.count }
 
+    /// The value of the Value pop-up, found through its title: the pop-up carries no label of its
+    /// own, the "Value" text beside it is its title element. Nil unless exactly one pop-up follows
+    /// exactly one such title.
+    private func valuePopUp(_ hosted: AccessibilityHostedView) -> String? {
+        let items = hosted.items
+        guard items.filter({ $0.role == "AXPopUpButton" }).count == 1,
+              items.filter({ $0.role == "AXStaticText" && $0.value == "Value" }).count == 1,
+              let title = items.firstIndex(where: { $0.role == "AXStaticText" && $0.value == "Value" }),
+              let popUp = items[(title + 1)...].first(where: { $0.role == "AXPopUpButton" }) else { return nil }
+        return popUp.value
+    }
+
     private func headings(_ hosted: AccessibilityHostedView) -> [String] {
         hosted.items.filter { $0.role == "AXHeading" }.map(\.label)
     }
@@ -105,7 +117,7 @@ struct SettingsProviderPagesTests {
             for switchTitle in ["Check Claude quota automatically", "Show Claude quota from Claude Code", "Show API billing link"] {
                 #expect(count(hosted, role: "AXCheckBox", label: switchTitle) == 1, "\(switchTitle) \(hosted.items)")
             }
-            #expect(count(hosted, role: "AXPopUpButton", label: "") == 1, "the Value pop-up: \(hosted.items)")
+            #expect(valuePopUp(hosted) == "Remaining", "the Value pop-up: \(hosted.items)")
             let texts = hosted.staticTexts
             for text in [
                 "Value", "Shown in", "Menu bar and dashboard", "Quota", "Fable weekly", "Status", "Disconnected",
@@ -197,6 +209,121 @@ struct SettingsProviderPagesTests {
         }
     }
 
+    @Test func theBridgeShowsEachOfItsFiveStatesAndOffersTheButtonsOnlyWhenTheConfigurationChanged() throws {
+        func page(_ fixture: Fixture, _ check: (AccessibilityHostedView) throws -> Void) throws {
+            try AccessibilityHostedView(fixture.settings.hostedPage(.provider(.claude), height: 1400), width: Self.detailWidth, body: check)
+        }
+        func status(_ hosted: AccessibilityHostedView) -> String? {
+            let texts = hosted.staticTexts
+            guard let index = texts.firstIndex(of: "Status"), index + 1 < texts.count else { return nil }
+            return texts[index + 1]
+        }
+        func isSwitchOn(_ hosted: AccessibilityHostedView) -> String? {
+            hosted.items.first { $0.role == "AXCheckBox" && $0.label == "Show Claude quota from Claude Code" }?.value
+        }
+
+        // Disconnected: the switch is off.
+        let disconnected = try Self.fixture()
+        defer { disconnected.cleanup() }
+        try page(disconnected) { hosted in
+            #expect(status(hosted) == "Disconnected", "\(hosted.staticTexts)")
+            #expect(isSwitchOn(hosted) == "0", "\(hosted.items)")
+            #expect(!hosted.buttons.contains("Reconnect"))
+        }
+
+        // Waiting for the first value: connected, nothing received.
+        let waiting = try Self.fixture()
+        defer { waiting.cleanup() }
+        _ = try waiting.manager.connect(expectedRevision: waiting.manager.inspect().revision)
+        try page(waiting) { hosted in
+            #expect(status(hosted) == "Waiting for Claude Code data", "\(hosted.staticTexts)")
+            #expect(isSwitchOn(hosted) == "1", "\(hosted.items)")
+            #expect(!hosted.buttons.contains("Reconnect") && !hosted.buttons.contains("Disconnect bridge"))
+        }
+
+        // Connected: a value arrived.
+        let connected = try Self.fixture()
+        defer { connected.cleanup() }
+        _ = try connected.manager.connect(expectedRevision: connected.manager.inspect().revision)
+        let generation = try #require(try connected.store.activeGeneration())
+        let receivedAt = Date()
+        _ = try connected.store.publish(StatusLineQuotaRecord(
+            schemaVersion: StatusLineQuotaRecord.currentSchemaVersion, generation: generation,
+            fiveHour: .init(usedPercent: 28, resetsAt: receivedAt.addingTimeInterval(3600), receivedAt: receivedAt),
+            sevenDay: nil))
+        try page(connected) { hosted in
+            let expected = "Reported by Claude Code · \(receivedAt.formatted(date: .abbreviated, time: .shortened))"
+            #expect(status(hosted) == expected, "\(hosted.staticTexts)")
+            #expect(isSwitchOn(hosted) == "1", "\(hosted.items)")
+        }
+
+        // Changed: the user edited the settings after connecting.
+        let changed = try Self.fixture()
+        defer { changed.cleanup() }
+        _ = try changed.manager.connect(expectedRevision: changed.manager.inspect().revision)
+        try Data(#"{"statusLine":{"type":"command","command":"printf user-change"}}"#.utf8).write(to: changed.claudeSettings)
+        try page(changed) { hosted in
+            #expect(status(hosted) == "Configuration changed", "\(hosted.staticTexts)")
+            #expect(count(hosted, role: "AXButton", label: "Reconnect") == 1)
+            #expect(count(hosted, role: "AXButton", label: "Disconnect bridge") == 1)
+        }
+
+        // Unsupported: a status line the bridge cannot wrap.
+        let unsupported = try Self.fixture()
+        defer { unsupported.cleanup() }
+        try Data(#"{"statusLine":"not-an-object"}"#.utf8).write(to: unsupported.claudeSettings)
+        try page(unsupported) { hosted in
+            #expect(status(hosted) == "This Claude Code configuration is not supported", "\(hosted.staticTexts)")
+            #expect(isSwitchOn(hosted) == "0", "\(hosted.items)")
+            #expect(!hosted.buttons.contains("Reconnect"))
+        }
+    }
+
+    @Test func theQuotaRowsShowSourceLastCheckedAndTheReasonLinesWithTheirDetail() throws {
+        let now = Date()
+        let last = now.addingTimeInterval(-6000)
+        let windows = try [("claude.session", 28.0), ("claude.weekly", 19.0), (QuotaWindow.claudeFableWeeklyID, 46.0)].map {
+            try QuotaWindow(id: $0.0, title: $0.0, usedPercent: $0.1, resetsAt: now.addingTimeInterval(3 * 3600))
+        }
+        func snapshot(_ provider: ProviderSnapshot) -> CombinedUsageSnapshot {
+            CombinedUsageSnapshot(system: nil, providers: [provider], capturedAt: now, systemAvailability: [:])
+        }
+        let checkedText = DateFormatter.localizedString(from: last, dateStyle: .medium, timeStyle: .short)
+
+        // A last-known reading and a failed check: every row, one reason line, no detail for this reason.
+        let lastKnown = try Self.fixture(snapshot: snapshot(ProviderSnapshot(
+            provider: .claude, usage: nil, quota: QuotaSnapshot(windows: windows), usageStatus: .unavailable,
+            quotaStatus: .error(message: "x", lastSuccessfulAt: last), updatedAt: now,
+            claudeQuotaFailureReason: .couldNotUpdateQuota, quotaLastSuccessfulAt: last)), snapshotTime: now)
+        defer { lastKnown.cleanup() }
+        try AccessibilityHostedView(lastKnown.settings.hostedPage(.provider(.claude), height: 1400), width: Self.detailWidth) { hosted in
+            let texts = hosted.staticTexts
+            func value(_ label: String) -> String? {
+                texts.firstIndex(of: label).flatMap { $0 + 1 < texts.count ? texts[$0 + 1] : nil }
+            }
+            #expect(value("Quota") == "72% · Last known", "\(texts)")
+            #expect(value("Source") == "Claude usage", "\(texts)")
+            #expect(value("Last checked") == checkedText, "\(texts)")
+            #expect(value("Fable weekly") == "54% · Last known", "\(texts)")
+            #expect(value("Fable last checked") == checkedText, "\(texts)")
+            #expect(count(hosted.items.map(\.label) + hosted.items.map(\.value), "Could not update quota") == 1, "\(hosted.items)")
+        }
+
+        // A failed check with no reading: the reason line and its detail line, once each.
+        let failed = try Self.fixture(snapshot: snapshot(ProviderSnapshot(
+            provider: .claude, usage: nil, quota: nil, usageStatus: .unavailable,
+            quotaStatus: .error(message: "x", lastSuccessfulAt: nil), updatedAt: now,
+            claudeQuotaFailureReason: .claudeCodeCheckFailed)), snapshotTime: now)
+        defer { failed.cleanup() }
+        try AccessibilityHostedView(failed.settings.hostedPage(.provider(.claude), height: 1400), width: Self.detailWidth) { hosted in
+            let words = hosted.items.map(\.label) + hosted.items.map(\.value)
+            #expect(count(words, "Could not check Claude Code") == 1, "\(hosted.items)")
+            #expect(count(words, "If this continues, run claude in Terminal to check its sign-in.") == 1, "\(hosted.items)")
+            #expect(hosted.staticTexts.contains("Unavailable"))
+            #expect(!hosted.staticTexts.contains("Source"), "no reading, no source: \(hosted.staticTexts)")
+        }
+    }
+
     // MARK: - Codex, Grok, Gemini
 
     @Test func theCodexPageHasEachControlOnceAndFollowsASignInThroughAFailure() async throws {
@@ -205,6 +332,7 @@ struct SettingsProviderPagesTests {
         defer { fixture.cleanup() }
         try AccessibilityHostedView(fixture.settings.hostedPage(.provider(.codex), height: 900), width: Self.detailWidth) { hosted in
             #expect(headings(hosted) == ["Display", "Connection", "API billing"], "\(headings(hosted))")
+            #expect(valuePopUp(hosted) == "Remaining", "\(hosted.items)")
             for button in ["Change…", "Sign in with ChatGPT"] {
                 #expect(count(hosted, role: "AXButton", label: button) == 1, "\(button) \(hosted.buttons)")
             }
@@ -232,6 +360,7 @@ struct SettingsProviderPagesTests {
         defer { fixture.cleanup() }
         try AccessibilityHostedView(fixture.settings.hostedPage(.provider(.cursor), height: 900), width: Self.detailWidth) { hosted in
             #expect(headings(hosted) == ["Display", "Connection"], "\(headings(hosted))")
+            #expect(valuePopUp(hosted) != nil, "\(hosted.items)")
             #expect(count(hosted, role: "AXButton", label: "Open Grok Spending") == 1)
             #expect(count(hosted, role: "AXButton", label: "Change…") == 1)
             #expect(count(hosted.staticTexts, "Grok Build, formerly Cursor. Usage comes from an existing local Cursor cache. Quota is available in Grok Spending.") == 1)
@@ -244,6 +373,7 @@ struct SettingsProviderPagesTests {
         defer { fixture.cleanup() }
         try AccessibilityHostedView(fixture.settings.hostedPage(.provider(.gemini), height: 900), width: Self.detailWidth) { hosted in
             #expect(headings(hosted) == ["Display", "Connection"], "\(headings(hosted))")
+            #expect(valuePopUp(hosted) != nil, "\(hosted.items)")
             #expect(hosted.buttons == ["Change…"], "\(hosted.buttons)")
             #expect(count(hosted.staticTexts, "Usage from Antigravity, including other models it runs. Remaining quota is not available.") == 1)
         }

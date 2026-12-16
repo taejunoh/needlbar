@@ -35,6 +35,28 @@ enum SettingsRendering {
         return bitmap
     }
 
+    /// The share of sampled pixels in `rect` (pixels, from the top left) that differ from the pixel
+    /// at the rectangle's bottom right corner, which is the surface behind the content. A blank
+    /// page, or a rectangle that holds only the surface, gives 0.
+    static func inkShare(_ bitmap: NSBitmapImageRep, in rect: NSRect) -> Double {
+        let x0 = max(0, Int(rect.minX)), x1 = min(bitmap.pixelsWide, Int(rect.maxX))
+        let y0 = max(0, Int(rect.minY)), y1 = min(bitmap.pixelsHigh, Int(rect.maxY))
+        guard x1 > x0 + 1, y1 > y0 + 1,
+              let base = bitmap.colorAt(x: x1 - 1, y: y1 - 1)?.usingColorSpace(.deviceRGB) else { return 0 }
+        var ink = 0, total = 0
+        for y in stride(from: y0, to: y1, by: 2) {
+            for x in stride(from: x0, to: x1, by: 2) {
+                guard let colour = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
+                total += 1
+                let difference = max(
+                    abs(colour.redComponent - base.redComponent), abs(colour.greenComponent - base.greenComponent),
+                    abs(colour.blueComponent - base.blueComponent))
+                if difference > 0.02 { ink += 1 }
+            }
+        }
+        return total == 0 ? 0 : Double(ink) / Double(total)
+    }
+
     /// True when the picture is more than one flat colour.
     static func hasInk(_ bitmap: NSBitmapImageRep) -> Bool {
         guard let first = bitmap.colorAt(x: 0, y: 0) else { return false }
