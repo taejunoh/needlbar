@@ -178,6 +178,9 @@ final class AppKitMenuPanelWindow: NSPanel, MenuPanelWindowing {
         backgroundColor = .clear
         isOpaque = false
         hasShadow = true
+        // The panel opens without activating the app, and AppKit shows tooltips only in an active
+        // app unless a window says otherwise.
+        allowsToolTipsWhenApplicationIsInactive = true
         // A click on the panel re-keys it after the user returns from another app.
         becomesKeyOnlyIfNeeded = false
         isReleasedWhenClosed = false

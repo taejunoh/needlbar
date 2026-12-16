@@ -28,8 +28,8 @@ struct SystemRowLine<Right: View>: View {
     let value: String?
     var isPlaceholder = false
     var isStale = false
-    /// The tooltip of the value: "20.5 GiB used of 32.0 GiB".
-    var valueHelp: String?
+    /// The tooltip of the whole line: "20.5 GiB used of 32.0 GiB".
+    var lineHelp: String?
     @ViewBuilder let right: () -> Right
     @Environment(\.designIncreasedContrast) private var increasedContrast
 
@@ -44,7 +44,6 @@ struct SystemRowLine<Right: View>: View {
                 .foregroundStyle(isPlaceholder ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
                 .lineLimit(1)
                 .opacity(isStale ? DesignTokens.lastKnownOpacity(increasedContrast: increasedContrast) : 1)
-                .conditionalHelp(valueHelp)
                 .frame(width: SystemRowMetrics.valueWidth, alignment: .leading)
             Spacer().frame(width: SystemRowMetrics.gap)
             // The right region takes what is left and never pushes the columns: what it holds
@@ -55,6 +54,8 @@ struct SystemRowLine<Right: View>: View {
                 .overlay(alignment: .trailing) { right() }
         }
         .frame(height: SystemRowMetrics.lineHeight)
+        .contentShape(Rectangle())
+        .conditionalHelp(lineHelp)
     }
 }
 

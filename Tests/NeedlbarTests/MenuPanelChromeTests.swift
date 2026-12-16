@@ -10,6 +10,7 @@ struct MenuPanelChromeTests {
     @Test func theWindowHasAShadowAndKeepsItsPanelBehaviour() {
         let window = AppKitMenuPanelWindow()
         #expect(window.hasShadow)
+        #expect(window.allowsToolTipsWhenApplicationIsInactive)
         #expect(!window.isOpaque)
         #expect(window.backgroundColor == .clear)
         #expect(window.styleMask.contains(.nonactivatingPanel))
