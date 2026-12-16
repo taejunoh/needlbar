@@ -23,18 +23,27 @@ Data & Privacy; System Info. `SettingsStudioPage` is `.layout`, `.provider`, `.n
   (-1 up, +1 down, nothing at an end): ⌥⌘↑ and ⌥⌘↓ while a row, or a checkbox in it, has the focus (`onKeyPress` on the
   row), "Move Up" and "Move Down" in the row's context menu (dimmed at the ends), and the same two as VoiceOver actions. A
   row's value is its place ("2 of 6"), and a move is announced ("CPU, 2 of 6"). The row's tooltip says "Drag to reorder, or
-  press ⌥⌘↑ or ⌥⌘↓." The up and down buttons are removed.
+  press ⌥⌘↑ or ⌥⌘↓." It is on the part of the row that has no checkbox, so it is not a checkbox's help; VoiceOver gets the
+  same words as the row's hint. The up and down buttons are removed.
+- VoiceOver structure of a row: no container. The row's focus target (the clear view behind the checkboxes, the thing the
+  keyboard focus lands on) is the one element that carries the name, the place as its value and the two move actions, and
+  the two checkboxes follow it, each with its full label. A container with the name as well would be read twice, and
+  without the name the focus target was an unlabelled element. Not checked with VoiceOver itself (hand check 3).
 - Dragging: a grouped form is not a list, so `onMove` does nothing there; a row uses `onDrag` and `onDrop`. A dragged row
   puts a marker of a declared type (a property list, own process only: nothing readable reaches another app) on the
-  pasteboard, and its list and id stay in process (`SettingsDragState`, 30 s). A type of our own that the system does not
+  pasteboard, and its list and id stay in process (`SettingsDragState`, 120 s). A type of our own that the system does not
   declare comes back from the pasteboard with nothing in it, which a test showed and an Info.plist entry would cure but a
-  test process does not have. A drop accepts only the marker while a row of the same list is being dragged and highlights
-  only then, so text, a file, a row of the other list or a stale marker are refused and nothing lights up. Dragged down a row
-  lands after the one it is dropped on, dragged up before it.
+  test process does not have. A drop accepts only the marker while a row of the same list is being dragged and nothing
+  dragged is a file, and highlights only then, so text, a file, a row of the other list or a stale marker are refused and
+  nothing lights up. A `.plist` or `.entitlements` file conforms to the marker's type, so the file check is what refuses it
+  after a cancelled row drag, whose state outlives it (nothing tells the app a drag was cancelled). Every update of a drag
+  held over a row of its list renews the 120 s and sets the highlight from the same check, so a slow drag does not run out
+  and a stale one is not left lit. Dragged down a row lands after the one it is dropped on, dragged up before it.
 - The whole row reacts: the 32 pt content and the gap above and below it up to the next row, the whole width, empty middle
   included (checkboxes keep their own clicks). The focused row is drawn by the row (an outline and a quiet fill, 4.6:1 and
-  4.7:1 on the worst backdrops, 3:1 needed), not by the system ring, which landed on a checkbox. The row's focus target
-  sits behind the checkboxes and a tap on the row focuses it.
+  4.7:1 on the worst backdrops in the active window, 3:1 needed; half as strong when the window is not active), not by the
+  system ring, which landed on a checkbox. The row's focus target sits behind the checkboxes and a tap on the row focuses it.
+  The column heads use the row's own spacing (8 pt), so they sit over their checkboxes.
 - Row height: the list rows ask for 32 and come out at about 36 to 37. A grouped form adds 10 pt above and below and keeps a
   row at 36 pt or more (measured on SDK 14, 15 and 27: a padded 32 row was 52); `settingsListRowHeight` reports the content
   shorter so a row is at the form's minimum, not 52. The pinned preview starts 20 pt under the title bar, which the
@@ -58,13 +67,16 @@ Data & Privacy; System Info. `SettingsStudioPage` is `.layout`, `.provider`, `.n
   point would open (`menu(for:)`), the drag-destination methods with a fake `NSDraggingInfo` on a private, uniquely named
   pasteboard, accessibility actions and presses, and bitmaps. `SettingsOrderRowWiringTests` covers the reaction at the
   edges, the empty middle and beside the checkboxes, drops (down, up, own list, refusals), the context menu items and their
-  ends, the announcement, both IP switches, the compact defaults and the preview; `SettingsOrderRowLookTests` the focus
-  outline (3:1) and the tooltip; `SettingsMenuBarDashboardPageTests`, `SettingsSystemInfoTests`,
+  ends, the announcement, the refusal of `.plist` and `.entitlements` files, the renewal and the highlight of a held drag,
+  the focus target's name, place and actions, the column heads over their checkboxes, both IP switches, the compact
+  defaults and the preview; `SettingsOrderRowLookTests` the focus outline (3:1 active, dimmed inactive) and the tooltip; `SettingsMenuBarDashboardPageTests`, `SettingsSystemInfoTests`,
   `SettingsWindowLayoutTests`; the four information suites keep their model cases. `SettingsReviewPicturesTests` draws
   the review pictures when `NEEDLBAR_REVIEW_PICTURES` names a folder.
 - Hand checks, required before the Settings release (nothing above can do them without a mouse or a keyboard):
   1. A physical drag of a row, in both lists, on macOS 14, 15 and 27: it starts, the target row highlights, a drop
-     reorders, a drop of text or a file from another app does nothing and highlights nothing.
+     reorders, a drop of text or a file (a `.plist` too) from another app does nothing and highlights nothing. Press Esc
+     while dragging over a row: the highlight goes away. One physical drag before merge is required: no test proves what
+     the drag item puts on the pasteboard, and the fake drag the tests use is built by hand.
   2. A click on a row's empty middle focuses the row (outline drawn, no ring on a checkbox), and ⌥⌘↑ and ⌥⌘↓ then move it,
      also while a checkbox in the row has the focus (Keyboard navigation on).
   3. A VoiceOver move: "Move Up" or "Move Down" from the actions menu and the announcement ("CPU, 2 of 6").
