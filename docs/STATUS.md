@@ -1,5 +1,52 @@
 # Needlbar Development Status
 
+## 2026-12-16 Redesign PR 5: Menu Bar & Dashboard page, System Info, module pages deleted (branch claude/redesign-layout-page, stacked on PR 4, not released)
+
+Spec: `docs/superpowers/specs/2026-12-15-dashboard-redesign-design.md`, sections 6.3, 6.5 and 8.5. PRs 4 and 5 go out
+together as the Settings release. Eight pages now: Menu Bar & Dashboard; Claude, Codex, Grok, Gemini; Notifications;
+Data & Privacy; System Info. `SettingsStudioPage` is `.layout`, `.provider`, `.notifications`, `.data`, `.systemInfo`:
+`.module` and `SettingsStudioTab` (the "Settings surface" picker) are gone.
+
+- Menu Bar & Dashboard: the install notice (only outside Applications) and the menu bar preview stay put; the groups
+  under them scroll. Preview: a 480 x 32 strip (radius 6, black 6%, white 8% in dark; `DesignStyle.previewStrip`) with the
+  status item drawn by the menu bar's own renderer at 240, at true size, 12 from the right edge. Caption under it
+  (`MenuBarPreviewCaption`): "Showing CPU, RAM and AI. Not shown: Disk, Network, Battery."; with nothing drawn "Showing
+  the Needlbar icon." (new copy). `shown` is what the two-line image draws (`MenuBarDashboardTwoLineLayout.moduleIDs`, the
+  same list the status item's own "Not shown" help uses), not `MenuBarDashboardRenderResult.moduleIDs`, which is the
+  one-line title's fit and can leave out a module the image draws.
+- Groups: "Modules" (six rows in the saved order: grip, icon, name and one checkbox each for the menu bar and the
+  dashboard, every checkbox labelled in full, "Show CPU in the menu bar"; the caption; the pull-down "Use compact
+  defaults" with "For the menu bar" and "For the dashboard"), "AI providers" (four rows in `aiOrder`, the same row, the
+  spec's caption) and "Network on the dashboard" (the two IP switches, each on its own, and the existing caption).
+  Storage is unchanged: one order, one provider order, visibility per surface; nothing is migrated.
+- Reordering without a mouse, all ending in one `SystemMonitorSettingsModel.moveModule(_:by:)` or `moveAIProvider(_:by:)`
+  (-1 up, +1 down, nothing at an end): ⌥⌘↑ and ⌥⌘↓ while a row has the focus (`onKeyPress` on the focusable row), "Move
+  Up" and "Move Down" in the row's context menu (dimmed at the ends), and the same two as VoiceOver actions. A row's value is
+  its place ("2 of 6"), and a move is announced ("CPU, 2 of 6"). Dragging a row onto another uses `draggable` and
+  `dropDestination` carrying the row's own identity as text (a drop accepts only its own list's rows): a grouped form is
+  not a list, so `onMove` does nothing there. The up and down buttons are removed.
+- Row height: the list rows ask for 32 and come out at about 36 to 37. A grouped form adds 10 pt above and below and keeps a
+  row at 36 pt or more (measured on SDK 14, 15 and 27: a padded 32 row was 52); `settingsListRowHeight` reports the content
+  shorter so a row is at the form's minimum, not 52.
+- System Info: read-only label and value rows over the four presentation models (`SystemInfoContent`, values selectable):
+  CPU (Model, Cores, Core groups, Sampled), Memory (Total, Compressed, Wired, Swap, Pressure, Sampled; GiB), Disk (System
+  volume (/), Total in GB as on the dashboard, Sampled), Network (Reported interface names, Traffic sampled), with the notes
+  under the groups. Stale says "Last known · <time>"; nothing read says "—" (VoiceOver "Unavailable") and why in the sampled
+  row. Pressure at warning or critical is a `StatusText`. Only the volume name may truncate (middle, tooltip). No rate,
+  percentage or address.
+- Deleted with their last reader: the four `Settings*InformationView` files, `SettingsStudioConfigurationPane`,
+  `SettingsStudioCard`, `SettingsStudioSection`, `SettingsStudioToggle` (`SettingsStudioComponents.swift`), the surface
+  picker, `SettingsNetworkIPVisibility`, the per-view `freshnessText`/`stateLabel` (now `sampledText` and
+  `trafficSampledText` on the values). `PerCoreActivityBars` stays: the dashboard draws it. The presentation models keep
+  their live fields (usage, idle, per core, rates, addresses): their model-level tests are the rule tests of 8.5.
+- `MenuBarController` takes `settingsFrameAutosaveName` so its tests no longer write the real window frame.
+- Tests: `SettingsMenuBarDashboardPageTests` (moves and both ends, the three paths, drag drop arithmetic, caption, rules),
+  `SettingsSystemInfoTests`; `SettingsWindowLayoutTests` (eight pages, page-area ink, known text); the four information
+  suites keep their model cases and lose the card renders and `freshnessText`.
+- Hand checks still open: dragging a row inside the grouped form and ⌥⌘↑ and ⌥⌘↓ on a focused row on macOS 14, 15 and 27
+  (neither can be driven offscreen), a VoiceOver move and its announcement, the preview following each change, a click
+  focusing a row, the sidebar selection on macOS 27 (draws black offscreen).
+
 ## 2026-12-16 Redesign PR 4: Settings window and its provider, Notifications and Data pages (branch claude/redesign-settings, from main with PRs 1 to 3, not released)
 
 Spec: `docs/superpowers/specs/2026-12-15-dashboard-redesign-design.md`, section 8.4. PRs 4 and 5 go out together as
