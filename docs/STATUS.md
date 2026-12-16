@@ -1,5 +1,53 @@
 # Needlbar Development Status
 
+## 2026-12-16 Redesign PR 4: Settings window and its provider, Notifications and Data pages (branch claude/redesign-settings, from main with PRs 1 to 3, not released)
+
+Spec: `docs/superpowers/specs/2026-12-15-dashboard-redesign-design.md`, section 8.4. PRs 4 and 5 go out together as
+the Settings release: until PR 5 the layout page and the five module pages are the old content inside the new window.
+
+- Window: 720 x 560 (was 960 x 720), style mask `[.titled, .closable, .resizable, .fullSizeContentView]`, transparent
+  title bar, no minimize, zoom disabled. Width fixed at 720 (content min and max), height 440 up to the screen's visible
+  height. Frame autosave name `NeedlbarSettingsWindow` (a review window passes none). The title is the selected page's
+  name: `SettingsNavigation` (owned by the controller, read and written by `SettingsView`) holds the page, the controller
+  sets `window.title` from it, and the page is kept while the app runs. `fittedFrame` is unchanged.
+- Shell: a plain two-pane layout, a sidebar `List(selection:)` in the sidebar style (200 wide, the system's medium row,
+  16 pt icon, name in `body`) beside the page. Sections: Menu Bar & Dashboard; System (the five module pages, until
+  PR 5); AI providers (Claude, Codex, Grok, Gemini, fixed order); Notifications; Data & Privacy. No page eyebrow, 24 pt
+  title or description.
+- Provider pages are grouped forms. Display (all four): "Value" pop-up (Remaining, Usage, Cost, Connection) and "Shown in"
+  ("Menu bar and dashboard", "Menu bar", "Dashboard" or "Hidden") with "Change…" going to the first page. Claude: Quota
+  (Quota, awaiting line, reason as a warning status line with detail, Source, Last checked or Received locally, Fable
+  weekly, Fable last checked, Check now, View Claude usage, the failed-open line; the old connection caption is the
+  footer), Automatic checks (switch, the two captions as the footer), Claude Code status line (switch, Status with the five
+  texts, Reconnect and Disconnect bridge, the error line, the two paragraphs as the footer), API billing. Codex: Connection
+  (the `ProviderLoginCopy.statusLine`, a failure as a status line, "Sign in with ChatGPT" disabled while a sign-in runs),
+  API billing. Grok: the sentence and "Open Grok Spending". Gemini: the sentence. Notifications: the switch and the status
+  sentence. Data & Privacy: "Export snapshot…", the result and the caption. "Alerts" is gone (the tab, "System threshold
+  alerts are not available yet." and "Open Notifications").
+- Kept for PR 5: `SettingsStudioCard`, `SettingsStudioSection` and `SettingsStudioToggle` (the layout page, the preview and
+  the hardware cards still draw with them), `SettingsStudioPage.module`, the "Settings surface" picker (now Menu bar and
+  Dashboard only) and the up and down buttons. Only the custom sidebar left the components file.
+- Deleted: `SettingsStudioSidebar`, `SettingsStudioTab.alerts`, the Claude connection card (`claudeUsageRow`), the two
+  private title extensions in `SettingsView.swift` that nothing read.
+- Tests changed on purpose: `SettingsCardSpacingLayoutTests` became `SettingsWindowLayoutTests`;
+  `SettingsStudioNativeReviewTests` (sizes, no autosave); the view-level cases of `SettingsQuotaFigureTests` (label and
+  value rows in place of one-line texts); `ClaudeUsageConnectionRowLayoutTests` (the card clearance became Check now
+  keeping one width and the group drawing in every state); `tabsCannotRouteAlertsIntoVisibility`; the API billing source
+  check, the window minimum check; `ProviderBrandSurfaceContractTests` (the sidebar replaces the card and the connection
+  rows, which no longer carry an icon); `DesignStyleTests` (the sidebar's accent allowance left with the sidebar);
+  `AccessibilityHostedView` (a node that does not answer an accessibility key is skipped, as a source list's outline rows
+  raise otherwise). New: `SettingsWindowTests`, `SettingsProviderPagesTests` (each control and text of 6.4 once, the
+  sign-in through a failure, the bridge in each state, the error line, a failed open), `SettingsFormHosting`,
+  `SettingsRendering`.
+- Test counts on macOS 27.2 with Ruby on PATH first: `make test` exit 0; Swift Testing runs of 813 (68 suites), 509
+  (23 suites), 39 and 5 tests; Cargo all ok. Rendered offscreen in light and dark with synthetic data (Claude with a last-known
+  reading, a failed check and the bridge waiting, connected, changed, unsupported and refused; Codex idle, signing in and
+  failed; Grok, Gemini, Notifications, Data in each result state); nothing was shown on screen.
+- Open: the sidebar selection draws solid black in the offscreen renders (light and dark, label unreadable in light);
+  cacheDisplay does not composite the system selection, so it is unconfirmed whether a real window draws it correctly.
+  Hand checks still due: the sidebar under the transparent title bar on macOS 14, 15 and 27, ⌘W, the position after a
+  relaunch, light and dark, VoiceOver in the sidebar. The system draws a 32 pt row pitch (28 high row, 4 between).
+
 ## 2026-12-15 Redesign PR 3: system zone, header, footer, battery health (branch claude/redesign-system-zone, stacked on PR 2, not released)
 
 Spec: `docs/superpowers/specs/2026-12-15-dashboard-redesign-design.md`, section 8.3. With PR 2 this
