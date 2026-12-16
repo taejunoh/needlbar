@@ -104,11 +104,16 @@ public final class SettingsWindowController: NSWindowController {
         // The position and height come back from the last launch; the width is fixed.
         if let frameAutosaveName {
             needsCentering = !window.setFrameUsingName(frameAutosaveName)
-            window.setFrameAutosaveName(frameAutosaveName)
         } else {
             needsCentering = true
         }
         super.init(window: window)
+        if let frameAutosaveName {
+            // The controller owns the name: on macOS 15 it replaces one set on the window before
+            // this with its own, which is empty, and the position is never saved.
+            windowFrameAutosaveName = frameAutosaveName
+            if window.frameAutosaveName != frameAutosaveName { window.setFrameAutosaveName(frameAutosaveName) }
+        }
         titleSubscription = navigation.$page.sink { [weak window] page in window?.title = page.title }
         screenObservation = SettingsScreenObservation(window: window) { [weak self] in
             Task { @MainActor [weak self] in
