@@ -1,5 +1,45 @@
 # Needlbar Development Status
 
+## 2026-12-17 Steering documents trimmed, local install script (branch `claude/handoff-and-install`)
+
+No product code changed.
+
+- **HANDOFF.** `docs/HANDOFF.md` went from about 6,500 to about 850 words. It keeps the current state, the
+  standing limits, how Claude quota works today (and the approaches that are retired), the open items, the
+  approved separate work and the parked dashboard directions B and C. The per-release sections (v0.3.9 to
+  v0.3.15, the 2026-11-30 and 2026-12-01 Claude changes), the PR list, the source file list and the old
+  open items about the direct token path are gone; STATUS, the specs, `docs/releases/` and
+  `docs/providers/claude.md` hold them. Open items were checked against this file and the source: kept
+  are the Anthropic answer, the Codex move off `auth.json` (`codex.rs` still reads it), the hand checks,
+  native macOS 14 acceptance and the roadmap backlog. Dropped as done or gone: the compact Claude overview
+  refinement (the redrawn row names the window and keeps the others in the details), every item about the
+  Keychain lookup, the usage endpoint and credential renewal, and the v0.3.15 observation checks.
+- **AGENTS.md.** The reading order is HANDOFF, the latest STATUS entry, then the spec for the task. The
+  v0.1 spec stays as the source for layer boundaries. The rules that served only the v0.1 plan are gone
+  (one numbered task at a time, test-first where the plan says so, "v0.1-excluded features"). It now says
+  that Homebrew Ruby must come first on `PATH` (the system Ruby 2.6 fails `notarize-app-tests.sh` on
+  `filter_map`) and that CI compiles with Xcode 16.2 / Swift 6.0.3 on macOS 15.
+- **CONTRIBUTING.md.** The v0.1 opening line and the plan-based rules are corrected, and the Swift traps
+  that differ between CI and newer local toolchains are listed.
+- **Moved from HANDOFF.** One fact was in no other file: `make smoke` (and so `make verify-local`) starts
+  the app with the real home folder, so its launch restores from and rewrites the real
+  `~/Library/Application Support/Needlbar/quota-last-readings-v1.json` and the alert ledger, although it
+  starts no `claude`.
+- **`scripts/install-local.sh`.** It replaces the 40-line command of `docs/RELEASING.md` step 6:
+  `--app PATH | --zip PATH [--expect-cdhash-file FILE] [--backup-label TEXT] [--dry-run] --yes`. Without
+  `--yes` it prints the plan and changes nothing. It checks the candidate (strict deep signature, team
+  `3BMF4LM6TM`, bundle IDs, widget and App Group, the CDHash file), stages a copy next to the installed app,
+  backs up the installed app and tests the ZIP, stops the host by PID, swaps the apps, registers the new
+  one, stops the old widget process by PID, opens the app and waits up to 60 s for the host and widget to
+  map the installed inodes and for one plug-in. A failure after the swap, or Ctrl-C, restores and reopens
+  the old app; what was moved is read from the file system, not from flags, and the staging folder is never
+  deleted while it holds the old app unless the install succeeded. A signal after success is ignored. Backups go to `needlbar-runtime/backups/` beside the primary checkout, or
+  `NEEDLBAR_BACKUP_DIR`. `scripts/tests/install-local-tests.sh` (`make install-local-test`, part of
+  `make test`) runs it through the hook `NEEDLBAR_INSTALL_TEST_ROOT` with fake system tools and an install
+  root in a temp folder; the script refuses a hook root that is or is inside `/Applications`. The script
+  was never run against the real app, Launch Services or a real widget process; those paths are covered by
+  the fakes only, so the first real install should start with `--dry-run`.
+
 ## 2026-12-16 Retro guards: window check in `make swift-test`, early Swift compile job
 
 Two checks that earlier runs showed were missing, and a few documentation lines. No product code changed.
