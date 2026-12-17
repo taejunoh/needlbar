@@ -2,22 +2,6 @@ import AppKit
 import Foundation
 import NeedlbarCore
 
-/// The status item's hover help for the two-line image: the quota phrase, then the names of
-/// what the image leaves out. Names only, no figures, so it changes only when the
-/// configuration, the screen or a quota state changes.
-enum MenuBarHoverHelp {
-    static func text(
-        quotaHelp: String?,
-        hiddenModules: [MonitorModuleID],
-        hiddenProviderNames: [String]
-    ) -> String? {
-        let names = hiddenModules.map(\.title) + hiddenProviderNames
-        let hidden = names.isEmpty ? nil : "Not shown: " + names.joined(separator: ", ")
-        let lines = [quotaHelp, hidden].compactMap { $0 }
-        return lines.isEmpty ? nil : lines.joined(separator: "\n")
-    }
-}
-
 @MainActor
 final class MenuBarDashboardButtonPresenter {
     struct Geometry: Equatable {
@@ -94,7 +78,11 @@ final class MenuBarDashboardButtonPresenter {
 
         applying = true
         defer { applying = false }
-        // `toolTip` is written once per refresh, in the branch that wins (see `applyHoverHelp`).
+        // Never assign `button.toolTip`, not even nil or an unchanged string. On macOS 27 AppKit
+        // can miss the pointer leaving the remotely hosted status item and keep its tooltip as
+        // showing; the next assignment then shows it at the pointer, anywhere on the screen.
+        // What a tooltip would say is in the accessibility label, the dashboard and the Settings
+        // preview caption.
         button.setAccessibilityElement(true)
 
         if let layout = MenuBarDashboardTwoLineLayout.fit(
@@ -103,50 +91,23 @@ final class MenuBarDashboardButtonPresenter {
             height: geometry.bounds.height,
             scale: geometry.scale
         ), let image = MenuBarDashboardImageRenderer.render(layout: layout, scale: geometry.scale) {
-            installImage(image, label: result.tooltip)
+            installImage(image, label: result.accessibilityText)
             let length = layout.size.width + Self.chrome
             setLength(length)
             button.layoutSubtreeIfNeeded()
             if validate(image), imageValidationOverride?(image) ?? true {
-                // The hidden line appears only when a module is hidden: with nothing hidden the
-                // help is the quota phrase alone, as before.
-                let hiddenModules = result.segments.map(\.moduleID).filter { !layout.moduleIDs.contains($0) }
-                applyHoverHelp(MenuBarHoverHelp.text(
-                    quotaHelp: result.hoverHelp,
-                    hiddenModules: hiddenModules,
-                    hiddenProviderNames: !hiddenModules.isEmpty && layout.moduleIDs.contains(.ai)
-                        ? result.overflowProviderNames : []
-                ))
                 cachedKey = Key(result: result, geometry: normalized(readGeometry()))
                 return
             }
         }
 
-        // The text fit depends on live value widths, so a hidden list here could change
-        // on every refresh; the text and icon fallbacks keep the quota phrase alone.
         if installText(result, geometry: geometry) {
-            applyHoverHelp(result.hoverHelp)
             cachedKey = Key(result: result, geometry: normalized(readGeometry()))
             return
         }
 
         installIcon()
-        applyHoverHelp(result.hoverHelp)
         cachedKey = Key(result: result, geometry: normalized(readGeometry()))
-    }
-
-    /// Sets the button's hover help only when it changes.
-    ///
-    /// On macOS 27 AppKit can miss the pointer leaving a remotely hosted status item and keep
-    /// its tooltip as showing. Every later assignment to `toolTip`, even of an unchanged
-    /// string, then shows it again at the current pointer position, so it follows the pointer
-    /// around. Assigning nil first, then the new value, clears that state; not assigning at
-    /// all leaves it as it is. Needlbar refreshes every few seconds, so it assigns only on a
-    /// real change.
-    private func applyHoverHelp(_ text: String?) {
-        if button.toolTip == text { return }
-        button.toolTip = nil
-        button.toolTip = text
     }
 
     private func installImage(_ image: NSImage, label: String) {
@@ -185,7 +146,7 @@ final class MenuBarDashboardButtonPresenter {
             let titleRect = cell.titleRect(forBounds: button.bounds)
             guard titleRect.width >= textWidth else { continue }
             button.setAccessibilityElement(true)
-            button.setAccessibilityLabel(result.tooltip)
+            button.setAccessibilityLabel(result.accessibilityText)
             return true
         }
         return false

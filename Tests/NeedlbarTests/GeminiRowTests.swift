@@ -79,16 +79,16 @@ struct GeminiRowTests {
                 availableWidth: 240, now: Self.now)
         }
         var configuration = SystemMonitorConfiguration(visibleModules: [.ai])
-        #expect(!render(configuration).tooltip.contains("Gemini"))
+        #expect(!render(configuration).accessibilityText.contains("Gemini"))
         // A configuration without an entry for Gemini uses the same default.
         configuration.ai = [.claude: .init(isVisible: false), .codex: .init(isVisible: false), .cursor: .init(isVisible: false)]
-        #expect(render(configuration).tooltip == "AI —")
+        #expect(render(configuration).accessibilityText == "AI —")
         #expect(render(configuration).segments.first?.label == "AI")
 
         configuration.ai[.gemini] = AIProviderDisplayPreference(isVisible: true, metric: .usage)
         let shown = render(configuration)
         #expect(shown.title == "AI GM 1.5K")
-        #expect(shown.tooltip == "AI Gemini 1.5K")
+        #expect(shown.accessibilityText == "AI Gemini 1.5K")
         #expect(shown.segments.first?.label == "Gemini")
         #expect(shown.segments.first?.compactLabel == "GM")
     }

@@ -77,22 +77,22 @@ struct MenuBarLastKnownQuotaTests {
         #expect(result.segments.map(\.primary) == [MenuBarDashboardValuePart("64%", samples: percentSamples)])
         #expect(result.textCandidates == ["AI CL 64%", "AI Claude 64%"])
         #expect(result.textCandidates.contains(result.title))
-        #expect(result.tooltip == "AI Claude 64%")
+        #expect(result.accessibilityText == "AI Claude 64%")
     }
 
-    @Test func aLastKnownFigureIsDimmedMarkedInPlainTextAndNamedInTheTooltip() throws {
+    @Test func aLastKnownFigureIsDimmedMarkedInPlainTextAndNamedInTheSpokenText() throws {
         let result = render([try claude()], after: 21 * 60)
         #expect(result.segments.map(\.primary)
             == [MenuBarDashboardValuePart("64%", samples: percentSamples, isDimmed: true)])
         #expect(result.textCandidates == ["AI CL 64%?", "AI Claude 64%?"])
         #expect(result.textCandidates.contains(result.title))
-        #expect(result.tooltip == "AI Claude 64%, last known, checked 08:00")
+        #expect(result.accessibilityText == "AI Claude 64%, last known, checked 08:00")
     }
 
     @Test func aRestoredFigureIsLastKnownAtOnce() throws {
         let result = render([try claude(status: .stale(lastSuccessfulAt: checkedAt))])
         #expect(result.segments.first?.primary.isDimmed == true)
-        #expect(result.tooltip == "AI Claude 64%, last known, checked 08:00")
+        #expect(result.accessibilityText == "AI Claude 64%, last known, checked 08:00")
     }
 
     @Test func aLastKnownStatusLineFigureSaysReceived() throws {
@@ -103,55 +103,55 @@ struct MenuBarLastKnownQuotaTests {
             [try claude(status: .requiresAuthentication, checked: nil, statusLine: record, hasQuota: false)],
             after: 16 * 60)
         #expect(result.segments.first?.primary.isDimmed == true)
-        #expect(result.tooltip == "AI Claude 64%, last known, received 08:00")
+        #expect(result.accessibilityText == "AI Claude 64%, last known, received 08:00")
     }
 
     @Test func aLastKnownFigureWithoutATimeSaysOnlyLastKnown() throws {
         let result = render([try claude(checked: nil)])
         #expect(result.segments.first?.primary.isDimmed == true)
         #expect(result.textCandidates == ["AI CL 64%?", "AI Claude 64%?"])
-        #expect(result.tooltip == "AI Claude 64%, last known")
+        #expect(result.accessibilityText == "AI Claude 64%, last known")
     }
 
-    @Test func aFigureFromAnotherDayCarriesItsDateInTheTooltip() throws {
+    @Test func aFigureFromAnotherDayCarriesItsDateInTheSpokenText() throws {
         let result = render([try claude(status: .stale(lastSuccessfulAt: checkedAt))], after: 86_400)
-        #expect(result.tooltip.hasPrefix("AI Claude 64%, last known, checked 15/01/2027"))
-        #expect(result.tooltip.hasSuffix("08:00"))
+        #expect(result.accessibilityText.hasPrefix("AI Claude 64%, last known, checked 15/01/2027"))
+        #expect(result.accessibilityText.hasSuffix("08:00"))
     }
 
     @Test func afterTheSessionResetTheWeeklyFigureShows() throws {
         let snapshot = try claude(sessionReset: checkedAt.addingTimeInterval(100))
         let current = render([snapshot], after: 200)
         #expect(current.segments.map(\.primary) == [MenuBarDashboardValuePart("80%", samples: percentSamples)])
-        #expect(current.tooltip == "AI Claude 80%")
+        #expect(current.accessibilityText == "AI Claude 80%")
 
         let aged = render([snapshot], after: 21 * 60)
         #expect(aged.segments.map(\.primary)
             == [MenuBarDashboardValuePart("80%", samples: percentSamples, isDimmed: true)])
-        #expect(aged.tooltip == "AI Claude 80%, last known, checked 08:00")
+        #expect(aged.accessibilityText == "AI Claude 80%, last known, checked 08:00")
     }
 
-    @Test func afterEveryResetTheFigureIsADashAndTheTooltipSaysAwaiting() throws {
+    @Test func afterEveryResetTheFigureIsADashAndTheSpokenTextSaysAwaiting() throws {
         let result = render([try claude(status: .stale(lastSuccessfulAt: checkedAt))], after: 4 * 86_400)
         #expect(result.segments.map(\.primary) == [MenuBarDashboardValuePart("—", samples: percentSamples)])
         #expect(result.textCandidates == ["AI CL —", "AI Claude —"])
-        #expect(result.tooltip == "AI Claude —, awaiting fresh reading")
+        #expect(result.accessibilityText == "AI Claude —, awaiting fresh reading")
     }
 
-    @Test func withNoReadingAtAllTheTooltipKeepsTheBareDash() throws {
+    @Test func withNoReadingAtAllTheSpokenTextKeepsTheBareDash() throws {
         let result = render([try claude(status: .unavailable, checked: nil, hasQuota: false)])
         #expect(result.segments.map(\.primary) == [MenuBarDashboardValuePart("—", samples: percentSamples)])
-        #expect(result.tooltip == "AI Claude —")
-        #expect(render([]).tooltip == "AI Claude —")
+        #expect(result.accessibilityText == "AI Claude —")
+        #expect(render([]).accessibilityText == "AI Claude —")
     }
 
-    @Test func everyShownProviderIsNamedInTheTooltipAndOnlyTheFirstIsDrawn() throws {
+    @Test func everyShownProviderIsNamedInTheSpokenTextAndOnlyTheFirstIsDrawn() throws {
         let claudeFirst = render([try claude(), try codex()], showing: [.claude, .codex], after: 21 * 60)
         #expect(claudeFirst.segments.map(\.label) == ["Claude"])
         #expect(claudeFirst.segments.first?.providerOverflowCount == 1)
         #expect(claudeFirst.segments.first?.primary.isDimmed == true)
         #expect(claudeFirst.textCandidates == ["AI CL 64%? +1", "AI Claude 64%? · Codex 70%"])
-        #expect(claudeFirst.tooltip == "AI Claude 64%, last known, checked 08:00 · Codex 70%")
+        #expect(claudeFirst.accessibilityText == "AI Claude 64%, last known, checked 08:00 · Codex 70%")
 
         let codexFirst = render(
             [try claude(), try codex(status: .error(message: "Refresh failed.", lastSuccessfulAt: checkedAt))],
@@ -159,7 +159,7 @@ struct MenuBarLastKnownQuotaTests {
         #expect(codexFirst.segments.map(\.label) == ["Codex"])
         #expect(codexFirst.segments.map(\.primary)
             == [MenuBarDashboardValuePart("70%", samples: percentSamples, isDimmed: true)])
-        #expect(codexFirst.tooltip == "AI Codex 70%, last known, checked 08:00 · Claude 64%")
+        #expect(codexFirst.accessibilityText == "AI Codex 70%, last known, checked 08:00 · Claude 64%")
     }
 
     @Test func otherMetricsAreNeverDimmedOrMarked() throws {
@@ -168,42 +168,7 @@ struct MenuBarLastKnownQuotaTests {
             let result = render([stale], metric: metric)
             #expect(result.segments.first?.primary.isDimmed == false)
             #expect(!result.title.contains("?"))
-            #expect(!result.tooltip.contains("last known"))
-        }
-    }
-
-    @Test func hoverHelpIsNilWhenEveryShownQuotaIsCurrent() throws {
-        #expect(render([try claude()]).hoverHelp == nil)
-        #expect(render([try claude(), try codex()], showing: [.claude, .codex]).hoverHelp == nil)
-        #expect(render([try claude(status: .unavailable, checked: nil, hasQuota: false)]).hoverHelp == nil)
-    }
-
-    @Test func hoverHelpNamesAFigureThatIsLastKnown() throws {
-        let result = render([try claude()], after: 21 * 60)
-        #expect(result.hoverHelp == "Claude 64%, last known, checked 08:00")
-    }
-
-    @Test func hoverHelpNamesAFigureAwaitingAFreshReading() throws {
-        let result = render([try claude(status: .stale(lastSuccessfulAt: checkedAt))], after: 4 * 86_400)
-        #expect(result.hoverHelp == "Claude —, awaiting fresh reading")
-    }
-
-    @Test func hoverHelpLeavesOutCurrentProvidersAndJoinsTheOthersLikeTheTooltip() throws {
-        let both = render(
-            [try claude(), try codex(status: .stale(lastSuccessfulAt: checkedAt))],
-            showing: [.claude, .codex], after: 21 * 60)
-        #expect(both.hoverHelp == "Claude 64%, last known, checked 08:00 · Codex 70%, last known, checked 08:00")
-
-        let onlyCodexOld = render(
-            [try claude(), try codex(status: .error(message: "Refresh failed.", lastSuccessfulAt: checkedAt))],
-            showing: [.codex, .claude])
-        #expect(onlyCodexOld.hoverHelp == "Codex 70%, last known, checked 08:00")
-    }
-
-    @Test func hoverHelpIsNilForOtherMetrics() throws {
-        let stale = try claude(status: .stale(lastSuccessfulAt: checkedAt))
-        for metric in [AIProviderDisplayMetric.usage, .cost, .connectionStatus] {
-            #expect(render([stale], metric: metric).hoverHelp == nil)
+            #expect(!result.accessibilityText.contains("last known"))
         }
     }
 }

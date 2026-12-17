@@ -6,7 +6,6 @@ import SwiftUI
 @MainActor
 public protocol StatusItemHandle: AnyObject {
     var title: String { get set }
-    var tooltip: String { get set }
     var accessibilityLabel: String { get set }
     var usesIconFallback: Bool { get set }
     var action: (@MainActor () -> Void)? { get set }
@@ -16,11 +15,6 @@ public protocol StatusItemHandle: AnyObject {
 }
 
 public extension StatusItemHandle {
-    /// Test doubles and non-AppKit hosts do not need to retain a tooltip.
-    var tooltip: String {
-        get { "" }
-        set {}
-    }
     var accessibilityLabel: String {
         get { "" }
         set {}
@@ -32,8 +26,7 @@ public extension StatusItemHandle {
     var availableWidth: Double { 400 }
     func presentDashboard(_ result: MenuBarDashboardRenderResult) {
         title = result.title
-        tooltip = result.hoverHelp ?? ""
-        accessibilityLabel = result.usesIconFallback ? "Needlbar" : result.tooltip
+        accessibilityLabel = result.usesIconFallback ? "Needlbar" : result.accessibilityText
         usesIconFallback = result.usesIconFallback
     }
 }
@@ -736,19 +729,6 @@ private final class AppKitStatusItemHandle: NSObject, StatusItemHandle {
         set { statusItem.button?.title = newValue }
     }
 
-    var tooltip: String {
-        get { statusItem.button?.toolTip ?? "" }
-        set {
-            // An empty string means no hover help. Assign only on a real change, nil first:
-            // see `MenuBarDashboardButtonPresenter.applyHoverHelp`.
-            guard let button = statusItem.button else { return }
-            let text: String? = newValue.isEmpty ? nil : newValue
-            if button.toolTip == text { return }
-            button.toolTip = nil
-            button.toolTip = text
-        }
-    }
-
     var accessibilityLabel: String {
         get { statusItem.button?.accessibilityLabel() ?? "" }
         set { statusItem.button?.setAccessibilityLabel(newValue) }
@@ -761,8 +741,7 @@ private final class AppKitStatusItemHandle: NSObject, StatusItemHandle {
     func presentDashboard(_ result: MenuBarDashboardRenderResult) {
         guard let button = statusItem.button else {
             title = result.title
-            tooltip = result.hoverHelp ?? ""
-            accessibilityLabel = result.usesIconFallback ? "Needlbar" : result.tooltip
+            accessibilityLabel = result.usesIconFallback ? "Needlbar" : result.accessibilityText
             usesIconFallback = result.usesIconFallback
             return
         }
