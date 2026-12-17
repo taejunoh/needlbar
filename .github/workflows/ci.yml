@@ -9,6 +9,41 @@ permissions:
   contents: read
 
 jobs:
+  swift-compile:
+    # Reports Swift compile errors from the pinned compiler (Xcode 16.2, Swift 6.0.3) in a few
+    # minutes, before the long Rust steps of the test job. Local toolchains are newer and miss some.
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          submodules: recursive
+
+      - name: Install Rust if needed
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v cargo >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+              | sh -s -- -y --profile minimal
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Select Swift 6 toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo xcode-select --switch /Applications/Xcode_16.2.app
+          xcodebuild -version
+          swift --version
+
+      - name: Build the Rust bridge for tests
+        run: ./scripts/build-rust.sh --features bridge-test-runtime
+
+      - name: Compile Swift sources and tests
+        run: swift build --build-tests
+
   test:
     runs-on: macos-15
     timeout-minutes: 45

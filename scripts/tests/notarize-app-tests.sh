@@ -4886,6 +4886,26 @@ all_runs = all_steps.map { |_, _, step| step['run'].to_s }
 assert_contract(all_runs.none? { |command| command.match?(/(?:^|\s)(?:git\s+(?:tag|push)|gh\s+(?:release|api))/) }, 'workflow must not create tags or releases directly')
 assert_contract(scalar_strings(release).none? { |value| value.include?('Documents') }, 'workflow must not use Documents paths')
 
+# CI keeps its two jobs: `test` (the full gate) and `swift-compile` (an early report of compile errors
+# from the pinned Xcode 16.2 / Swift 6 compiler, next to the Rust steps of `test`).
+ci_jobs = mapping(ci['jobs'], 'CI jobs')
+assert_contract(ci_jobs.keys.sort == %w[swift-compile test], 'CI must contain exactly the test and swift-compile jobs')
+compile_job = mapping(ci_jobs['swift-compile'], 'swift-compile job')
+assert_contract(compile_job['runs-on'] == 'macos-15', 'swift-compile must run on macos-15')
+assert_contract(compile_job['timeout-minutes'] == 20, 'swift-compile timeout must be 20 minutes')
+assert_contract(!compile_job.key?('needs') && !mapping(ci_jobs['test'], 'test job').key?('needs'), 'swift-compile and test must run side by side')
+compile_steps = compile_job['steps']
+assert_contract(compile_steps.is_a?(Array), 'swift-compile steps are missing')
+compile_checkout = compile_steps.find { |step| step['uses'].to_s.start_with?('actions/checkout@') }
+assert_contract(compile_checkout && mapping(compile_checkout['with'], 'swift-compile checkout')['submodules'] == 'recursive', 'swift-compile must check out submodules recursively')
+compile_runs = compile_steps.map { |step| step['run'].to_s }
+xcode_index = compile_runs.index { |command| command.include?('xcode-select --switch /Applications/Xcode_16.2.app') }
+bridge_index = compile_runs.index { |command| command.strip == './scripts/build-rust.sh --features bridge-test-runtime' }
+build_index = compile_runs.index { |command| command.strip == 'swift build --build-tests' }
+assert_contract(xcode_index && bridge_index && build_index && xcode_index < bridge_index && bridge_index < build_index, 'swift-compile must select Xcode 16.2, build the bridge, then swift build --build-tests, in that order')
+test_job_runs = mapping(ci_jobs['test'], 'test job')['steps'].map { |step| step['run'].to_s }
+assert_contract(test_job_runs.include?('make test'), 'the test job must still run make test')
+
 uses_values(release).concat(uses_values(ci)).each do |uses|
   assert_contract(uses.is_a?(String) && uses.match?(/\A[^@\s]+@[0-9a-f]{40}\z/), "action is not commit pinned: #{uses}")
 end
