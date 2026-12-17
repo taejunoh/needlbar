@@ -298,7 +298,7 @@ else
 import AppKit
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
-let window = NSWindow(contentRect: NSRect(x: 40, y: 40, width: 123, height: 77), styleMask: [.titled], backing: .buffered, defer: false)
+let window = NSWindow(contentRect: NSRect(x: 40, y: 40, width: 123, height: 77), styleMask: [.borderless], backing: .buffered, defer: false)
 window.orderFrontRegardless()
 RunLoop.current.run(until: Date(timeIntervalSinceNow: 2))
 SWIFT
