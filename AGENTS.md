@@ -1,30 +1,25 @@
 # Needlbar Agent Guide
 
-This repository began with the approved v0.1 design and implementation plan. For current continuation state, read `docs/HANDOFF.md` first, then `docs/STATUS.md`. Keep existing approved architecture boundaries; do not redesign the product unless the user explicitly asks for a design change.
+Keep the approved architecture boundaries; do not redesign the product unless the user explicitly asks for a design change.
 
 ## Start Here
 
-Read these files in order before changing code:
+Read in this order before changing code:
 
-1. `docs/HANDOFF.md` — current continuation state, shipped scope, remaining work, and safe next action.
-2. `docs/STATUS.md` — dated implementation and verification history; local-only receipts are labeled as such. Read only the latest dated entry (find it with `grep -n '^## ' docs/STATUS.md | head -3`), not the whole file.
-3. `docs/superpowers/specs/2026-08-13-needlbar-v0.1-design.md` — approved v0.1 product and architecture contract.
-4. `docs/superpowers/plans/2026-08-13-needlbar-v0.1.md` — task-by-task implementation plan.
+1. `docs/HANDOFF.md`: current state, standing limits, open items and parked work.
+2. `docs/STATUS.md`: only the latest dated entry (`grep -n '^## ' docs/STATUS.md | head -3`), not the whole file. Local-only receipts are labeled as such.
+3. The spec for the task at hand, in `docs/superpowers/specs/`, and its plan in `docs/superpowers/plans/` if there is one.
 
-When the plan is silent, the approved design spec is authoritative.
+`docs/superpowers/specs/2026-08-13-needlbar-v0.1-design.md` is the source for layer boundaries only; later specs and `docs/providers/` describe current behaviour.
 
-Releasing: follow `docs/RELEASING.md`.
-
-Changing the app icon, menu-bar glyph or brand colours: read `docs/brand.md`, then `docs/app-icon.md`.
+Releasing: follow `docs/RELEASING.md`. Changing the app icon, menu-bar glyph or brand colours: read `docs/brand.md`, then `docs/app-icon.md`.
 
 ## Working Contract
 
-- Work one numbered implementation-plan task at a time.
-- Use tests first where the plan specifies test-first steps.
-- Run the narrow test while developing, then run `make test` before considering a task complete.
+- Run the narrow test while developing, then `make test` before calling a change done.
 - Keep Swift/AppKit presentation, `NeedlbarCore` state, Rust usage aggregation, Cursor source hydration, quota retrieval, and the C bridge in their assigned layers.
 - Usage and quota must remain independently refreshable and independently fallible.
-- Do not add providers or v0.1-excluded features opportunistically.
+- Add a provider or feature only through an approved spec.
 - Do not move token-history parsing into `needlbar-quota`.
 - Do not move subscription quota computation into `needlbar-source-sync`.
 - Do not add presentation logic to `needlbar-bridge`.
@@ -40,7 +35,13 @@ From a fresh checkout:
 
 ```bash
 git submodule update --init --recursive
+export PATH=/opt/homebrew/opt/ruby/bin:$PATH   # Homebrew Ruby first
 make test
 ```
 
 `make test` is the project-wide verification command.
+
+Two facts that have cost time:
+
+- Homebrew Ruby must come first on `PATH`. The system Ruby 2.6 fails `make notarize-test` (`filter_map` is missing).
+- CI compiles with Xcode 16.2 / Swift 6.0.3 on macOS 15 (the `swift-compile` job reports errors in minutes). A newer local toolchain accepts code that CI rejects; the known cases are in `CONTRIBUTING.md`.
