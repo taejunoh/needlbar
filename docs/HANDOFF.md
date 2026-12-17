@@ -1,8 +1,10 @@
 # Claude continuation handoff
 
-**Checkpoint:** 2026-12-15, after the v0.3.17 release (build 20; see the 2026-12-15
-`docs/STATUS.md` entries). It ships the design-review fixes (PR #92), the app icon and gauge glyph
-(PR #93) and the brand page (PR #94). The checkpoint before it, 2026-12-10, was after the v0.3.16
+**Checkpoint:** 2026-12-17, after the v0.3.18 release (build 21; see the 2026-12-17
+`docs/STATUS.md` entry). It ships the native panel behaviour (PR #100) and the dashboard and
+Settings redesign (PRs #102 to #107), prepared in PR #108. The checkpoint before it, 2026-12-15, was
+after the v0.3.17 release (build 20), which shipped the design-review fixes (PR #92), the app icon and
+gauge glyph (PR #93) and the brand page (PR #94). The checkpoint before that, 2026-12-10, was after the v0.3.16
 release (build 19; `docs/superpowers/plans/2026-12-09-v0.3.16-release.md`), which shipped what
 merged since v0.3.15 (PRs #63 to #86): no timed Claude runs, the last-known quota
 kept across relaunches, a Gemini row from Antigravity, Cursor shown as Grok, the generic symbol
@@ -15,12 +17,6 @@ entry). Earlier checkpoints: 2026-11-16, 2026-11-13, 2026-11-12, 2026-11-05 and 
 v0.3.10 to v0.3.14.
 This is a documentation handoff, not a new product approval or a claim of
 fresh installation/runtime verification.
-
-**In preparation (2026-12-16):** v0.3.18 build 21 is prepared and not released. The public release is
-still v0.3.17. It carries the native panel behaviour (PR #100) and the dashboard and Settings
-redesign (PRs #102 to #107). See the 2026-12-16 `docs/STATUS.md` entry for the version, the hand
-checks done on the installed build `78c35f2` and the ones still open. Next step: `docs/RELEASING.md`,
-step 2, once the preparation PR is merged.
 
 **Install location (2026-12-09):** the canonical local install is `/Applications/Needlbar.app`.
 It moved from `needlbar-runtime/latest/Needlbar.app` because Spotlight's Search Privacy list
@@ -47,7 +43,8 @@ for later. The competitor checkpoint behind it is
   candidate in PR #43. The v0.3.15 release preparation merged in PR #62, and v0.3.15
   was tagged at `39b9728`. The v0.3.16 release preparation merged in PR #88, and v0.3.16
   was tagged at `1e42b32`. The v0.3.17 release preparation merged in PR #95, and v0.3.17 was
-  tagged at `ada4d61`. Do not assume other old branches have been merged.
+  tagged at `ada4d61`. The v0.3.18 release preparation merged in PR #108, and v0.3.18 was tagged at
+  `6a36b57`. Do not assume other old branches have been merged.
 - For an isolated continuation, clone `main` into a new directory and
   initialize submodules as part of the clone:
 
@@ -58,11 +55,13 @@ for later. The competitor checkpoint behind it is
 
   Keep the existing primary checkout (stale `main` at `7ab113d`, with local
   notes) untouched. Do not pull, reset, stash, or clean it as part of handoff.
-- The public release is v0.3.17, build 20, for macOS 14+ on Apple Silicon,
-  published 2026-12-15. Its release and distribution checks are evidence
+- The public release is v0.3.18, build 21, for macOS 14+ on Apple Silicon,
+  published 2026-12-17. Its release and distribution checks are evidence
   recorded in `docs/STATUS.md`; they do not establish what is installed or
-  running later. The Homebrew Cask (`taejunoh/homebrew-tap` commit `27b2a31`)
-  points at v0.3.17. To release again, follow `docs/RELEASING.md`.
+  running later. `/Applications` still holds the local build of `78c35f2`
+  (0.3.17 build 20), not the public v0.3.18. The Homebrew Cask
+  (`taejunoh/homebrew-tap` commit `90e612e`) points at v0.3.18. To release again, follow
+  `docs/RELEASING.md`.
 - Treat prior local runtime receipts in STATUS as private machine history.
   They are not part of this handoff and must not be copied into public docs.
 
