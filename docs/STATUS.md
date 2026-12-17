@@ -3,10 +3,10 @@
 ## 2026-12-17 v0.3.18 public artifact verified
 
 The independent tagged Release run `49946685590` (push of tag `v0.3.18`)
-completed on attempt 1 with both validate and publish SUCCESS at frozen release G
+completed with both validate and publish SUCCESS at frozen release G
 `6a36b5704add7737583c52d41b00a29eef323bc5`, the PR #108 merge commit. Tagless run `49934372024` previously completed
-validation SUCCESS with publish SKIPPED at the same G. Tag `v0.3.18` (object
-`a4bcb4847d85cd7064337951f92b31ded949e623`) was created at G and must never be retargeted.
+validation SUCCESS with publish SKIPPED at the same G. Tag `v0.3.18` was created at G and must never be retargeted.
+Its tag object is `a4bcb4847d85cd7064337951f92b31ded949e623`. Both runs succeeded on attempt 1.
 The tagless run's ZIP (SHA-256 `4172748203fd1c630d5bc02aa31af352f732aa29cf8ec2fab3c15b867d43cca7`) is not the public asset: its host CDHash
 is `846ee1e05a145534667cb74406a349fb77bdd330`, which differs from the public host's below, while the widget CDHash
 is the same.
