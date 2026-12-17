@@ -2429,8 +2429,10 @@ evidence = record[1].gsub(/\s+/, ' ')
   '`cask-edit.py`, `ruby -c`, `brew style`, strict online `brew audit --cask` and `brew fetch --cask --force` passed, and the fetched cache file\'s SHA-256 matched.',
   'Main CI at G: run `49934369817` failed on attempt 1 in one test, `RefreshCoordinatorTests.swift:852`',
   'Attempt 2 passed.',
-  'the public v0.3.18 build has NOT been installed.',
-  'local build of `78c35f2`, which reports 0.3.17 build 20,'
+  'the public v0.3.18 build was installed to `/Applications` on 2026-12-16 US Eastern (2026-12-17T01:55Z).',
+  'The staged CDHashes equalled the public ones above',
+  'The backup is `needlbar-runtime/backups/pre-v0318-78c35f2.wlkNs5`.',
+  'with the last-known Claude reading dimmed, "Last known" with its time, the Critical mark kept and Fable dimmed.'
 ].each { |fact| abort "v0.3.18 public record missing #{fact.inspect}" unless evidence.include?(fact) }
 RUBY
 }

@@ -26,9 +26,20 @@ from it. Do release work in a new worktree from `origin/main`, never in the prim
 
 - Everything to ship is merged and `main` CI is green. List it: `git log --merges $PREV_TAG..origin/main`.
 - Gates the plan names (log check, manual UI checks, wording) have recorded results.
+- Every CI failure since `$PREV_TAG` is read, and a test that failed and then passed on a rerun is fixed
+  before the preparation PR: a fix after G means a new tagless run. A rerun shows as `attempt` above 1:
+
+  ```bash
+  gh run list --repo "$REPO" --workflow ci.yml --limit 200 \
+    --created ">=$(gh release view "$PREV_TAG" --repo "$REPO" --json publishedAt --jq .publishedAt)" \
+    --json databaseId,headSha,headBranch,attempt,conclusion,displayTitle \
+    --jq '.[] | select(.attempt > 1 or .conclusion == "failure") | "\(.databaseId) \(.headSha[0:7]) \(.headBranch) attempt \(.attempt) \(.conclusion) \(.displayTitle)"'
+  ```
+
 - `git status --porcelain` is clean in the worktree and `make clean-dist` leaves no `dist/`.
 
-Done when: CI on `main` is green and the gate results are in `$EVID`.
+Done when: CI on `main` is green, every CI failure since `$PREV_TAG` is explained or fixed, and the gate
+results are in `$EVID`.
 
 ## 1. Preparation PR
 
