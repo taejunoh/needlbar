@@ -1,6 +1,60 @@
 # Needlbar Development Status
 
-## 2026-12-16 v0.3.18 release preparation (not released)
+## 2026-12-17 v0.3.18 public artifact verified
+
+The independent tagged Release run `49946685590` (push of tag `v0.3.18`)
+completed with both validate and publish SUCCESS at frozen release G
+`6a36b5704add7737583c52d41b00a29eef323bc5`, the PR #108 merge commit. Tagless run `49934372024` previously completed
+validation SUCCESS with publish SKIPPED at the same G. Tag `v0.3.18` was created at G and must never be retargeted.
+The tagless run's ZIP (SHA-256 `4172748203fd1c630d5bc02aa31af352f732aa29cf8ec2fab3c15b867d43cca7`) is not the public asset: its host CDHash
+is `846ee1e05a145534667cb74406a349fb77bdd330`, which differs from the public host's below, while the widget CDHash
+is the same.
+
+Public release: https://github.com/taejunoh/needlbar/releases/tag/v0.3.18
+Release ID: `485697271`; published `2026-12-17T01:30:45Z`.
+The release has exactly two assets. Public ZIP asset ID: `893383404`; checksum sidecar asset ID: `893383401`.
+Public ZIP (9993028 bytes) SHA-256:
+`fabd6baa4bf3369188c2db27b672170694530034980d18d5c4e73b609a4aea94`.
+Public checksum sidecar (91 bytes) SHA-256:
+`191cfa9f13fe9abbb55bc7885391c86c25adcd37ff400b88159bc9a177135289`.
+
+A fresh download of the public ZIP and its checksum sidecar passed the
+checksum check, and both file hashes match the GitHub asset digests.
+Extracted host and widget report 0.3.18 / 21, with minimum macOS 14.0, and
+are arm64 executables. Strict deep Developer ID signature (`codesign --verify
+--deep --strict`), team `3BMF4LM6TM`, hardened runtime, stapled ticket, and
+Gatekeeper acceptance passed; Gatekeeper assessed the source as Notarized
+Developer ID. Code directory hashes of the public bundle: host
+`7823af09e27078aafd0005d67d708966bedb26c5`, widget `f51918d79945f7b1ef1c29cea6cbe80b3da9eeb3`.
+The app-bundle smoke ran against the public bundle in an isolated
+temporary root; smoke passed. Public verification does not establish native macOS 14,
+overnight/reset, authentication renewal or sustained unattended recovery
+acceptance.
+
+v0.3.18 ships the native panel behaviour (PR #100), the redesign tokens and widget fixes (PR #102),
+the AI zone (PR #103), the system zone, header, footer and battery health (PR #104), the panel
+fixes (PR #105), the Settings window and its provider, Notifications and Data pages (PR #106), and
+the Menu Bar & Dashboard page with System Info (PR #107), prepared in PR #108. Quota reading, the timing of Claude
+checks and stored data did not change. Automatic Claude checks stay opt-in.
+
+Homebrew: `taejunoh/homebrew-tap` commit `90e612ece962b98365c6906bcc7180537ea8d58b` ("needlbar 0.3.18")
+updates the Cask to the measured public ZIP SHA-256 above. `cask-edit.py`, `ruby -c`, `brew style`,
+strict online `brew audit --cask` and `brew fetch --cask --force` passed, and
+the fetched cache file's SHA-256 matched.
+
+Main CI at G: run `49934369817` failed on attempt 1 in one test, `RefreshCoordinatorTests.swift:852`
+(`cursorProviderUnavailableQuotaIsUnavailableWhileClaudeRemainsAnError`). The test polled for Cursor and then
+asserted Claude at once, while the coordinator records failures one provider at a time; the app code had not changed
+since v0.3.17. Attempt 2 passed. The test now polls until both providers hold (a test-only change after this release).
+
+Not installed: the public v0.3.18 build has NOT been installed. `/Applications/Needlbar.app` still holds the
+local build of `78c35f2`, which reports 0.3.17 build 20, so nothing seen on the installed build is a
+check of the public artifact.
+
+Still open: the hand checks listed in the preparation entry below; Anthropic's answer to the
+2026-11-25 inquiry; native macOS 14 acceptance; the Codex move off `auth.json`.
+
+## 2026-12-16 v0.3.18 release preparation (released 2026-12-17 as v0.3.18)
 
 - **Version.** 0.3.18 build 21 in both Info.plist files, because build 20 is public.
   `.github/workflows/release.yml` selects `docs/releases/v0.3.18.md`, and the release metadata
