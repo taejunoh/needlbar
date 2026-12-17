@@ -6,7 +6,7 @@ and each provider has its own page: [Claude](providers/claude.md), [Codex](provi
 
 ## Dashboard
 
-Click the menu bar item to open the dashboard. Esc, ⌘W or another click on the item closes it, ⌘, opens
+Click the menu bar item to open the dashboard. Esc, ⌘W, or a click on the item or anywhere outside closes it, ⌘, opens
 Settings and ⌘Q quits Needlbar. It is 320 points wide, grows to fit its rows, and scrolls only when the
 screen is too short. **Settings…**, **Analytics…** and **Quit Needlbar** are at the bottom.
 
@@ -24,18 +24,21 @@ instead.
 - **One figure everywhere.** The menu bar, the dashboard and Settings show the same figure for a provider:
   the lowest limit that is still valid. A lower last-known limit is shown even beside a higher current one,
   because what remains can only fall until the reset.
-- **Low and Critical.** The name is marked **Low** under 20% and **Critical** under 10%.
+- **Low and Critical.** The name is marked **Low** under 20% and **Critical** under 10%. On the
+  dashboard only a current reading is marked; the widget also marks a last-known one.
 - **Last known.** When a check fails or a reading gets old, the last value stays, with the time it was
   checked. The menu bar draws it dimmed, and its tooltip and VoiceOver label say so. There is no maximum age.
-- **Awaiting fresh reading.** A percent whose limit has reset since it was read is dropped. The figure moves
-  to the next valid limit, or to "—".
+- **Awaiting fresh reading.** In the menu bar, the dashboard and Settings, a percent whose limit has reset
+  since it was read is dropped, and the figure moves to the next valid limit, or to "—". The widget keeps the
+  old percent, dimmed, with this label.
 - **After a restart.** The last successful Claude and Codex readings are kept in a private local file and
   shown again as last known. [Privacy](privacy.md) says what the file holds.
 - **Never guessed.** Missing quota is shown as unavailable, not as zero and not as a token count. Usage and
   quota refresh separately, so a failure in one does not clear the other.
 
-**Quota details** under Claude lists its other limits, the source and the checked time. When Claude reports a
-Fable limit, its percent is beside the main figure. Fable shares the weekly pool; it is not extra capacity.
+**Quota details** under Claude lists its other limits, the source and the checked time. Fable is a
+Claude model with its own weekly limit; when Claude reports one, its percent is beside the main figure. Fable
+shares the weekly pool, so it is not extra capacity.
 When and how Claude is checked is on the [Claude page](providers/claude.md#running-usage).
 
 ## System readings
@@ -47,8 +50,8 @@ history is saved. Missing or old readings say so.
 - **Units:** memory uses GiB and MiB; storage and transfer rates use decimal GB, MB and KB/s.
 - **Battery health** is full-charge capacity divided by design capacity, when the Mac reports both.
 - **IP addresses** are off by default. Local and public IP have separate switches. The public address comes
-  only from `https://api64.ipify.org?format=json`, with a two-second timeout and at least five minutes
-  between requests. IP addresses never enter exports, widgets, notifications, analytics, diagnostics or
+  only from `https://api64.ipify.org?format=json`, with a two-second timeout. An answer is kept
+  for at least five minutes; after a failed request Needlbar tries again at the next refresh. IP addresses never enter exports, widgets, notifications, analytics, diagnostics or
   provider requests.
 
 ## Settings
@@ -64,11 +67,13 @@ The window has eight pages: **Menu Bar & Dashboard**; Claude, Codex, Grok and Ge
 - **System Info** lists facts about your Mac, such as the processor, memory, disk size and network
   interface names. You can select and copy them.
 
-The menu bar shows as many modules as fit. Hover over the item to see what is not shown.
+The menu bar shows up to three modules, fewer when space is short. AI keeps its place when a provider is shown
+there. Hover over the item to see what is not shown.
 
 ## Widget
 
-There is one medium widget, with Claude and Codex quota, and tokens and estimated cost for today. It shows
+There is one medium widget, with Claude and Codex quota, and today's tokens and estimated cost across all
+four providers. It shows
 what the app last read and does not refresh providers itself. Last-known values are dimmed, with their time.
 Tapping the widget opens the dashboard, which can start a Claude check when automatic checks are on.
 
@@ -78,7 +83,8 @@ reading.
 
 ## Notifications
 
-Quota notifications are off by default and need macOS permission. They run only while Needlbar is running,
+Quota notifications are off by default and need macOS permission. You get one when a Claude or Codex limit
+falls to 20% or less, and again at 10% or less. Fable has no alert. They run only while Needlbar is running,
 use fresh Claude and Codex readings only, and hold no credentials or raw provider data.
 
 ## Analytics
@@ -91,11 +97,11 @@ reads local Git data only, makes no network request, and keeps no history.
 - **Active AI-session time** comes from session timestamps. It is not coding time or a productivity measure.
 - **Commits** are matched to sessions by time. That does not show that a session produced a commit, or what
   the commit cost.
-- **Estimated cost** is not an invoice or a subscription charge.
+- **Estimated cost** uses the price lists already saved on this Mac. It is not an invoice or a subscription charge.
 - **Missing evidence** stays visible as partial coverage or Unattributed, not as zero.
 
 ## Snapshot export
 
 **Export snapshot…** on the **Data & Privacy** page saves the current usage, quota and status values as a JSON
-file where you choose. It does not refresh, sign in or upload anything. Gemini is not included. The file holds no
+file where you choose. It does not refresh, sign in or upload anything. Gemini and Claude's Fable limit are not included. The file holds no
 credentials, account identifiers, file paths, prompts, responses or source code.

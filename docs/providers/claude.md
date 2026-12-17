@@ -114,7 +114,8 @@ reading wins regardless of source, and no source invents a value.
   shows it dimmed as "Last known" with that time, and after a run that reports no plan usage, "Sign in to
   Claude Code" with it. `docs/privacy.md` lists what the file holds.
 
-Needlbar never runs `claude auth`, never opens a login flow and never writes Claude configuration.
+Needlbar never runs `claude auth`, never opens a login flow and never writes Claude configuration, except
+the status-line entry if you turn on that connection (below).
 Claude Code may renew its own login during a run, and `claude` itself may show a Keychain prompt.
 
 ### Reading the report
@@ -206,8 +207,9 @@ status-line command and shows the five-hour and seven-day values as **Reported b
 local receipt time, which is not a provider fetch time. Values arrive only when an interactive terminal
 Claude Code session emits status-line data, so Settings may stay at **Waiting for Claude Code data**, and
 continuous freshness is not guaranteed. The connection adds no polling request, login flow or credential
-handling. Fable is never inferred from the seven-day value. Disconnecting restores the original
-status-line entry when Needlbar still owns it. Signals the helper does not forward, such as SIGKILL or
+handling. Fable is never inferred from the seven-day value. Connecting edits the
+`statusLine` entry in Claude Code's `settings.json`; disconnecting restores the original entry when Needlbar
+still owns it. Signals the helper does not forward, such as SIGKILL or
 SIGQUIT, can leave the original command running.
 
 ## Claude API billing link and feasibility harness

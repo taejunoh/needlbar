@@ -78,26 +78,26 @@ Needlbar has no automatic updater. To update:
 brew upgrade --cask needlbar
 ```
 
-Uninstalling the Cask does not remove Needlbar's settings or other user data.
+Uninstalling with Homebrew does not remove Needlbar's settings or other user data.
 
 ### Download the ZIP
 
 1. [Download Needlbar v0.3.18 for Apple Silicon](https://github.com/taejunoh/needlbar/releases/download/v0.3.18/Needlbar-macos-arm64.zip) and its [SHA-256 checksum](https://github.com/taejunoh/needlbar/releases/download/v0.3.18/Needlbar-macos-arm64.zip.sha256).
 2. In the folder with both files, run `shasum -a 256 -c Needlbar-macos-arm64.zip.sha256`.
-3. Open the ZIP, drag `Needlbar.app` into `/Applications`, and launch it from there. It appears in the menu bar.
+3. Open the ZIP, drag `Needlbar.app` into `/Applications`, and launch it from there. It appears in the menu bar. If you open it from somewhere else, Needlbar reminds you to move it.
 
 ## Features
 
 - **AI quota first.** The dashboard shows how much Claude and Codex quota is left, with the time until it resets. Quota under 20% is marked **Low**, and under 10% **Critical**.
-- **Usage and cost.** Tokens and estimated cost come from the records your tools already keep on this Mac. Estimated cost is not a bill.
+- **Usage and cost.** Token counts come from the records your tools already keep on this Mac. Estimated cost uses public price lists that Needlbar downloads; it is not a bill.
 - **Your Mac.** CPU, RAM, disk, network and battery, updated every second.
 - **Your layout.** Choose what shows in the menu bar and on the dashboard, and drag it into order.
-- **Widget.** A medium widget with Claude and Codex quota, and tokens and cost for today.
+- **Widget.** A medium widget with Claude and Codex quota, and today's tokens and estimated cost across all providers.
 - **Alerts.** Optional quota notifications, off by default.
 - **Analytics.** An on-demand 30-day view of tokens and estimated cost by repository, from local data only.
 - **Export.** Save the current snapshot as a JSON file.
 
-[How each feature works](docs/features.md) has the details. [Release notes](docs/releases/) list what changed in each version.
+[How each feature works](docs/features.md) has the details. [Release notes](docs/releases/) list what changed in each version since v0.3.4.
 
 ## Provider support
 
@@ -105,17 +105,21 @@ Uninstalling the Cask does not remove Needlbar's settings or other user data.
 | --- | --- | --- |
 | [Claude Code](docs/providers/claude.md) | `~/.claude/projects` and `~/.claude/transcripts` | From `/usage`, run by the Claude Code you installed |
 | [Codex](docs/providers/codex.md) | `~/.codex/sessions` and archived sessions | From OpenAI, with the sign-in Codex saved on this Mac |
-| [Grok Build](docs/providers/cursor.md) (formerly Cursor) | An existing Tokscale cache, `~/.config/tokscale/cursor-cache/usage.csv`; Needlbar does not create or refresh it | Not available; a button opens the spending page |
-| [Gemini](docs/providers/gemini.md) | Antigravity's conversation databases | Not available |
+| [Grok Build](docs/providers/cursor.md) (formerly Cursor) | A usage file made by the separate Tokscale tool, `~/.config/tokscale/cursor-cache/usage.csv`; Needlbar does not create or refresh it | Not available; a button opens the spending page |
+| [Gemini](docs/providers/gemini.md) | Conversation databases of Google's Antigravity app | Not available |
 
-**Claude checks run only when you ask.** Needlbar starts `claude` when you choose **Check now**. If you turn on automatic checks, it also does so at app start, when you turn checks on or show Claude again, after a shown limit resets, and when you open the dashboard, at most once in 5 minutes. There is no timer. A reading older than 20 minutes is shown as **Last known** with the time it was checked.
+**Automatic Claude checks are off by default.** Needlbar then starts `claude` only when you choose **Check now**. If you turn on automatic checks, it also does so at app start, when you turn checks on or show Claude again, after a shown limit resets, and when you open the dashboard, at most once in 5 minutes. There is no timer. A reading older than 20 minutes is shown as **Last known** with the time it was checked.
+
+**Codex quota is checked automatically:** at start, about every 5 minutes, and when you open the dashboard. If the saved sign-in does not work, Needlbar asks the installed `codex` instead.
 
 ## Privacy and local-first boundaries
 
-- Needlbar never uploads token history, prompts, assistant responses, source code, file paths, account identifiers or provider credentials.
-- It shows counts, estimated costs, percentages and times, never conversation or source content.
-- Codex quota requests go directly to OpenAI. Needlbar makes no Claude request itself; the installed `claude` does its own work.
-- Needlbar does not use Cursor credentials, cookies, private endpoints, or remote usage hydration.
+- Needlbar never uploads token history, prompts, assistant responses, source code or file paths.
+- The only credential it sends is the access token Codex saved on this Mac, to OpenAI, to read your Codex quota.
+- It shows counts, estimated costs, percentages and times and, in Analytics, repository names and short commit IDs. It never shows conversation or source content.
+- Needlbar makes no Claude request itself; the installed `claude` does its own work.
+- To estimate cost, Needlbar downloads public model price lists from GitHub (LiteLLM) and OpenRouter, about once an hour while it runs. The requests contain no usage data.
+- Needlbar does not use Cursor credentials, cookies or private endpoints, and does not download usage from Cursor.
 - Showing your public IP address is off by default. When it is on, Needlbar asks `api64.ipify.org`.
 
 See [the privacy policy](docs/privacy.md) for everything Needlbar reads, keeps and sends.
@@ -124,7 +128,7 @@ See [the privacy policy](docs/privacy.md) for everything Needlbar reads, keeps a
 
 Needlbar does not include, modify or host Claude Code. It runs the copy you installed, under your own sign-in, and keeps only the rate-limit rows of its usage report. It does not read, store or pass on Claude credentials.
 
-Anthropic's legal page does not say whether an app that starts your own installed copy needs its Commercial Terms. Our reading is that it does not. Its Consumer Terms restrict automated access without permission, which is why Needlbar runs no timed checks. We asked Anthropic in November 2026 and have no ruling either way, so this is our reading, not Anthropic's confirmation. If Anthropic objects, a later release will stop running `claude` without a click. [The full explanation](docs/anthropic-terms.md) has the details and dates.
+Anthropic's legal page requires its Commercial Terms for products that run Claude Code. It does not say whether that covers an app that starts your own installed copy; our reading is that it does not. Its Consumer Terms also restrict automated access without permission. Needlbar therefore runs no timed checks, but whether the automatic checks you can turn on are allowed is unanswered too. We asked Anthropic in November 2026. Support gave neither a ruling nor permission, so this is our reading, not Anthropic's confirmation. If Anthropic objects, a later release will stop running `claude` without a click. [The full explanation](docs/anthropic-terms.md) has the details and dates.
 
 Needlbar is an independent project. It is not made, endorsed or sponsored by Anthropic, and it is not affiliated with Anthropic. Claude and Claude Code are trademarks of Anthropic.
 
