@@ -95,7 +95,7 @@ their fixture-only lifecycle and do not construct the system service.
 `MenuBarDashboardRenderer` measures text using the menu font and respects both
 a conservative point budget and a three-summary limit. Explicitly saved module
 selections/order survive the smaller CPU/RAM/AI defaults; overflow remains
-available in the dashboard and tooltip.
+available in the dashboard. The status item has no tooltip; its VoiceOver label carries every configured module.
 
 `MenuBarController` updates one observable `SystemDashboardModel` from combined
 snapshots. The model keeps no more than 60 memory-only trend samples and does

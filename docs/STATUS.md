@@ -1,5 +1,29 @@
 # Needlbar Development Status
 
+## 2026-12-17 The menu bar item has no tooltip (branch `claude/no-menu-bar-tooltip`)
+
+Not released. The status item's button never gets a `toolTip`.
+
+- **What was seen.** On 2026-12-17, in v0.3.18, a tooltip ("Claude 92%, last known, checked 11:06 AM / Not shown:
+  Disk, Codex") appeared over another app, away from the menu bar.
+- **Cause (inferred, not reproduced).** On macOS 27 AppKit can miss the pointer leaving the remotely hosted status
+  item and keep its tooltip as showing; any later assignment to `button.toolTip` then shows it at the pointer.
+  This comes from the code, the 2026-12-07 diagnosis and where the tooltip window appeared. v0.3.16 reduced the
+  assignments to real text changes but did not remove them.
+- **Why v0.3.18 made it likelier.** Its "Not shown" line gave the item help most of the time, so the tooltip was
+  assigned far more often than when only a last-known figure had help.
+- **Removed.** `applyHoverHelp`, `MenuBarHoverHelp`, `MenuBarDashboardRenderResult.hoverHelp` and its renderer
+  code, `overflowProviderNames` (nothing else used it) and `StatusItemHandle.tooltip`. The presenter has a comment
+  saying why the button must not get a `toolTip`. The image, the dimming, the fitting and overflow rules are
+  unchanged. `MenuBarDashboardRenderResult.tooltip` is now `accessibilityText`, the VoiceOver label and the
+  Settings preview's accessibility value. Dashboard and Settings tooltips are untouched.
+- **Where the information is.** Last-known and awaiting wording: the VoiceOver label and the dashboard row. What
+  the image leaves out: the caption under the Settings preview ("Not shown: ...").
+- **Tests.** The presenter test with a recording button presents a last-known, a changed, a crowded and the text
+  and icon fallback results and expects no `toolTip` assignment and a nil `toolTip`, with the last-known wording
+  still in the accessibility label. Hover-help tests were deleted; the spoken-text, dimming and fitting
+  assertions stay, and the hidden-module list is asserted through the layout's `moduleIDs`.
+
 ## 2026-12-17 README shortened, details moved to docs (branch `claude/shorter-readme`)
 
 No product code changed. `README.md` went from 735 to about 160 lines and describes only the current release.

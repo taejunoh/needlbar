@@ -27,7 +27,7 @@ instead.
 - **Low and Critical.** The name is marked **Low** under 20% and **Critical** under 10%. On the
   dashboard only a current reading is marked; the widget also marks a last-known one.
 - **Last known.** When a check fails or a reading gets old, the last value stays, with the time it was
-  checked. The menu bar draws it dimmed, and its tooltip and VoiceOver label say so. There is no maximum age.
+  checked. The menu bar draws it dimmed, its VoiceOver label says so, and the dashboard shows the time. There is no maximum age.
 - **Awaiting fresh reading.** In the menu bar, the dashboard and Settings, a percent whose limit has reset
   since it was read is dropped, and the figure moves to the next valid limit, or to "—". The widget keeps the
   old percent, dimmed, with this label.
@@ -68,7 +68,7 @@ The window has eight pages: **Menu Bar & Dashboard**; Claude, Codex, Grok and Ge
   interface names. You can select and copy them.
 
 The menu bar shows up to three modules, fewer when space is short. AI keeps its place when a provider is shown
-there. Hover over the item to see what is not shown.
+there. The caption under the preview in Settings names what is not shown.
 
 ## Widget
 
