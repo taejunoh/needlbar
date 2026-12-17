@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Contract tests for the release contract (scripts/release/release-contract.rb).
+# Contract tests for the release contract (scripts/release/release-contract.rb) and the pre-push hook.
 # A fixture tree (previous 1.2.9, public 1.2.10, preparing 1.2.11) must pass; each row of the table
 # breaks one thing and must be rejected for the intended rule. The rows run in one Ruby process, so
 # the whole script takes about two seconds. No network, no private data.
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CHECKER="$ROOT/scripts/release/release-contract.rb"
+HOOK="$ROOT/.githooks/pre-push"
 
 fail() {
   echo "release-contract-tests: $*" >&2
@@ -244,5 +245,76 @@ abort failures.map { |f| "release-contract-tests: #{f}" }.join("\n") unless fail
 puts "release-contract-tests: #{rows.size + 5} fixture cases ok"
 RUBY
 ruby "$engine" "$ROOT" "$temp_root/rows" table || fail 'a fixture case failed (lines above)'
+
+# --- the pre-push hook, in a scratch repository ---
+
+repo="$temp_root/hook-repo"
+zero="$(printf '0%.0s' $(seq 1 40))"
+mkdir -p "$repo/scripts/release"
+ruby "$engine" "$ROOT" "$temp_root/rows" fixture "$repo"
+cp "$CHECKER" "$repo/scripts/release/"
+git() { env -u GIT_DIR -u GIT_WORK_TREE git -C "$repo" -c user.name=t -c user.email=t@example.invalid "$@"; }
+git init -q
+git symbolic-ref HEAD refs/heads/main
+git add -A
+git commit -qm base
+git update-ref refs/remotes/origin/main "$(git rev-parse HEAD)"
+
+# branch_commit BRANCH: commit what is in the work tree on a new branch from main, print its sha.
+branch_commit() {
+  git checkout -q -b "$1" main
+  git add -A
+  git commit -qm "$1"
+  git rev-parse HEAD
+  git checkout -q main
+}
+# hook_case NAME RC SUBSTRING STDIN...: run the hook in the repository; SUBSTRING '' means no output at all.
+hook_case() {
+  local name="$1" want="$2" substring="$3" status=0 output
+  shift 3
+  # HOOK_ENV, when set, is one NAME=value for the hook (word splitting is intended).
+  # shellcheck disable=SC2086
+  output="$(cd "$repo" && printf '%s\n' "$@" | env -u GIT_DIR ${HOOK_ENV:-} "$HOOK" origin ssh://example.invalid/x.git 2>&1)" || status=$?
+  [[ "$status" -eq "$want" ]] || fail "hook $name: exit $status, wanted $want: $output"
+  if [[ -z "$substring" ]]; then
+    [[ -z "$output" ]] || fail "hook $name: expected no output: $output"
+  else
+    grep -F -- "$substring" <<<"$output" >/dev/null || fail "hook $name: output lacks '$substring': $output"
+  fi
+}
+
+echo 'An extra README line.' >> "$repo/README.md"
+ok="$(branch_commit ok)"
+hook_case 'passing contract change' 0 'release contract passed' "refs/heads/ok $ok refs/heads/ok $zero"
+[[ ! -x /usr/bin/git ]] || HOOK_ENV=PATH=/usr/bin:/bin hook_case 'minimal PATH' 0 'release contract passed' "refs/heads/ok $ok refs/heads/ok $zero"
+
+sed 's#releases/download/v1.2.10/#releases/download/v1.2.9/#' "$repo/README.md" > "$temp_root/bad-readme" && cp "$temp_root/bad-readme" "$repo/README.md"
+bad="$(branch_commit bad)"
+hook_case 'violation' 1 'download links name v1.2.9; the public release is v1.2.10' "refs/heads/bad $bad refs/heads/bad $zero"
+hook_case 'violation names the ref' 1 "pre-push: release contract failed for refs/heads/bad (${bad:0:7}). Fix it, or skip once with git push --no-verify." "refs/heads/bad $bad refs/heads/bad $zero"
+HOOK_ENV=NEEDLBAR_SKIP_RELEASE_CONTRACT=1 hook_case 'skip variable' 0 '' "refs/heads/bad $bad refs/heads/bad $zero"
+
+echo 'all: ;' > "$repo/Makefile"
+other="$(branch_commit other)"
+hook_case 'unrelated change, new branch' 0 '' "refs/heads/other $other refs/heads/other $zero"
+hook_case 'deleted ref' 0 '' "(delete) $zero refs/heads/other $other"
+
+git checkout -q --orphan old
+git rm -rqf .
+echo old > "$repo/a.txt"
+git add -A
+git commit -qm old
+old="$(git rev-parse HEAD)"
+git checkout -q -f main
+hook_case 'commit without the checker' 0 '' "refs/heads/old $old refs/heads/old $zero"
+
+git tag -a v1.2.12 -m t main
+hook_case 'tag not matching the plist' 1 'tag v1.2.12 does not match the plist version 1.2.10' "refs/tags/v1.2.12 $(git rev-parse v1.2.12) refs/tags/v1.2.12 $zero"
+
+ruby "$engine" "$ROOT" "$temp_root/rows" fixture "$repo" prepared
+prep="$(branch_commit prep)"
+git checkout -q -f main
+git tag -a v1.2.11 -m t "$prep"
+hook_case 'matching tag on a prepared tree' 0 'release contract passed' "refs/tags/v1.2.11 $(git rev-parse v1.2.11) refs/tags/v1.2.11 $zero"
 
 echo 'release contract tests passed'

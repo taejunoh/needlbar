@@ -1,4 +1,4 @@
-.PHONY: rust swift swift-test acceptance-test acceptance-build-test native-acceptance-harness-test provider-brand-assets-test install-ci-ripgrep-test rust-release-profile-test widget-extension-test package-test notarize-test release-tools-test release-contract release-contract-test clean-dist-test app-icon-test window-watch-test test run package smoke clean-dist verify-local settings-native-review
+.PHONY: rust swift swift-test acceptance-test acceptance-build-test native-acceptance-harness-test provider-brand-assets-test install-ci-ripgrep-test rust-release-profile-test widget-extension-test package-test notarize-test release-tools-test release-contract release-contract-test hooks clean-dist-test app-icon-test window-watch-test test run package smoke clean-dist verify-local settings-native-review
 
 # The Launch Services tool that clean-dist uses to forget dist/Needlbar.app. The directory itself is
 # not configurable: package-app.sh and smoke-app.sh always use <repo>/dist, and clean-dist runs rm -rf.
@@ -101,6 +101,15 @@ release-contract:
 
 release-contract-test:
 	./scripts/tests/release-contract-tests.sh
+
+# Opt in to the pre-push hook that runs the release contract on pushes that touch what it reads.
+# The setting is shared by every worktree of the clone; turn it off with `git config --unset core.hooksPath`.
+hooks:
+	@current=$$(git config --get core.hooksPath || true); \
+	if [ -n "$$current" ] && [ "$$current" != .githooks ]; then \
+		echo "core.hooksPath is already $$current; not changing it" >&2; exit 1; \
+	fi; \
+	git config core.hooksPath .githooks && echo "pre-push hook enabled (git push --no-verify skips it)"
 
 clean-dist-test:
 	./scripts/tests/clean-dist-tests.sh
