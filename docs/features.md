@@ -51,8 +51,9 @@ history is saved. Missing or old readings say so.
 - **Battery health** is full-charge capacity divided by design capacity, when the Mac reports both.
 - **IP addresses** are off by default. Local and public IP have separate switches. The public address comes
   only from `https://api64.ipify.org?format=json`, with a two-second timeout. An answer is kept
-  for at least five minutes; after a failed request Needlbar tries again at the next refresh. IP addresses never enter exports, widgets, notifications, analytics, diagnostics or
-  provider requests.
+  for at least five minutes; after a failed request Needlbar waits 60 seconds before it tries again. A slow
+  answer does not delay the other readings. IP addresses never enter exports, widgets, notifications,
+  analytics, diagnostics or provider requests.
 
 ## Settings
 

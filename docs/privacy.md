@@ -31,8 +31,10 @@ history database or history export.
   Public-IP display is disabled by default and can be enabled on the Menu Bar & Dashboard page of Settings; when
   enabled, Needlbar makes a bounded HTTPS request to the fixed `api64.ipify.org` endpoint,
   caches the address in memory for at least five minutes, and applies a two-second timeout.
+  After a failed request it waits 60 seconds before asking again.
   The public address is never logged, exported, included in diagnostics, or sent to a
-  provider. Turning the setting off removes it from the next in-memory snapshot.
+  provider. Turning the setting off removes it from the next in-memory snapshot;
+  turning it on again may send a new request at once.
 
 The App Group projection and notification ledger are local, private, and credential-free; projection bytes are bounded and written with private file permissions. Since the Gemini row added on 2026-12-03, the projection also holds Gemini's token and cost totals for today.
 
@@ -143,8 +145,8 @@ Usage and quota have separate network behavior:
   workspace URL opener.
 - The optional public-IP lookup uses only `https://api64.ipify.org?format=json` when the
   user enables it. The response is bounded to an IPv4/IPv6 address, cached in memory for
-  at least five minutes, and discarded on failure or shutdown; it is not a provider or
-  analytics request.
+  at least five minutes, and discarded on failure or shutdown. A failed request is not
+  repeated for 60 seconds. It is not a provider or analytics request.
 - To estimate cost, the usage engine (`tokscale-core`) downloads public model price lists from
   `raw.githubusercontent.com` (the LiteLLM project's list) and `openrouter.ai`, including
   OpenRouter's per-model price pages. It does this about once an hour while Needlbar runs and keeps

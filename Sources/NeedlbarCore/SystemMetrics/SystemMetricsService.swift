@@ -6,12 +6,20 @@ public actor SystemMetricsService {
     let fetchedAt: Date
   }
 
+  private struct PublicIPLookup {
+    let id: UUID
+    let task: Task<Void, Never>
+  }
+
   private let collector: any SystemMetricsCollecting
   private let publicIPProvider: any PublicIPProviding
   private let clock: any NeedlbarClock
   private let publicIPCacheLifetime: TimeInterval
+  private let publicIPFailureRetryDelay: TimeInterval
   private var publicIPEnabled = false
   private var publicIPCache: PublicIPCache?
+  private var publicIPLastFailedAt: Date?
+  private var publicIPLookup: PublicIPLookup?
   private var latestSnapshot: SystemMetricsSnapshot?
   private var loopTask: Task<Void, Never>?
   private var updateContinuations: [UUID: AsyncStream<SystemMetricsSnapshot>.Continuation] = [:]
@@ -20,16 +28,18 @@ public actor SystemMetricsService {
     collector: any SystemMetricsCollecting = MacSystemMetricsCollector(),
     publicIPProvider: any PublicIPProviding = URLSessionPublicIPProvider(),
     clock: any NeedlbarClock = SystemMetricsClock(),
-    publicIPCacheLifetime: TimeInterval = 300
+    publicIPCacheLifetime: TimeInterval = 300,
+    publicIPFailureRetryDelay: TimeInterval = 60
   ) {
     self.collector = collector
     self.publicIPProvider = publicIPProvider
     self.clock = clock
     self.publicIPCacheLifetime = publicIPCacheLifetime
+    self.publicIPFailureRetryDelay = publicIPFailureRetryDelay
   }
 
   public func start(publicIPEnabled: Bool) {
-    self.publicIPEnabled = publicIPEnabled
+    setPublicIPEnabled(publicIPEnabled)
     guard loopTask == nil else { return }
     loopTask = Task { [weak self] in
       guard let self else { return }
@@ -40,12 +50,15 @@ public actor SystemMetricsService {
   public func stop() {
     loopTask?.cancel()
     loopTask = nil
+    cancelPublicIPLookup()
   }
 
   public func setPublicIPEnabled(_ enabled: Bool) {
     publicIPEnabled = enabled
     if !enabled {
+      cancelPublicIPLookup()
       publicIPCache = nil
+      publicIPLastFailedAt = nil
     }
   }
 
@@ -70,6 +83,10 @@ public actor SystemMetricsService {
     await tick()
   }
 
+  func waitForPublicIPLookupForTesting() async {
+    await publicIPLookup?.task.value
+  }
+
   private func runLoop() async {
     while !Task.isCancelled {
       do {
@@ -84,48 +101,72 @@ public actor SystemMetricsService {
 
   private func tick() async {
     let timestamp = monotonicNow()
+    var snapshot: SystemMetricsSnapshot
     do {
-      var snapshot = try await collector.collect(at: timestamp)
+      snapshot = try await collector.collect(at: timestamp)
       snapshot = normalized(snapshot, at: timestamp)
       if publicIPEnabled {
-        snapshot = await applyingPublicIP(to: snapshot, at: timestamp)
-      } else {
-        snapshot = replacingPublicIP(in: snapshot, with: nil)
+        startPublicIPLookupIfDue(at: timestamp)
       }
-      latestSnapshot = snapshot
     } catch {
-      latestSnapshot = failedSnapshot(at: timestamp)
+      snapshot = failedSnapshot(at: timestamp)
     }
+    // Turning the setting off clears the cache, so this also removes the address.
+    latestSnapshot = replacingPublicIP(in: snapshot, with: publicIPCache?.address)
     publishLatestSnapshot()
   }
 
-  private func applyingPublicIP(
-    to snapshot: SystemMetricsSnapshot,
-    at timestamp: Date
-  ) async -> SystemMetricsSnapshot {
+  /// Runs the lookup in its own task, so a slow endpoint never delays a system reading. Its answer
+  /// appears in the first snapshot after it arrives; until then an expired address stays visible.
+  private func startPublicIPLookupIfDue(at timestamp: Date) {
+    guard !Task.isCancelled, publicIPLookup == nil else { return }
     if let cache = publicIPCache,
       timestamp.timeIntervalSince(cache.fetchedAt) < publicIPCacheLifetime
     {
-      return replacingPublicIP(in: snapshot, with: cache.address)
+      return
+    }
+    if let failedAt = publicIPLastFailedAt,
+      timestamp.timeIntervalSince(failedAt) < publicIPFailureRetryDelay
+    {
+      return
     }
 
-    do {
-      let address = try await fetchPublicIPWithTimeout()
-      publicIPCache = PublicIPCache(address: address, fetchedAt: timestamp)
-      return replacingPublicIP(in: snapshot, with: address)
-    } catch {
-      // Public-IP lookup is optional and independently fallible. It must not
-      // hide a fresh local transfer-rate measurement from the same snapshot.
-      return replacingPublicIP(in: snapshot, with: nil)
+    let id = UUID()
+    let task = Task { [weak self, publicIPProvider, clock] in
+      let address = try? await Self.fetchPublicIPWithTimeout(
+        provider: publicIPProvider, clock: clock)
+      await self?.finishPublicIPLookup(id, address: address)
+    }
+    publicIPLookup = PublicIPLookup(id: id, task: task)
+  }
+
+  private func finishPublicIPLookup(_ id: UUID, address: String?) {
+    // A lookup cancelled by the setting or by `stop()` must not bring back an address or a wait.
+    guard publicIPLookup?.id == id else { return }
+    publicIPLookup = nil
+    let finishedAt = monotonicNow()
+    if let address {
+      publicIPCache = PublicIPCache(address: address, fetchedAt: finishedAt)
+      publicIPLastFailedAt = nil
+    } else {
+      publicIPCache = nil
+      publicIPLastFailedAt = finishedAt
     }
   }
 
-  private func fetchPublicIPWithTimeout() async throws -> String {
+  private func cancelPublicIPLookup() {
+    publicIPLookup?.task.cancel()
+    publicIPLookup = nil
+  }
+
+  private static func fetchPublicIPWithTimeout(
+    provider: any PublicIPProviding, clock: any NeedlbarClock
+  ) async throws -> String {
     try await withThrowingTaskGroup(of: String.self) { group in
-      group.addTask { [publicIPProvider] in
-        try await publicIPProvider.fetchPublicIP()
+      group.addTask {
+        try await provider.fetchPublicIP()
       }
-      group.addTask { [clock] in
+      group.addTask {
         try await clock.sleep(for: .seconds(2))
         throw PublicIPTimeoutError()
       }
