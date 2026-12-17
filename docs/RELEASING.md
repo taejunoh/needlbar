@@ -141,24 +141,31 @@ shows the new pair.
 
 ## 6. Install the released build
 
-The canonical install is `/Applications/Needlbar.app` (Spotlight skips `~/Developer`).
+The canonical install is `/Applications/Needlbar.app` (Spotlight skips `~/Developer`). Run the script
+with `--dry-run` first, then with `--yes` once the maintainer says to install:
 
-1. Record the running host PID and the installed CDHash; back up with
-   `ditto -c -k --sequesterRsrc --keepParent /Applications/Needlbar.app "$BK/Needlbar.app.zip"` and
-   `unzip -tq` it.
-2. Stage the public ZIP, run verify-bundle on the staged app and diff its output with
-   `$WORK/public-cdhash.txt`.
-3. Stop the host by PID (`kill -TERM`, wait until it is gone), move the old app into the backup
-   folder, move the staged app to `/Applications/Needlbar.app`, `"$LSREG" -f` it and `open` it.
-4. Restart the widget extension: stop the old `NeedlbarWidgetExtension` process by PID if its
-   inode differs from the installed executable's. **USER** re-adds the widget if it does not redraw.
-5. Within 2 minutes the unified log (`/usr/bin/log show`, not zsh's `log`) shows a
-   `quotaRefresh trigger=startup phase=completed outcome=success` line, if automatic checks are on.
-6. Roll back on any failure: stop the new PID, move it aside, extract the backup ZIP into
-   `/Applications/`, open it, restart the widget, tell the user.
+```bash
+scripts/install-local.sh --zip "$WORK/public/Needlbar-macos-arm64.zip" \
+  --expect-cdhash-file "$WORK/public-cdhash.txt" --backup-label "$TAG" --dry-run
+```
 
-Done when: host and widget inodes equal the installed executables', both CDHashes equal the ones in
-`$WORK/public-cdhash.txt`, and `pluginkit` lists exactly one plug-in at
+It checks the build (strict deep signature, team `3BMF4LM6TM`, bundle IDs, widget and App Group, the
+CDHash file), backs up the installed app to `needlbar-runtime/backups/pre-<label>.XXXXXX/` and tests the
+ZIP, stops the host by PID, swaps the apps, registers the new one, stops the old widget process, opens
+the app and waits up to 60 s for the host and widget to map the installed executables and for one
+plug-in to be registered. A failure after the swap, or Ctrl-C, puts the old app back and reopens it.
+It builds nothing and only reads `dist/`; `make clean-dist` after installing a build from there.
+
+Not done by the script:
+
+- **USER** re-adds the widget if it does not redraw.
+- Within 2 minutes the unified log (`/usr/bin/log show`, not zsh's `log`) shows a
+  `quotaRefresh trigger=startup phase=completed outcome=success` line, if automatic checks are on.
+- Rolling back after a successful install is by hand: stop the new PID, move it aside, extract the
+  backup ZIP into `/Applications/`, open it, restart the widget, tell the user.
+
+Done when: the script exits 0, its printed new CDHashes equal the ones in `$WORK/public-cdhash.txt`,
+and `pluginkit -m -v -i com.taejunoh.needlbar.widget` lists exactly one plug-in at
 `/Applications/Needlbar.app/Contents/PlugIns/NeedlbarWidgetExtension.appex`.
 
 ## 7. Public-record PR
@@ -183,7 +190,9 @@ is 0 in the edited files, and PR checks end with `test pass`.
 ## Local checks without a release
 
 `make verify-local` runs `make package`, `make smoke`, then always `make clean-dist`. Local package
-builds need `NEEDLBAR_TEAM_ID=3BMF4LM6TM` (public) or the widget App Group is `TESTTEAMID`. The G1
+builds need `NEEDLBAR_TEAM_ID=3BMF4LM6TM` (public) or the widget App Group is `TESTTEAMID`. To install
+a local build, run `make package`, then `scripts/install-local.sh --app dist/Needlbar.app --dry-run`
+(and with `--yes` when told to), then `make clean-dist`. The G1
 log gate uses `ruby "$TOOLS/g1-summary.rb" --capture-start ISO8601 file.ndjson...`
 (exit 0 pass, 2 bad input, 3 violation, 4 coverage short).
 

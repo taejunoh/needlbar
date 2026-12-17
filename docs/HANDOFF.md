@@ -19,7 +19,7 @@ History is in `docs/STATUS.md`, the specs, `docs/releases/` and `docs/providers/
   found reliably. Backups go to `needlbar-runtime/backups/` beside the primary checkout. The check after
   an install expects exactly one plug-in, at
   `/Applications/Needlbar.app/Contents/PlugIns/NeedlbarWidgetExtension.appex`. The install procedure is
-  `docs/RELEASING.md` step 6; a leftover `dist/Needlbar.app` takes over the widget (`make clean-dist`).
+  `docs/RELEASING.md` step 6 (`scripts/install-local.sh`); a leftover `dist/Needlbar.app` takes over the widget (`make clean-dist`).
 - **Private receipts:** local runtime receipts in STATUS are machine history. Do not copy them into
   public docs, and do not infer shipped behaviour from them or from research notes.
 

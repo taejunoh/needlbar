@@ -1,8 +1,8 @@
 # Needlbar Development Status
 
-## 2026-12-17 Steering documents trimmed (branch `claude/handoff-and-install`, not pushed)
+## 2026-12-17 Steering documents trimmed, local install script (branch `claude/handoff-and-install`, not pushed)
 
-Documentation only; no product code changed.
+No product code changed.
 
 - **HANDOFF.** `docs/HANDOFF.md` went from about 6,500 to about 850 words. It keeps the current state, the
   standing limits, how Claude quota works today (and the approaches that are retired), the open items, the
@@ -25,6 +25,19 @@ Documentation only; no product code changed.
   the app with the real home folder, so its launch restores from and rewrites the real
   `~/Library/Application Support/Needlbar/quota-last-readings-v1.json` and the alert ledger, although it
   starts no `claude`.
+- **`scripts/install-local.sh`.** It replaces the 40-line command of `docs/RELEASING.md` step 6:
+  `--app PATH | --zip PATH [--expect-cdhash-file FILE] [--backup-label TEXT] [--dry-run] --yes`. Without
+  `--yes` it prints the plan and changes nothing. It checks the candidate (strict deep signature, team
+  `3BMF4LM6TM`, bundle IDs, widget and App Group, the CDHash file), stages a copy next to the installed app,
+  backs up the installed app and tests the ZIP, stops the host by PID, swaps the apps, registers the new
+  one, stops the old widget process by PID, opens the app and waits up to 60 s for the host and widget to
+  map the installed inodes and for one plug-in. A failure after the swap, or Ctrl-C, restores and reopens
+  the old app. Backups go to `needlbar-runtime/backups/` beside the primary checkout, or
+  `NEEDLBAR_BACKUP_DIR`. `scripts/tests/install-local-tests.sh` (`make install-local-test`, part of
+  `make test`) runs it through the hook `NEEDLBAR_INSTALL_TEST_ROOT` with fake system tools and an install
+  root in a temp folder; the script refuses a hook root that is or is inside `/Applications`. The script
+  was never run against the real app, Launch Services or a real widget process; those paths are covered by
+  the fakes only, so the first real install should start with `--dry-run`.
 
 ## 2026-12-16 Retro guards: window check in `make swift-test`, early Swift compile job
 
