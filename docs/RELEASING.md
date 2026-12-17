@@ -17,10 +17,15 @@ TAG="v$VERSION"; PREV_VERSION=A.B.C; PREV_TAG="v$PREV_VERSION"   # the previous 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/release-$VERSION.XXXXXX")   # evidence and downloads; no credentials
 EVID="$WORK/evidence.env"; TOOLS="$PWD/scripts/release"       # run from a worktree of origin/main
 LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+printf 'VERSION=%s\nBUILD=%s\n' "$VERSION" "$BUILD" >> "$EVID"
 ```
 
 Keep `$EVID` as `KEY=value` lines (`G=`, `TAGLESS_RUN=`, `ZIP_SHA=` ...); `render.rb` fills templates
-from it. Do release work in a new worktree from `origin/main`, never in the primary checkout.
+from it and `record.rb` writes `docs/releases/public-releases.json` from it. `record.rb` needs `VERSION`,
+`BUILD`, `G`, `TAGLESS_RUN`, `TAGGED_RUN`, `RELEASE_ID`, `PUBLISHED_AT`, `ZIP_ASSET_ID`, `SHA_ASSET_ID`,
+`ZIP_BYTES`, `SIDECAR_BYTES`, `ZIP_DIGEST`, `SIDECAR_DIGEST`, `ZIP_SHA`, `SIDECAR_SHA` and `CASK_COMMIT`, and
+takes `TAG_OBJECT`, `CI_RUN`, `TAGLESS_ZIP_SHA`, `CDHASH_HOST` and `CDHASH_WIDGET` when they exist.
+Do release work in a new worktree from `origin/main`, never in the primary checkout.
 
 ## 0. Preconditions
 
@@ -45,17 +50,20 @@ results are in `$EVID`.
 
 1. Bump `CFBundleShortVersionString` and `CFBundleVersion` in `Resources/Info.plist` and
    `WidgetExtension/NeedlbarWidgetExtension-Info.plist` (a build already public needs a new number).
-2. Point `body_path` in `.github/workflows/release.yml` at `docs/releases/v$VERSION.md`, and rename
-   and update the release metadata contract test in `scripts/tests/notarize-app-tests.sh`.
+2. Point `body_path` in `.github/workflows/release.yml` at `docs/releases/v$VERSION.md`. This PR
+   leaves the README download links and `docs/releases/public-releases.json` alone: they name the
+   public release until step 7.
 3. Write `docs/releases/v$VERSION.md` for upgraders from `$PREV_TAG`: every item shipped, nothing
    unmeasured. The tag publishes this file as the release body.
 4. Add the STATUS entry and update HANDOFF; delete the "prepared, not released" markers.
    `ruby "$TOOLS/render.rb" "$EVID" TEMPLATE OUTPUT` fills a template from the evidence file.
 5. Open the PR. **USER** merges. Freeze `main`, then record G, the merge commit.
 
-Done when: `bash scripts/tests/notarize-app-tests.sh` prints `notarize-app shell contracts passed`
-(also with `env -u LANG -u LC_ALL -u LC_CTYPE`), `git diff --check` is empty, PR checks end with
-`test pass`, and `git rev-parse origin/main` equals G (`echo "G=<sha>" >> "$EVID"`).
+Done when: `make release-contract` ends with `(prepared)` and names the new version,
+`make release-contract-test` prints `release contract tests passed` (also with
+`env -u LANG -u LC_ALL -u LC_CTYPE`), `bash scripts/tests/notarize-app-tests.sh` prints
+`notarize-app shell contracts passed`, `git diff --check` is empty, PR checks end with `test pass`, and
+`git rev-parse origin/main` equals G (`echo "G=<sha>" >> "$EVID"`).
 
 ## 2. Tagless protected run at G
 
@@ -79,7 +87,9 @@ verify-bundle prints `verify-bundle: all checks passed`.
 
 1. The tag is absent: `git fetch origin --tags; git ls-remote --tags origin "refs/tags/$TAG*"`,
    `git tag -l "$TAG*"` print nothing and `gh release view "$TAG" --repo "$REPO"` says not found.
-2. `git tag -a "$TAG" "$G" -m "Needlbar $TAG"`; check `git rev-parse "$TAG^{commit}"` equals G.
+2. `git tag -a "$TAG" "$G" -m "Needlbar $TAG"`; check `git rev-parse "$TAG^{commit}"` equals G, then
+   `echo "TAG_OBJECT=$(git rev-parse "$TAG")" >> "$EVID"`. Before pushing the tag,
+   `ruby "$TOOLS/release-contract.rb" --tag "$TAG"` at G exits 0 (a pushed tag cannot be undone).
 3. Push only the tag: `git push origin "refs/tags/$TAG"`. Find its run with
    `gh run list ... --event push --limit 1`; the head SHA is G. **USER** approves the deployment.
 4. If a job fails for a runner reason, `gh run rerun "$TAGGED_RUN" --repo "$REPO" --failed` (the
@@ -101,7 +111,8 @@ mkdir "$WORK/public" && gh release download "$TAG" --repo "$REPO" -D "$WORK/publ
 Compare the measured SHA-256 and byte size of both files with `ZIP_DIGEST`, `SIDECAR_DIGEST` and
 `ZIP_BYTES`; save `ZIP_SHA` and `SIDECAR_SHA` to `$EVID`. Diff `docs/releases/v$VERSION.md` at G
 against `gh release view "$TAG" --repo "$REPO" --json body --jq .body`. Extract the ZIP into a
-scratch root, run verify-bundle on it (save its `CDHASH_` lines to `$WORK/public-cdhash.txt`), run
+scratch root, run verify-bundle on it (save its `CDHASH_` lines to `$WORK/public-cdhash.txt` and append its
+`CDHASH_HOST=` and `CDHASH_WIDGET=` lines to `$EVID`), run
 that root's `scripts/smoke-app.sh`, then `"$LSREG" -u` the extracted app and delete the root. The
 smoke script resolves paths from its own location, so lay the root out as `<scratch root>/dist/`
 (the ZIP extracted there, giving `dist/Needlbar.app`) and `<scratch root>/scripts/` holding copies of
@@ -132,7 +143,8 @@ HOMEBREW_NO_AUTO_UPDATE=1 brew audit --cask --strict --online taejunoh/tap/needl
 HOMEBREW_NO_AUTO_UPDATE=1 brew fetch --cask --force taejunoh/tap/needlbar
 ```
 
-Commit `needlbar $VERSION` and push to the tap's `main` (its practice; no tap PRs). Do not
+Commit `needlbar $VERSION` and push to the tap's `main` (its practice; no tap PRs), then
+`echo "CASK_COMMIT=$(git -C "$TAP" rev-parse HEAD)" >> "$EVID"`. Do not
 `brew install`: it collides with `/Applications/Needlbar.app`.
 
 Done when: style and audit pass, the SHA-256 of `brew --cache --cask taejunoh/tap/needlbar` equals
@@ -166,10 +178,12 @@ Done when: host and widget inodes equal the installed executables', both CDHashe
 New worktree from `origin/main`. Update the README download links, `docs/privacy.md` and
 `docs/providers/*.md` wording that still says "next release", and add the STATUS record (release
 URL, IDs, digests, run attempt, tap commit, install receipt) and HANDOFF. Render recorded values
-with `render.rb`. The public contract block in `scripts/tests/notarize-app-tests.sh` pins the new version and digests; update it in the same PR.
+with `render.rb`. Write the data record with `ruby "$TOOLS/record.rb" "$EVID" docs/releases/public-releases.json`
+(it refuses a digest mismatch and keeps the newest two releases); no test code changes.
 Open the PR; **USER** merges.
 
-Done when: `scripts/tests/notarize-app-tests.sh` passes (also with the locale unset), `grep -c '@@'`
+Done when: `make release-contract` ends with `(settled)` and names the new version,
+`make release-contract-test` and `make notarize-test` pass (also with the locale unset), `grep -c '@@'`
 is 0 in the edited files, and PR checks end with `test pass`.
 
 ## 8. Closing checks
@@ -192,6 +206,9 @@ log gate uses `ruby "$TOOLS/g1-summary.rb" --capture-start ISO8601 file.ndjson..
 - The release job timeout is 90 minutes (`release.yml`) because notarytool can wait 25 minutes or more.
 - `gh api .../contents/...` can return a cached cask after a push: add `?ref=main`.
 - `git show <rev>:path > file` drops the exec bit: `chmod +x`, or use `git checkout <rev> -- path`.
+- `make hooks` turns on a pre-push hook that runs `make release-contract` on the pushed commit when a push
+  touches what it reads, and on every `v*` tag push; `git push --no-verify` skips it once, and CI runs the
+  same check either way.
 - Worktrees with submodules need `git worktree remove --force`, only after checking they are clean.
 - The protected `release` environment is approved by the user in the GitHub web UI, never by the agent.
 - Local package and smoke builds must be cleaned with `make clean-dist`; a leftover `dist/Needlbar.app`
