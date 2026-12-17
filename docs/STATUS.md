@@ -10,8 +10,8 @@ Not released. The status item's button never gets a `toolTip`.
   item and keep its tooltip as showing; any later assignment to `button.toolTip` then shows it at the pointer.
   This comes from the code, the 2026-12-07 diagnosis and where the tooltip window appeared. v0.3.16 reduced the
   assignments to real text changes but did not remove them.
-- **Why v0.3.18 made it likelier.** Its "Not shown" line gave the item help most of the time, so the tooltip was
-  assigned far more often than when only a last-known figure had help.
+- **Why v0.3.18 made it likelier.** Its "Not shown" line gave the item a tooltip most of the time, so one could be left
+  as showing when the text next changed. Before, only a last-known or awaiting figure had one.
 - **Removed.** `applyHoverHelp`, `MenuBarHoverHelp`, `MenuBarDashboardRenderResult.hoverHelp` and its renderer
   code, `overflowProviderNames` (nothing else used it) and `StatusItemHandle.tooltip`. The presenter has a comment
   saying why the button must not get a `toolTip`. The image, the dimming, the fitting and overflow rules are
