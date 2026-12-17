@@ -23,31 +23,24 @@ brew install --cask taejunoh/tap/needlbar
 [What's new](https://github.com/taejunoh/needlbar/releases/latest) · [Privacy](#privacy-and-local-first-boundaries) · [Report a bug](https://github.com/taejunoh/needlbar/issues/new?labels=bug) · [Request a feature](https://github.com/taejunoh/needlbar/issues/new?labels=enhancement)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/dashboard-ai-dark.png" />
-  <img src="docs/images/readme/dashboard-ai-light.png" alt="Needlbar dashboard with 72% of Claude quota and 14% of Codex quota remaining, Codex marked Low, then CPU, RAM, disk, network and battery" width="320" />
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/dashboard-menu-bar-dark.png" />
+  <img src="docs/images/readme/dashboard-menu-bar-light.png" alt="The menu bar with CPU 21%, RAM 64% and Claude 72%, and the Needlbar dashboard open below it: 72% of Claude quota and 14% of Codex quota remaining, Codex marked Low, then Gemini tokens, CPU, RAM, disk, network and battery" width="480" />
 </picture>
 
-*The dashboard with AI quota first, drawn with sample data. You choose which modules show and the order of the system ones.*
+*The menu bar shows up to three modules of your choice. Click it to open the dashboard. Drawn with sample data.*
 
 </div>
 
-## In the menu bar, on your desktop and in Settings
+## On your desktop and in Settings
 
 <div align="center">
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/menu-bar-dark.png" />
-  <img src="docs/images/readme/menu-bar-light.png" alt="Two menu bar setups: CPU, RAM and Claude quota; network speed, disk use and Claude quota" width="520" />
-</picture>
-
-*The menu bar shows up to three modules of your choice: CPU, RAM, disk, network, battery or AI quota. Click it to open the dashboard.*
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/widget-dark.png" />
   <img src="docs/images/readme/widget-light.png" alt="Needlbar widget: 72% of Claude quota remaining, 14% of Codex quota marked Low, reset times, and tokens and estimated cost for today" width="344" />
 </picture>
 
-*The widget keeps Claude and Codex quota on the desktop, and marks a quota Low under 20% and Critical under 10%. Both images use sample data.*
+*The widget keeps Claude and Codex quota on the desktop, and marks a quota Low under 20% and Critical under 10%. The image uses sample data.*
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/settings-dark.png" />
