@@ -115,7 +115,10 @@ storage capacities and byte rates use decimal units.
 
 Public IP is a separate opt-in `URLSession` dependency. It uses the fixed
 `https://api64.ipify.org?format=json` endpoint, a two-second timeout, and a
-minimum five-minute in-memory cache. It is not included in exports, widgets,
+minimum five-minute in-memory cache. The lookup runs in its own task: a system
+refresh never waits for it and uses the last answer that is ready. A failed or
+timed-out lookup is not repeated for 60 seconds. Turning the setting off drops
+the address, the wait and any answer still on its way. It is not included in exports, widgets,
 notifications, analytics, diagnostics, or provider requests.
 Local-IP display has its own off-by-default setting and does not enable any
 request. Public-IP lookup failure does not invalidate local transfer-rate data.
