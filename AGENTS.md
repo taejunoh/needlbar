@@ -43,5 +43,5 @@ make test
 
 Two facts that have cost time:
 
-- Homebrew Ruby must come first on `PATH`. The system Ruby 2.6 fails the release-contract tests (`filter_map` is missing).
+- Homebrew Ruby must come first on `PATH`. The system Ruby 2.6 fails `make notarize-test` (`filter_map` is missing).
 - CI compiles with Xcode 16.2 / Swift 6.0.3 on macOS 15 (the `swift-compile` job reports errors in minutes). A newer local toolchain accepts code that CI rejects; the known cases are in `CONTRIBUTING.md`.

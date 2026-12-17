@@ -1,5 +1,33 @@
 # Needlbar Development Status
 
+## 2026-12-17 Release contract trimmed to a data file, a checker and an opt-in hook
+
+No product code changed. The release metadata contract in `scripts/tests/notarize-app-tests.sh` (4,241 of its
+5,400 lines, almost all of its run time) pinned STATUS history, old release notes and README wording through a
+chain of rewritten copies of the same checks. It is replaced by:
+
+- **Data.** `docs/releases/public-releases.json` holds the last two public releases (seeded from the v0.3.17 and
+  v0.3.18 records below). `scripts/release/record.rb EVIDENCE_ENV DATA_JSON` writes a record from the evidence file
+  (RELEASING step 7) and refuses a ZIP or sidecar digest that disagrees with the measured one.
+- **Checker.** `scripts/release/release-contract.rb` (`make release-contract`, Ruby 2.6 and newer, 0.06 s) compares
+  values: plists, `body_path`, release notes, README download links and claims, and every value of the two newest
+  STATUS records against the data file. The state (prepared or settled) comes only from the plist and that file.
+  Wording is pinned only for six README statements, two overclaim patterns, the claim and preparation phrases;
+  values that could be swapped (the two run IDs, ZIP and sidecar digests, asset IDs and sizes, host and widget
+  CDHashes, G and the tag object) must sit beside their own label in one sentence.
+  `make release-contract-test` proves each rule on a fixture tree, and the pre-push hook in a scratch repository.
+- **Hook and CI.** `.githooks/pre-push` runs the checker on the pushed commit, never the working tree, and on every
+  `v*` tag push, where a check that cannot run (no Ruby, unreadable commit) fails the push. Opt in with
+  `make hooks`; `git push --no-verify` skips it. The `validate` job of `release.yml` runs the checker with
+  `--tag "$GITHUB_REF_NAME"` right after checkout on tag pushes, so CI does not rely on the hook.
+- **Dropped on purpose.** Twelve old pins that guarded copy, not facts: section titles such as "New in v0.3.18",
+  the "maintainer gate" and "routine Claude login" sentences, STATUS headings older than the previous release,
+  frozen v0.3.5 notes, and README line 212 while lines 114 and 719 stay. While a release is prepared, the README may
+  say "not yet released". New rejections: missing not-endorsed sentences, empty notes, a changed tag object, and
+  a README or notes claiming macOS 14 acceptance passed or Claude authentication recovery.
+- **Size.** `notarize-app-tests.sh` went from 5,400 to 1,167 lines; `make notarize-test` plus
+  `make release-contract-test` take about 9 s together (the old script alone took 25 to 43 s).
+
 ## 2026-12-17 Steering documents trimmed, local install script (branch `claude/handoff-and-install`)
 
 No product code changed.
