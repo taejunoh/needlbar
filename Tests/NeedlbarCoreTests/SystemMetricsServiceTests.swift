@@ -31,6 +31,8 @@ import Testing
   await service.start(publicIPEnabled: false)
   await service.setPublicIPEnabled(true)
   await service.tickForTesting()
+  await service.waitForPublicIPLookupForTesting()
+  await service.tickForTesting()
   let snapshot = try #require(await service.currentSnapshot())
 
   #expect(snapshot.network.publicIPAddress == "203.0.113.8")
@@ -46,6 +48,8 @@ import Testing
   )
 
   await service.start(publicIPEnabled: true)
+  await service.tickForTesting()
+  await service.waitForPublicIPLookupForTesting()
   await service.tickForTesting()
   let snapshot = try #require(await service.currentSnapshot())
 
@@ -64,11 +68,16 @@ import Testing
 
   await service.start(publicIPEnabled: true)
   await service.tickForTesting()
+  await service.waitForPublicIPLookupForTesting()
   await service.tickForTesting()
+  clock.advance(by: 299)
+  await service.tickForTesting()
+  await service.waitForPublicIPLookupForTesting()
   #expect(await publicIP.calls == 1)
 
-  clock.advance(by: 301)
+  clock.advance(by: 1)
   await service.tickForTesting()
+  await service.waitForPublicIPLookupForTesting()
   #expect(await publicIP.calls == 2)
 }
 
@@ -136,6 +145,8 @@ import Testing
 
   await service.start(publicIPEnabled: true)
   await service.tickForTesting()
+  await service.waitForPublicIPLookupForTesting()
+  await service.tickForTesting()
   let snapshot = try #require(await service.currentSnapshot())
 
   #expect(snapshot.cpu.totalUsage?.value == 24.5)
@@ -153,10 +164,251 @@ import Testing
 
   await service.start(publicIPEnabled: true)
   await service.tickForTesting()
+  await service.waitForPublicIPLookupForTesting()
+  await service.tickForTesting()
   let snapshot = try #require(await service.currentSnapshot())
 
   #expect(snapshot.network.publicIPAddress == nil)
   #expect(snapshot.availability[.network] == .fresh(capturedAt: Date(timeIntervalSince1970: 10_000)))
+}
+
+@Test func failedPublicIPLookupIsNotRepeatedForSixtySeconds() async {
+  let clock = TestClock(start: Date(timeIntervalSince1970: 10_000))
+  let publicIP = FakePublicIPProvider(result: .failure(TestFailure.publicIP))
+  let service = SystemMetricsService(
+    collector: FakeSystemCollector(snapshot: fixtureSnapshot()),
+    publicIPProvider: publicIP,
+    clock: clock
+  )
+
+  await service.start(publicIPEnabled: true)
+  await service.tickForTesting()
+  await service.waitForPublicIPLookupForTesting()
+  for seconds in [1.0, 58.0] {
+    clock.advance(by: seconds)
+    await service.tickForTesting()
+    await service.waitForPublicIPLookupForTesting()
+  }
+  #expect(await publicIP.calls == 1)
+
+  clock.advance(by: 1)
+  await service.tickForTesting()
+  await service.waitForPublicIPLookupForTesting()
+  #expect(await publicIP.calls == 2)
+}
+
+@Test func timedOutPublicIPLookupIsNotRepeatedForSixtySeconds() async {
+  let clock = TestClock(
+    start: Date(timeIntervalSince1970: 10_000), returnImmediatelyForTwoSeconds: true)
+  let publicIP = HangingPublicIPProvider()
+  let service = SystemMetricsService(
+    collector: FakeSystemCollector(snapshot: fixtureSnapshot()),
+    publicIPProvider: publicIP,
+    clock: clock
+  )
+
+  await service.start(publicIPEnabled: true)
+  await service.tickForTesting()
+  await service.waitForPublicIPLookupForTesting()
+  let firstCalls = await publicIP.calls
+  clock.advance(by: 59)
+  await service.tickForTesting()
+  await service.waitForPublicIPLookupForTesting()
+
+  // The timeout may win before the provider is entered, so compare counts.
+  #expect(await publicIP.calls == firstCalls)
+}
+
+@Test func slowPublicIPLookupDoesNotDelayReadingsOrStartASecondLookup() async throws {
+  let start = Date(timeIntervalSince1970: 10_000)
+  let clock = TestClock(start: start)
+  let publicIP = GatedPublicIPProvider()
+  let service = SystemMetricsService(
+    collector: FakeSystemCollector(snapshot: fixtureSnapshot()),
+    publicIPProvider: publicIP,
+    clock: clock
+  )
+
+  await service.start(publicIPEnabled: true)
+  let ticks = Task {
+    await service.tickForTesting()
+    clock.advance(by: 1)
+    await service.tickForTesting()
+  }
+  let arrived = await eventually {
+    await service.currentSnapshot()?.capturedAt == start.addingTimeInterval(1)
+  }
+  #expect(arrived)
+  let waiting = await service.currentSnapshot()
+  #expect(waiting?.cpu.totalUsage?.value == 24.5)
+  #expect(waiting?.network.downloadBytesPerSecond == 200)
+  #expect(waiting?.network.publicIPAddress == nil)
+
+  #expect(await eventually { await publicIP.calls == 1 })
+  await publicIP.answer(call: 1, with: .success("203.0.113.8"))
+  await ticks.value
+  await service.waitForPublicIPLookupForTesting()
+  await service.tickForTesting()
+  #expect(await service.currentSnapshot()?.network.publicIPAddress == "203.0.113.8")
+  #expect(await publicIP.calls == 1)
+}
+
+@Test func expiredPublicIPStaysVisibleDuringTheRefreshAndIsDroppedWhenItFails() async throws {
+  let clock = TestClock(start: Date(timeIntervalSince1970: 10_000))
+  let publicIP = GatedPublicIPProvider()
+  let service = SystemMetricsService(
+    collector: FakeSystemCollector(snapshot: fixtureSnapshot()),
+    publicIPProvider: publicIP,
+    clock: clock
+  )
+
+  await service.start(publicIPEnabled: true)
+  let first = Task { await service.tickForTesting() }
+  #expect(await eventually { await publicIP.calls == 1 })
+  await publicIP.answer(call: 1, with: .success("203.0.113.8"))
+  await first.value
+  await service.waitForPublicIPLookupForTesting()
+
+  clock.advance(by: 300)
+  let second = Task { await service.tickForTesting() }
+  #expect(await eventually { await publicIP.calls == 2 })
+  #expect(
+    await eventually {
+      await service.currentSnapshot()?.network.publicIPAddress == "203.0.113.8"
+    })
+  await publicIP.answer(call: 2, with: .failure(TestFailure.publicIP))
+  await second.value
+  await service.waitForPublicIPLookupForTesting()
+  await service.tickForTesting()
+  #expect(await service.currentSnapshot()?.network.publicIPAddress == nil)
+  #expect(await publicIP.calls == 2)
+}
+
+@Test func turningPublicIPOffRemovesTheAddressFromTheNextSnapshot() async {
+  let publicIP = FakePublicIPProvider(result: .success("203.0.113.8"))
+  let service = SystemMetricsService(
+    collector: FakeSystemCollector(snapshot: fixtureSnapshot()),
+    publicIPProvider: publicIP,
+    clock: TestClock(start: Date(timeIntervalSince1970: 10_000))
+  )
+
+  await service.start(publicIPEnabled: true)
+  await service.tickForTesting()
+  await service.waitForPublicIPLookupForTesting()
+  await service.tickForTesting()
+  #expect(await service.currentSnapshot()?.network.publicIPAddress == "203.0.113.8")
+
+  await service.setPublicIPEnabled(false)
+  await service.tickForTesting()
+  #expect(await service.currentSnapshot()?.network.publicIPAddress == nil)
+  #expect(await publicIP.calls == 1)
+}
+
+@Test func lateAnswerFromBeforeTurningPublicIPOffIsDiscarded() async {
+  let publicIP = GatedPublicIPProvider()
+  let service = SystemMetricsService(
+    collector: FakeSystemCollector(snapshot: fixtureSnapshot()),
+    publicIPProvider: publicIP,
+    clock: TestClock(start: Date(timeIntervalSince1970: 10_000))
+  )
+
+  await service.start(publicIPEnabled: true)
+  let first = Task { await service.tickForTesting() }
+  #expect(await eventually { await publicIP.calls == 1 })
+  await service.setPublicIPEnabled(false)
+  await service.setPublicIPEnabled(true)
+  let second = Task { await service.tickForTesting() }
+  // Turning it on again asks at once, although the first request never ended.
+  #expect(await eventually { await publicIP.calls == 2 })
+
+  await publicIP.answer(call: 1, with: .success("198.51.100.1"))
+  await first.value
+  await service.tickForTesting()
+  #expect(await service.currentSnapshot()?.network.publicIPAddress == nil)
+
+  await publicIP.answer(call: 2, with: .success("203.0.113.8"))
+  await second.value
+  await service.waitForPublicIPLookupForTesting()
+  await service.tickForTesting()
+  #expect(await service.currentSnapshot()?.network.publicIPAddress == "203.0.113.8")
+  #expect(await publicIP.calls == 2)
+}
+
+@Test func onlyTurningPublicIPOffAndOnAgainSkipsTheWaitAfterAFailure() async {
+  let publicIP = FakePublicIPProvider(result: .failure(TestFailure.publicIP))
+  let service = SystemMetricsService(
+    collector: FakeSystemCollector(snapshot: fixtureSnapshot()),
+    publicIPProvider: publicIP,
+    clock: TestClock(start: Date(timeIntervalSince1970: 10_000))
+  )
+
+  await service.start(publicIPEnabled: true)
+  await service.tickForTesting()
+  await service.waitForPublicIPLookupForTesting()
+  // The app sends the current value again on every settings change.
+  await service.setPublicIPEnabled(true)
+  await service.tickForTesting()
+  await service.waitForPublicIPLookupForTesting()
+  #expect(await publicIP.calls == 1)
+
+  await service.setPublicIPEnabled(false)
+  await service.setPublicIPEnabled(true)
+  await service.tickForTesting()
+  await service.waitForPublicIPLookupForTesting()
+  #expect(await publicIP.calls == 2)
+}
+
+@Test func turningPublicIPOffRemovesTheAddressEvenWhenTheNextCollectionFails() async {
+  let service = SystemMetricsService(
+    collector: FakeSystemCollector(
+      snapshot: fixtureSnapshot(), then: .success(fixtureSnapshot()),
+      .failure(TestFailure.collector)),
+    publicIPProvider: FakePublicIPProvider(result: .success("203.0.113.8")),
+    clock: TestClock(start: Date(timeIntervalSince1970: 10_000))
+  )
+
+  await service.start(publicIPEnabled: true)
+  await service.tickForTesting()
+  await service.waitForPublicIPLookupForTesting()
+  await service.tickForTesting()
+  #expect(await service.currentSnapshot()?.network.publicIPAddress == "203.0.113.8")
+
+  await service.setPublicIPEnabled(false)
+  await service.tickForTesting()
+  #expect(await service.currentSnapshot()?.network.publicIPAddress == nil)
+  #expect(await service.currentSnapshot()?.network.downloadBytesPerSecond == 200)
+}
+
+@Test func stoppingTheServiceDropsTheRunningPublicIPLookup() async {
+  let publicIP = GatedPublicIPProvider()
+  let service = SystemMetricsService(
+    collector: FakeSystemCollector(snapshot: fixtureSnapshot()),
+    publicIPProvider: publicIP,
+    clock: TestClock(start: Date(timeIntervalSince1970: 10_000))
+  )
+
+  await service.start(publicIPEnabled: true)
+  await service.tickForTesting()
+  #expect(await eventually { await publicIP.calls == 1 })
+  await service.stop()
+  await service.start(publicIPEnabled: true)
+  await service.tickForTesting()
+  // The dropped lookup neither blocks the next one nor counts as a failure.
+  #expect(await eventually { await publicIP.calls == 2 })
+  await publicIP.answer(call: 1, with: .failure(TestFailure.publicIP))
+  await publicIP.answer(call: 2, with: .success("203.0.113.8"))
+  await service.waitForPublicIPLookupForTesting()
+  await service.tickForTesting()
+  #expect(await service.currentSnapshot()?.network.publicIPAddress == "203.0.113.8")
+}
+
+private func eventually(_ condition: () async -> Bool) async -> Bool {
+  let deadline = ContinuousClock.now + .seconds(60)
+  while ContinuousClock.now < deadline {
+    if await condition() { return true }
+    try? await Task.sleep(for: .milliseconds(10))
+  }
+  return await condition()
 }
 
 private func fixtureSnapshot(capturedAt: Date = Date(timeIntervalSince1970: 10_000))
@@ -197,9 +449,9 @@ private final actor FakeSystemCollector: SystemMetricsCollecting {
     fallback = .success(snapshot)
   }
 
-  init(snapshot: SystemMetricsSnapshot, then next: Result<SystemMetricsSnapshot, Error>) {
-    results = [.success(snapshot), next]
-    fallback = next
+  init(snapshot: SystemMetricsSnapshot, then next: Result<SystemMetricsSnapshot, Error>...) {
+    results = [.success(snapshot)] + next
+    fallback = next.last ?? .success(snapshot)
   }
 
   init(result: Result<SystemMetricsSnapshot, Error>) {
@@ -234,9 +486,33 @@ private final actor FakePublicIPProvider: PublicIPProviding {
 }
 
 private final actor HangingPublicIPProvider: PublicIPProviding {
+  private(set) var calls = 0
+
   func fetchPublicIP() async throws -> String {
+    calls += 1
     try await Task.sleep(for: .seconds(3600))
     return "203.0.113.8"
+  }
+}
+
+/// Answers only when told to, and ignores cancellation like a request that is already on its way back.
+/// A call nobody answers fails after two real minutes, so a regression fails the test instead of hanging it.
+private final actor GatedPublicIPProvider: PublicIPProviding {
+  private var pending: [Int: CheckedContinuation<String, Error>] = [:]
+  private(set) var calls = 0
+
+  func fetchPublicIP() async throws -> String {
+    calls += 1
+    let call = calls
+    Task {
+      try? await Task.sleep(for: .seconds(120))
+      answer(call: call, with: .failure(TestFailure.publicIP))
+    }
+    return try await withCheckedThrowingContinuation { pending[call] = $0 }
+  }
+
+  func answer(call: Int, with result: Result<String, Error>) {
+    pending.removeValue(forKey: call)?.resume(with: result)
   }
 }
 
