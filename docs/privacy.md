@@ -135,7 +135,7 @@ Usage and quota have separate network behavior:
   or credential file. v0.3.14 and earlier called the Anthropic usage endpoint with the token they read from
   Claude Code's Keychain item or credentials file.
   Needlbar does not bundle or modify Claude Code and has no Claude sign-in; how this relates to
-  Anthropic's terms is described in the README section "Claude Code and Anthropic's terms".
+  Anthropic's terms is described in [Claude Code and Anthropic's terms](anthropic-terms.md).
 - Codex quota tries the provider usage API first and can use the installed Codex CLI app-server RPC fallback when the API credential route is unavailable.
 - Cursor makes no authentication, usage-export, or personal-quota request. Clicking
   `Open Cursor Spending` (`Open Grok Spending` since the rename of 2026-12-03) hands only `https://cursor.com/dashboard/spending` to the macOS
