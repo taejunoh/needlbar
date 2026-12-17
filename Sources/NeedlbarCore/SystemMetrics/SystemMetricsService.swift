@@ -101,19 +101,18 @@ public actor SystemMetricsService {
 
   private func tick() async {
     let timestamp = monotonicNow()
+    var snapshot: SystemMetricsSnapshot
     do {
-      var snapshot = try await collector.collect(at: timestamp)
+      snapshot = try await collector.collect(at: timestamp)
       snapshot = normalized(snapshot, at: timestamp)
       if publicIPEnabled {
         startPublicIPLookupIfDue(at: timestamp)
-        snapshot = replacingPublicIP(in: snapshot, with: publicIPCache?.address)
-      } else {
-        snapshot = replacingPublicIP(in: snapshot, with: nil)
       }
-      latestSnapshot = snapshot
     } catch {
-      latestSnapshot = failedSnapshot(at: timestamp)
+      snapshot = failedSnapshot(at: timestamp)
     }
+    // Turning the setting off clears the cache, so this also removes the address.
+    latestSnapshot = replacingPublicIP(in: snapshot, with: publicIPCache?.address)
     publishLatestSnapshot()
   }
 

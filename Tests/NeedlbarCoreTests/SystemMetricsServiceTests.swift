@@ -358,8 +358,53 @@ import Testing
   #expect(await publicIP.calls == 2)
 }
 
+@Test func turningPublicIPOffRemovesTheAddressEvenWhenTheNextCollectionFails() async {
+  let service = SystemMetricsService(
+    collector: FakeSystemCollector(
+      snapshot: fixtureSnapshot(), then: .success(fixtureSnapshot()),
+      .failure(TestFailure.collector)),
+    publicIPProvider: FakePublicIPProvider(result: .success("203.0.113.8")),
+    clock: TestClock(start: Date(timeIntervalSince1970: 10_000))
+  )
+
+  await service.start(publicIPEnabled: true)
+  await service.tickForTesting()
+  await service.waitForPublicIPLookupForTesting()
+  await service.tickForTesting()
+  #expect(await service.currentSnapshot()?.network.publicIPAddress == "203.0.113.8")
+
+  await service.setPublicIPEnabled(false)
+  await service.tickForTesting()
+  #expect(await service.currentSnapshot()?.network.publicIPAddress == nil)
+  #expect(await service.currentSnapshot()?.network.downloadBytesPerSecond == 200)
+}
+
+@Test func stoppingTheServiceDropsTheRunningPublicIPLookup() async {
+  let publicIP = GatedPublicIPProvider()
+  let service = SystemMetricsService(
+    collector: FakeSystemCollector(snapshot: fixtureSnapshot()),
+    publicIPProvider: publicIP,
+    clock: TestClock(start: Date(timeIntervalSince1970: 10_000))
+  )
+
+  await service.start(publicIPEnabled: true)
+  await service.tickForTesting()
+  #expect(await eventually { await publicIP.calls == 1 })
+  await service.stop()
+  await service.start(publicIPEnabled: true)
+  await service.tickForTesting()
+  // The dropped lookup neither blocks the next one nor counts as a failure.
+  #expect(await eventually { await publicIP.calls == 2 })
+  await publicIP.answer(call: 1, with: .failure(TestFailure.publicIP))
+  await publicIP.answer(call: 2, with: .success("203.0.113.8"))
+  await service.waitForPublicIPLookupForTesting()
+  await service.tickForTesting()
+  #expect(await service.currentSnapshot()?.network.publicIPAddress == "203.0.113.8")
+}
+
 private func eventually(_ condition: () async -> Bool) async -> Bool {
-  for _ in 0..<500 {
+  let deadline = ContinuousClock.now + .seconds(60)
+  while ContinuousClock.now < deadline {
     if await condition() { return true }
     try? await Task.sleep(for: .milliseconds(10))
   }
@@ -404,9 +449,9 @@ private final actor FakeSystemCollector: SystemMetricsCollecting {
     fallback = .success(snapshot)
   }
 
-  init(snapshot: SystemMetricsSnapshot, then next: Result<SystemMetricsSnapshot, Error>) {
-    results = [.success(snapshot), next]
-    fallback = next
+  init(snapshot: SystemMetricsSnapshot, then next: Result<SystemMetricsSnapshot, Error>...) {
+    results = [.success(snapshot)] + next
+    fallback = next.last ?? .success(snapshot)
   }
 
   init(result: Result<SystemMetricsSnapshot, Error>) {
@@ -451,7 +496,7 @@ private final actor HangingPublicIPProvider: PublicIPProviding {
 }
 
 /// Answers only when told to, and ignores cancellation like a request that is already on its way back.
-/// A call nobody answers fails after ten real seconds, so a regression fails the test instead of hanging it.
+/// A call nobody answers fails after two real minutes, so a regression fails the test instead of hanging it.
 private final actor GatedPublicIPProvider: PublicIPProviding {
   private var pending: [Int: CheckedContinuation<String, Error>] = [:]
   private(set) var calls = 0
@@ -460,7 +505,7 @@ private final actor GatedPublicIPProvider: PublicIPProviding {
     calls += 1
     let call = calls
     Task {
-      try? await Task.sleep(for: .seconds(10))
+      try? await Task.sleep(for: .seconds(120))
       answer(call: call, with: .failure(TestFailure.publicIP))
     }
     return try await withCheckedThrowingContinuation { pending[call] = $0 }

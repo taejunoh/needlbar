@@ -12,8 +12,10 @@ Not released or installed. Only `SystemMetricsService` changed; showing the publ
   replacement is fetched and is dropped if that fails.
 - **Setting.** Turning it off removes the address from the next snapshot, cancels the running lookup and
   ignores its late answer. Turning it on again asks at once. Other settings changes do not shorten the wait.
-- **Tests.** `SystemMetricsServiceTests` covers each point with an injected clock and provider. The failure,
+- **Tests.** `SystemMetricsServiceTests` covers these rules with an injected clock and provider. The failure,
   timeout, slow-lookup, refresh and late-answer tests failed on the old code first. No real lookup was made.
+- **Known effect.** If a lookup fails right after the Mac wakes, before the network is back, the address
+  stays blank for about a minute.
 
 ## 2026-12-17 README shortened, details moved to docs (branch `claude/shorter-readme`)
 
