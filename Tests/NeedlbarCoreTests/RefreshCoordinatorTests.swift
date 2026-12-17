@@ -846,7 +846,13 @@ private final class StatusLineCacheSpy: ClaudeStatusLineCacheReading, @unchecked
 
     await coordinator.popoverOpened()
     await quota.waitUntilCallCount(1)
-    await pollUntil { await store.snapshot(for: .cursor).quotaStatus == .unavailable }
+    // The coordinator records the failures one provider at a time, in dictionary order,
+    // so wait until both are recorded before asserting either.
+    await pollUntil {
+        let cursor = await store.snapshot(for: .cursor).quotaStatus
+        let claude = await store.snapshot(for: .claude).quotaStatus
+        return cursor == .unavailable && claude == .error(message: "Claude unavailable", lastSuccessfulAt: nil)
+    }
 
     #expect(await store.snapshot(for: .cursor).quotaStatus == .unavailable)
     #expect(await store.snapshot(for: .claude).quotaStatus == .error(message: "Claude unavailable", lastSuccessfulAt: nil))
