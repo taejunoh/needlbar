@@ -63,7 +63,9 @@ Done when: `make release-contract` ends with `(prepared)` and names the new vers
 `make release-contract-test` prints `release contract tests passed` (also with
 `env -u LANG -u LC_ALL -u LC_CTYPE`), `bash scripts/tests/notarize-app-tests.sh` prints
 `notarize-app shell contracts passed`, `git diff --check` is empty, PR checks end with `test pass`, and
-`git rev-parse origin/main` equals G (`echo "G=<sha>" >> "$EVID"`).
+`git rev-parse origin/main` equals G (`echo "G=<sha>" >> "$EVID"`). If the main CI run at G is the one the
+release relies on, `gh run list --repo "$REPO" --workflow ci.yml --commit "$G" --json databaseId,attempt,conclusion`
+finds it; record it with `echo "CI_RUN=<databaseId>" >> "$EVID"` (optional).
 
 ## 2. Tagless protected run at G
 
@@ -73,9 +75,13 @@ gh run list --repo "$REPO" --workflow release.yml --event workflow_dispatch --li
   --json databaseId,headSha --jq '.[0] | "\(.databaseId) \(.headSha)"'
 ```
 
-The SHA must be G. **USER** approves the `release` deployment in the GitHub web UI. Then
+The SHA must be G. Keep the run's `databaseId` in the shell and in the evidence:
+`TAGLESS_RUN=<databaseId>; echo "TAGLESS_RUN=$TAGLESS_RUN" >> "$EVID"`. **USER** approves the `release`
+deployment in the GitHub web UI. Then
 `gh run watch "$TAGLESS_RUN" --repo "$REPO" --exit-status` (background). Download the artifact
-`Needlbar-macos-arm64-notarized`, extract it to a scratch directory and run
+`Needlbar-macos-arm64-notarized`, record the digest of its ZIP
+(`echo "TAGLESS_ZIP_SHA=$(shasum -a 256 <artifact dir>/Needlbar-macos-arm64.zip | cut -d' ' -f1)" >> "$EVID"`),
+extract it to a scratch directory and run
 `NEEDLBAR_VERSION=$VERSION NEEDLBAR_BUILD=$BUILD "$TOOLS/verify-bundle.sh" <dir>/Needlbar.app`.
 Unregister the extracted copy with `"$LSREG" -u` and delete it; never install it.
 
@@ -88,10 +94,13 @@ verify-bundle prints `verify-bundle: all checks passed`.
 1. The tag is absent: `git fetch origin --tags; git ls-remote --tags origin "refs/tags/$TAG*"`,
    `git tag -l "$TAG*"` print nothing and `gh release view "$TAG" --repo "$REPO"` says not found.
 2. `git tag -a "$TAG" "$G" -m "Needlbar $TAG"`; check `git rev-parse "$TAG^{commit}"` equals G, then
-   `echo "TAG_OBJECT=$(git rev-parse "$TAG")" >> "$EVID"`. Before pushing the tag,
-   `ruby "$TOOLS/release-contract.rb" --tag "$TAG"` at G exits 0 (a pushed tag cannot be undone).
+   `echo "TAG_OBJECT=$(git rev-parse "$TAG")" >> "$EVID"`. Before pushing the tag, in a worktree checked
+   out at G, `ruby "$TOOLS/release-contract.rb" --root "$PWD" --tag "$TAG"` exits 0 (without `--root` it
+   checks the repository the script is in; a pushed tag cannot be undone).
 3. Push only the tag: `git push origin "refs/tags/$TAG"`. Find its run with
-   `gh run list ... --event push --limit 1`; the head SHA is G. **USER** approves the deployment.
+   `gh run list ... --event push --limit 1`; the head SHA is G; record it with
+   `echo "TAGGED_RUN=<databaseId>" >> "$EVID"`. The run's first step repeats the contract check for the tag.
+   **USER** approves the deployment.
 4. If a job fails for a runner reason, `gh run rerun "$TAGGED_RUN" --repo "$REPO" --failed` (the
    user approves again) and note the attempt. If it fails for a code reason, stop: the tag is never
    moved; the user decides on the next version.
@@ -109,7 +118,7 @@ mkdir "$WORK/public" && gh release download "$TAG" --repo "$REPO" -D "$WORK/publ
 ```
 
 Compare the measured SHA-256 and byte size of both files with `ZIP_DIGEST`, `SIDECAR_DIGEST` and
-`ZIP_BYTES`; save `ZIP_SHA` and `SIDECAR_SHA` to `$EVID`. Diff `docs/releases/v$VERSION.md` at G
+`ZIP_BYTES`; save `ZIP_SHA` and `SIDECAR_SHA` to `$EVID` (`echo "ZIP_SHA=$(shasum -a 256 "$WORK/public/Needlbar-macos-arm64.zip" | cut -d' ' -f1)" >> "$EVID"`, and the same for `SIDECAR_SHA` with the `.sha256` file). Diff `docs/releases/v$VERSION.md` at G
 against `gh release view "$TAG" --repo "$REPO" --json body --jq .body`. Extract the ZIP into a
 scratch root, run verify-bundle on it (save its `CDHASH_` lines to `$WORK/public-cdhash.txt` and append its
 `CDHASH_HOST=` and `CDHASH_WIDGET=` lines to `$EVID`), run
@@ -180,6 +189,22 @@ New worktree from `origin/main`. Update the README download links, `docs/privacy
 URL, IDs, digests, run attempt, tap commit, install receipt) and HANDOFF. Render recorded values
 with `render.rb`. Write the data record with `ruby "$TOOLS/record.rb" "$EVID" docs/releases/public-releases.json`
 (it refuses a digest mismatch and keeps the newest two releases); no test code changes.
+
+The STATUS section is `## <date> v$VERSION public artifact verified`, `<date>` being the first ten characters of
+`PUBLISHED_AT`. Start from the newest section. Every value below is written whole (in backticks or between
+spaces, never touching a letter or digit); the checker also ties the pairs that could be swapped to a label in
+the same sentence, whatever the case:
+
+- the tagged run (`TAGGED_RUN`) near the word "tagged" and the tagless run (`TAGLESS_RUN`) near "tagless";
+  `CI_RUN` when recorded;
+- G (40 hex) after "G", and the tag object (`TAG_OBJECT`) after "tag object";
+- the release ID, the publish time (`YYYY-MM-DDTHH:MM:SSZ`) and `https://github.com/taejunoh/needlbar/releases/tag/v$VERSION`;
+- the ZIP asset ID after "ZIP" and the sidecar asset ID after "sidecar" or "checksum";
+- sizes as `<n> bytes`, digits only without separators, the ZIP's after "ZIP" and the sidecar's after "sidecar";
+- the ZIP SHA-256 after "ZIP", the sidecar SHA-256 after "sidecar" or "checksum", the tagless ZIP SHA-256 after "tagless";
+- the host and widget CDHash after "host" and "widget" (when recorded);
+- `$VERSION / $BUILD`, the team ID `3BMF4LM6TM` and the full tap commit (`CASK_COMMIT`, not a short one).
+
 Open the PR; **USER** merges.
 
 Done when: `make release-contract` ends with `(settled)` and names the new version,
@@ -206,9 +231,10 @@ log gate uses `ruby "$TOOLS/g1-summary.rb" --capture-start ISO8601 file.ndjson..
 - The release job timeout is 90 minutes (`release.yml`) because notarytool can wait 25 minutes or more.
 - `gh api .../contents/...` can return a cached cask after a push: add `?ref=main`.
 - `git show <rev>:path > file` drops the exec bit: `chmod +x`, or use `git checkout <rev> -- path`.
-- `make hooks` turns on a pre-push hook that runs `make release-contract` on the pushed commit when a push
-  touches what it reads, and on every `v*` tag push; `git push --no-verify` skips it once, and CI runs the
-  same check either way.
+- `make hooks` turns on a pre-push hook that runs the contract on the pushed commit when a push touches what
+  it reads, and on every `v*` tag push, where a check that cannot run (no Ruby, unreadable commit) fails the
+  push. `git push --no-verify` skips it once. CI does not depend on it: `make test` runs the contract on every
+  pull request, and the first `validate` step of a tag run runs it with `--tag`.
 - Worktrees with submodules need `git worktree remove --force`, only after checking they are clean.
 - The protected `release` environment is approved by the user in the GitHub web UI, never by the agent.
 - Local package and smoke builds must be cleaned with `make clean-dist`; a leftover `dist/Needlbar.app`

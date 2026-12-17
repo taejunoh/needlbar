@@ -12,10 +12,14 @@ chain of rewritten copies of the same checks. It is replaced by:
 - **Checker.** `scripts/release/release-contract.rb` (`make release-contract`, Ruby 2.6 and newer, 0.06 s) compares
   values: plists, `body_path`, release notes, README download links and claims, and every value of the two newest
   STATUS records against the data file. The state (prepared or settled) comes only from the plist and that file.
-  Wording is pinned only for six README statements, two overclaim patterns and the preparation phrases.
+  Wording is pinned only for six README statements, two overclaim patterns, the claim and preparation phrases;
+  values that could be swapped (the two run IDs, ZIP and sidecar digests, asset IDs and sizes, host and widget
+  CDHashes, G and the tag object) must sit beside their own label in one sentence.
   `make release-contract-test` proves each rule on a fixture tree, and the pre-push hook in a scratch repository.
-- **Hook.** `.githooks/pre-push` runs the checker on the pushed commit, never the working tree, and on every `v*`
-  tag push. Opt in with `make hooks` (not run here); `git push --no-verify` skips it.
+- **Hook and CI.** `.githooks/pre-push` runs the checker on the pushed commit, never the working tree, and on every
+  `v*` tag push, where a check that cannot run (no Ruby, unreadable commit) fails the push. Opt in with
+  `make hooks`; `git push --no-verify` skips it. The `validate` job of `release.yml` runs the checker with
+  `--tag "$GITHUB_REF_NAME"` right after checkout on tag pushes, so CI does not rely on the hook.
 - **Dropped on purpose.** Twelve old pins that guarded copy, not facts: section titles such as "New in v0.3.18",
   the "maintainer gate" and "routine Claude login" sentences, STATUS headings older than the previous release,
   frozen v0.3.5 notes, and README line 212 while lines 114 and 719 stay. While a release is prepared, the README may
