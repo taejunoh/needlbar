@@ -237,7 +237,8 @@ STUB
 cat > "$temp_root/bin/stray-stub" <<STUB
 #!/usr/bin/env bash
 "$temp_root/bin/stray.sh" &
-sleep 0.3
+# Exit only once the stray sleep has started, so a slow runner cannot end the run before it exists.
+for _ in \$(seq 200); do [[ -s "$temp_root/stray-sleep.pids" ]] && break; sleep 0.05; done
 exit 0
 STUB
 chmod +x "$temp_root/bin/stray.sh" "$temp_root/bin/stray-stub"
@@ -266,7 +267,8 @@ for signal in INT TERM; do
   runner_pid=$!
   set +m
   waited=0
-  until [[ -s "$temp_root/long-stub.pid" ]] && pgrep -f "$bin " >/dev/null; do
+  # Wait for the stray sleep too: signalling before it starts leaves nothing to check (a CI flake).
+  until [[ -s "$temp_root/long-stub.pid" && -s "$temp_root/stray-sleep.pids" ]] && pgrep -f "$bin " >/dev/null; do
     sleep 0.1
     waited=$((waited + 1))
     [[ $waited -lt 200 ]] || fail "SIG$signal test: the stub or the watcher never started"
