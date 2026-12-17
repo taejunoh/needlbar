@@ -1,5 +1,42 @@
 # Needlbar Development Status
 
+## 2026-12-17 Public-IP lookup waits after a failure and no longer delays readings (branch `claude/exciting-allen-841a2c`)
+
+Not released or installed. Only `SystemMetricsService` changed; showing the public IP stays off by default.
+
+- **Problem.** Only successful lookups were cached, so after a failure every one-second refresh asked
+  `api64.ipify.org` again, and every reading waited for the answer, up to the two-second timeout.
+- **Fix.** The lookup runs in its own task, one at a time. A refresh uses the answer that is ready, so a new
+  address appears in the first snapshot after it arrives. A failed or timed-out lookup is not repeated for
+  60 seconds. A success is still kept for five minutes; the expired address stays visible while its
+  replacement is fetched and is dropped if that fails.
+- **Setting.** Turning it off removes the address from the next snapshot, cancels the running lookup and
+  ignores its late answer. Turning it on again asks at once. Other settings changes do not shorten the wait.
+- **Tests.** `SystemMetricsServiceTests` covers each point with an injected clock and provider. The failure,
+  timeout, slow-lookup, refresh and late-answer tests failed on the old code first. No real lookup was made.
+
+## 2026-12-17 README shortened, details moved to docs (branch `claude/shorter-readme`)
+
+No product code changed. `README.md` went from 735 to about 160 lines and describes only the current release.
+
+- **Moved.** Feature behaviour is in the new `docs/features.md`, rewritten for the current release. The full
+  Anthropic terms text is in `docs/anthropic-terms.md`, unchanged; the README keeps a short version under the
+  same heading. The maintainer acceptance procedure is in `docs/native-acceptance.md`, with example paths in
+  place of local ones. The status-line source and the billing feasibility harness are in
+  `docs/providers/claude.md`.
+- **Removed.** The "New in" sections and the per-version sections. `docs/releases/` holds v0.3.4 and later;
+  GitHub Releases and this file hold the earlier ones. A release no longer adds a "New in" section to the README.
+- **Corrected.** The provider table said Claude quota uses existing provider authentication and named only
+  three providers. It now says `/usage` through the installed Claude Code, and includes Gemini.
+- **Disclosed.** The README and `docs/privacy.md` now say that `tokscale-core` downloads public price lists
+  (LiteLLM on GitHub, OpenRouter) about once an hour, and that the Codex access token is sent to OpenAI for the
+  quota request. Both were already true and were missing from the documents.
+- **Picture.** One README picture shows the open dashboard under a menu bar at its real size, in light and dark.
+  It replaces the separate dashboard picture and the enlarged menu bar strips. It is composed from the app's own
+  renders with sample data; the bar, the system icons, the clock and the background are drawn.
+- **Open, not fixed here.** After a failed public-IP lookup `SystemMetricsService` tries again at the next
+  one-second refresh, because only successes are cached. Fixed in the entry above.
+
 ## 2026-12-17 Release contract trimmed to a data file, a checker and an opt-in hook
 
 No product code changed. The release metadata contract in `scripts/tests/notarize-app-tests.sh` (4,241 of its

@@ -114,7 +114,8 @@ reading wins regardless of source, and no source invents a value.
   shows it dimmed as "Last known" with that time, and after a run that reports no plan usage, "Sign in to
   Claude Code" with it. `docs/privacy.md` lists what the file holds.
 
-Needlbar never runs `claude auth`, never opens a login flow and never writes Claude configuration.
+Needlbar never runs `claude auth`, never opens a login flow and never writes Claude configuration, except
+the status-line entry if you turn on that connection (below).
 Claude Code may renew its own login during a run, and `claude` itself may show a Keychain prompt.
 
 ### Reading the report
@@ -198,3 +199,37 @@ keeps that visible in the log. The output of an API-key or usage-billed account 
 observed.
 
 With Codex also unavailable and nothing used today, the widget shows its empty state ("Nothing to show yet. Open Needlbar to check your AI quota.") instead of two empty columns (2026-12-15).
+
+## Claude Code status line (optional, off by default)
+
+Claude Settings can connect Needlbar to Claude Code's local status line. Needlbar keeps the configured
+status-line command and shows the five-hour and seven-day values as **Reported by Claude Code**, with the
+local receipt time, which is not a provider fetch time. Values arrive only when an interactive terminal
+Claude Code session emits status-line data, so Settings may stay at **Waiting for Claude Code data**, and
+continuous freshness is not guaranteed. The connection adds no polling request, login flow or credential
+handling. Fable is never inferred from the seven-day value. Connecting edits the
+`statusLine` entry in Claude Code's `settings.json`; disconnecting restores the original entry when Needlbar
+still owns it. Signals the helper does not forward, such as SIGKILL or
+SIGQUIT, can leave the original command running.
+
+## Claude API billing link and feasibility harness
+
+The optional Claude API billing action opens the official Anthropic Console
+Billing page in the default browser. It is only a link: it does not retrieve,
+parse, or display an API credit balance automatically.
+
+Maintainers can review the separate, isolated native feasibility harness with
+`make claude-api-balance-feasibility`. It uses a fixed harness-owned WebKit
+store and the approved `https://platform.claude.com:443` main-frame origin.
+Inline feedback distinguishes loading, an exact-route page load, counts-only
+inspection, and a provisional failure using only a sanitized domain and
+numeric code. Each `CLAUDE_API_BALANCE_FEASIBILITY` event is flushed
+immediately; raw URLs, page content, credentials, and error descriptions are
+not logged. Use `make claude-api-balance-feasibility-clear` only to remove that
+harness store.
+
+This review tool does not establish native authentication, session reuse, or a
+resolution for the observed `NSURLErrorDomain` `-1009` result. It also does not
+prove organization-qualified balance parsing or amount extraction. The
+external billing link remains the supported fallback, and the harness is not
+part of the public app artifact.
