@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "releases": [
+    {
+      "version": "0.3.17",
+      "build": "20",
+      "commit": "ada4d61283a107b75d0318fe5bd421212a8cc90e",
+      "tag_object": "a6d22eceb4081083c6f61e9a5bcca571cc3d0d08",
+      "tagless_run": "49533901350",
+      "tagged_run": "49536683425",
+      "release_id": "483188062",
+      "published_at": "2026-12-15T12:25:35Z",
+      "zip_asset_id": "885004700",
+      "sha_asset_id": "885004696",
+      "zip_bytes": "9833435",
+      "sidecar_bytes": "91",
+      "zip_sha256": "8599da5fe431b02d583ddfc4f9f7bf97b803d6284842d0b14962c5e25e4e5d0a",
+      "sidecar_sha256": "34211a4ce00c8f2a2c57f09ac48ca94a415f0661298c7fc1ed46d5a4815524c3",
+      "cask_commit": "27b2a31"
+    },
+    {
+      "version": "0.3.18",
+      "build": "21",
+      "commit": "6a36b5704add7737583c52d41b00a29eef323bc5",
+      "tag_object": "a4bcb4847d85cd7064337951f92b31ded949e623",
+      "tagless_run": "49934372024",
+      "tagged_run": "49946685590",
+      "ci_run": "49934369817",
+      "release_id": "485697271",
+      "published_at": "2026-12-17T01:30:45Z",
+      "zip_asset_id": "893383404",
+      "sha_asset_id": "893383401",
+      "zip_bytes": "9993028",
+      "sidecar_bytes": "91",
+      "zip_sha256": "fabd6baa4bf3369188c2db27b672170694530034980d18d5c4e73b609a4aea94",
+      "sidecar_sha256": "191cfa9f13fe9abbb55bc7885391c86c25adcd37ff400b88159bc9a177135289",
+      "tagless_zip_sha256": "4172748203fd1c630d5bc02aa31af352f732aa29cf8ec2fab3c15b867d43cca7",
+      "host_cdhash": "7823af09e27078aafd0005d67d708966bedb26c5",
+      "widget_cdhash": "f51918d79945f7b1ef1c29cea6cbe80b3da9eeb3",
+      "cask_commit": "90e612ece962b98365c6906bcc7180537ea8d58b"
+    }
+  ]
+}

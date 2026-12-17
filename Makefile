@@ -1,4 +1,4 @@
-.PHONY: rust swift swift-test acceptance-test acceptance-build-test native-acceptance-harness-test provider-brand-assets-test install-ci-ripgrep-test rust-release-profile-test widget-extension-test package-test notarize-test release-tools-test clean-dist-test app-icon-test window-watch-test test run package smoke clean-dist verify-local settings-native-review
+.PHONY: rust swift swift-test acceptance-test acceptance-build-test native-acceptance-harness-test provider-brand-assets-test install-ci-ripgrep-test rust-release-profile-test widget-extension-test package-test notarize-test release-tools-test release-contract release-contract-test clean-dist-test app-icon-test window-watch-test test run package smoke clean-dist verify-local settings-native-review
 
 # The Launch Services tool that clean-dist uses to forget dist/Needlbar.app. The directory itself is
 # not configurable: package-app.sh and smoke-app.sh always use <repo>/dist, and clean-dist runs rm -rf.
@@ -95,6 +95,13 @@ notarize-test:
 release-tools-test:
 	./scripts/tests/release-tools-tests.sh
 
+# The release contract: the public record, README, STATUS, notes, plists and release.yml agree.
+release-contract:
+	ruby scripts/release/release-contract.rb
+
+release-contract-test:
+	./scripts/tests/release-contract-tests.sh
+
 clean-dist-test:
 	./scripts/tests/clean-dist-tests.sh
 
@@ -116,6 +123,7 @@ test:
 	$(MAKE) widget-extension-test
 	$(MAKE) package-test
 	$(MAKE) notarize-test
+	$(MAKE) release-contract-test
 	$(MAKE) release-tools-test
 	$(MAKE) clean-dist-test
 	$(MAKE) app-icon-test

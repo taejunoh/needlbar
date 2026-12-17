@@ -43,7 +43,7 @@ expect_fail() {
 # --- the files exist, the shell tool is executable, nothing is version- or machine-specific ---
 
 [[ -x "$TOOLS/verify-bundle.sh" ]] || fail 'scripts/release/verify-bundle.sh is not executable'
-for tool in render.rb release-evidence.rb cask-edit.py g1-summary.rb; do
+for tool in render.rb release-evidence.rb cask-edit.py g1-summary.rb release-contract.rb record.rb; do
   [[ -f "$TOOLS/$tool" ]] || fail "missing scripts/release/$tool"
 done
 if grep -nE '0\.3\.[0-9]+|/Users/|release-v0|\.credentials|Keychain' "$TOOLS"/*; then
@@ -140,6 +140,65 @@ expect_fail 'cask-edit missing file' 'Cask file not found' python3 -I "$TOOLS/ca
 expect_fail 'cask-edit old version guard' 'not 1.0.0' python3 -I "$TOOLS/cask-edit.py" "$temp_root/needlbar.rb" 1.2.5 "$new_sha" 1.0.0 "$new_sha"
 expect_fail 'cask-edit old sha guard' 'has sha256' python3 -I "$TOOLS/cask-edit.py" "$temp_root/needlbar.rb" 1.2.5 "$new_sha" 1.2.4 "$old_sha"
 expect_fail 'cask-edit old version without sha' 'expected 3 arguments' python3 -I "$TOOLS/cask-edit.py" "$temp_root/needlbar.rb" 1.2.5 "$new_sha" 1.2.4
+
+# --- record.rb ---
+
+# write_evidence FILE N VERSION BUILD: a complete evidence file whose values differ for every N.
+write_evidence() {
+  local file="$1" n="$2" version="$3" build="$4" c zip sidecar
+  c="$(printf '%s' abcdef | cut -c "$n")"
+  zip="$(printf "$c%.0s" $(seq 1 64))"
+  sidecar="$(printf '%s  Needlbar-macos-arm64.zip\n' "$zip" | shasum -a 256 | cut -d' ' -f1)"
+  cat > "$file" <<EVIDENCE
+VERSION=$version
+BUILD=$build
+G=$(printf "$c%.0s" $(seq 1 40))
+TAGLESS_RUN=100$n
+TAGGED_RUN=200$n
+RELEASE_ID=300$n
+PUBLISHED_AT=2030-01-0${n}T01:02:03Z
+ZIP_ASSET_ID=400$n
+SHA_ASSET_ID=500$n
+ZIP_BYTES=6000$n
+SIDECAR_BYTES=91
+ZIP_DIGEST=sha256:$zip
+SIDECAR_DIGEST=sha256:$sidecar
+ZIP_SHA=$zip
+SIDECAR_SHA=$sidecar
+CASK_COMMIT=$(printf "$c%.0s" $(seq 1 7))
+EVIDENCE
+}
+record_versions() {
+  ruby -rjson -e 'puts JSON.parse(File.read(ARGV[0]))["releases"].map { |r| r["version"] }.join(" ")' "$1"
+}
+data="$temp_root/data.json"
+printf '{"schema": 1, "releases": []}\n' > "$data"
+expect_fail 'record no args' 'usage:' ruby "$TOOLS/record.rb"
+expect_fail 'record missing evidence' 'evidence file not found' ruby "$TOOLS/record.rb" "$temp_root/none.env" "$data"
+write_evidence "$temp_root/r1.env" 1 1.2.9 29
+expect_fail 'record missing data file' 'data file not found' ruby "$TOOLS/record.rb" "$temp_root/r1.env" "$temp_root/none.json"
+grep -vE '^(G|ZIP_SHA)=' "$temp_root/r1.env" > "$temp_root/r1-missing.env"
+expect_fail 'record missing keys' 'no value for G, ZIP_SHA' ruby "$TOOLS/record.rb" "$temp_root/r1-missing.env" "$data"
+sed 's/^ZIP_DIGEST=sha256:./ZIP_DIGEST=sha256:0/' "$temp_root/r1.env" > "$temp_root/r1-digest.env"
+expect_fail 'record digest mismatch' 'ZIP_SHA does not match ZIP_DIGEST' ruby "$TOOLS/record.rb" "$temp_root/r1-digest.env" "$data"
+sed 's/^BUILD=.*/BUILD=0/' "$temp_root/r1.env" > "$temp_root/r1-build.env"
+expect_fail 'record malformed build' 'build is malformed' ruby "$TOOLS/record.rb" "$temp_root/r1-build.env" "$data"
+[[ "$(record_versions "$data")" == '' ]] || fail 'record.rb wrote the data file although it refused'
+
+ruby "$TOOLS/record.rb" "$temp_root/r1.env" "$data" >/dev/null
+write_evidence "$temp_root/r2.env" 2 1.2.10 30
+ruby "$TOOLS/record.rb" "$temp_root/r2.env" "$data" >/dev/null
+[[ "$(record_versions "$data")" == '1.2.9 1.2.10' ]] || fail "record.rb did not append: $(record_versions "$data")"
+[[ "$(tail -c 2 "$data" | od -An -c | tr -d ' ')" == '}\n' ]] || fail 'record.rb did not end the file with a newline'
+grep -Fx '      "version": "1.2.10",' "$data" >/dev/null || fail 'record.rb did not write 2-space JSON'
+expect_fail 'record lower version' 'VERSION 1.2.9 is not newer than v1.2.10' ruby "$TOOLS/record.rb" "$temp_root/r1.env" "$data"
+sed 's/^ZIP_BYTES=.*/ZIP_BYTES=777/' "$temp_root/r2.env" > "$temp_root/r2-again.env"
+ruby "$TOOLS/record.rb" "$temp_root/r2-again.env" "$data" >/dev/null
+[[ "$(record_versions "$data")" == '1.2.9 1.2.10' ]] || fail "record.rb rerun did not replace: $(record_versions "$data")"
+grep -Fx '      "zip_bytes": "777",' "$data" >/dev/null || fail 'record.rb rerun did not write the new value'
+write_evidence "$temp_root/r3.env" 3 1.2.11 31
+ruby "$TOOLS/record.rb" "$temp_root/r3.env" "$data" >/dev/null
+[[ "$(record_versions "$data")" == '1.2.10 1.2.11' ]] || fail "record.rb kept more than the newest two: $(record_versions "$data")"
 
 # --- g1-summary.rb ---
 
