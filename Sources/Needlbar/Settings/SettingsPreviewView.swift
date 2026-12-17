@@ -44,7 +44,7 @@ struct SettingsPreviewView: View {
     }
 
     /// What the strip shows, said in words. `shown` is what the two-line image draws, which is also
-    /// what the status item's own "Not shown" help counts; `result.moduleIDs` belongs to the
+    /// what the caption's "Not shown" list counts; `result.moduleIDs` belongs to the
     /// one-line title and can leave out a module the image does draw.
     static func caption(for result: MenuBarDashboardRenderResult, scale: CGFloat) -> String {
         MenuBarPreviewCaption.text(
@@ -71,7 +71,7 @@ struct SettingsPreviewView: View {
         .background(DesignStyle.previewStrip, in: RoundedRectangle(cornerRadius: 6))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Menu bar preview")
-        .accessibilityValue(model.result.tooltip)
+        .accessibilityValue(model.result.accessibilityText)
     }
 
     @ViewBuilder private var statusItem: some View {

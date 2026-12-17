@@ -175,7 +175,7 @@ struct SettingsQuotaFigureTests {
             now: now, calendar: calendar, locale: Locale(identifier: "en_GB"))
         #expect(menuBar.segments.map(\.primary)
             == [MenuBarDashboardValuePart("30%", samples: ["100%", "—"], isDimmed: true)])
-        #expect(menuBar.tooltip == "AI Claude 30%, last known, checked 08:00")
+        #expect(menuBar.accessibilityText == "AI Claude 30%, last known, checked 08:00")
 
         let row = try dashboardRow(snapshot, at: now)
         #expect(row.compactQuotaValue == "30%")

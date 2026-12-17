@@ -62,7 +62,7 @@ import Testing
     #expect(value.title.contains("AI"))
 }
 
-@Test func fableDoesNotChangeAdaptiveMenuTitleOrTooltip() throws {
+@Test func fableDoesNotChangeAdaptiveMenuTitleOrSpokenText() throws {
     var configuration = fixtureMonitorConfiguration()
     configuration.visibleModules = [.ai]
     configuration.ai[.claude] = AIProviderDisplayPreference(isVisible: true, metric: .remaining)
@@ -94,7 +94,7 @@ import Testing
     let after = MenuBarDashboardRenderer.render(snapshot: augmented, configuration: configuration, availableWidth: 240)
 
     #expect(after.title == before.title)
-    #expect(after.tooltip == before.tooltip)
+    #expect(after.accessibilityText == before.accessibilityText)
     #expect(after.segments == before.segments)
     #expect(after.textCandidates == before.textCandidates)
 }
@@ -110,7 +110,7 @@ import Testing
     )
 
     #expect(value.title.contains("B"))
-    #expect(value.tooltip.contains("Claude"))
+    #expect(value.accessibilityText.contains("Claude"))
 }
 
 @Test func rendererPreservesConfiguredOrderAndOmitsHiddenModules() {
@@ -202,7 +202,7 @@ import Testing
     #expect(r.segments.map(\.primary.text) == ["24%", "80%", "32%"])
     #expect(r.segments.map(\.primary.isDimmed) == [false, false, false])
     #expect(r.segments[2].providerOverflowCount == 2)
-    #expect(r.tooltip.contains("AI Claude 32% · Codex 55%"))
+    #expect(r.accessibilityText.contains("AI Claude 32% · Codex 55%"))
     #expect(r.textCandidates.contains(r.title))
 }
 
@@ -267,7 +267,7 @@ import Testing
     #expect(dimmed.map(\.primary.isDimmed) == [false, false, true])
 }
 
-@Test func hoverHelpIgnoresLiveSystemFiguresAndKeepsTheQuotaPhrase() throws {
+@Test func theSpokenTextFollowsLiveFiguresAndKeepsTheLastKnownWording() throws {
     var configuration = fixtureMonitorConfiguration()
     configuration.visibleModules = [.cpu, .memory, .network, .battery, .ai]
     configuration.ai[.claude] = AIProviderDisplayPreference(isVisible: true, metric: .remaining)
@@ -281,15 +281,13 @@ import Testing
     let after = MenuBarDashboardRenderer.render(
         snapshot: second, configuration: configuration, availableWidth: 240, now: now)
 
-    #expect(before.tooltip != after.tooltip)
-    #expect(before.hoverHelp != nil)
-    #expect(after.hoverHelp == before.hoverHelp)
-    #expect(before.hoverHelp?.contains("CPU") == false)
-    #expect(before.hoverHelp?.contains("last known") == true)
+    #expect(before.accessibilityText != after.accessibilityText)
+    #expect(before.accessibilityText.contains("last known"))
+    #expect(after.accessibilityText.contains("last known"))
 
     let current = MenuBarDashboardRenderer.render(
         snapshot: first, configuration: configuration, availableWidth: 240, now: fixtureNow)
-    #expect(current.hoverHelp == nil)
+    #expect(!current.accessibilityText.contains("last known"))
 }
 
 private func changingSystemFigures(of snapshot: CombinedUsageSnapshot) throws -> CombinedUsageSnapshot {
@@ -403,34 +401,6 @@ private func crowdedConfiguration(providers: Set<ProviderID>) -> SystemMonitorCo
 
     #expect(value.moduleIDs == [.cpu, .memory, .disk])
     #expect(value.segments.contains { $0.isKeptWhenCrowded } == false)
-    #expect(value.overflowProviderNames.isEmpty)
-}
-
-@Test func theProvidersTheAIColumnNeverShowsAreNamedInOrder() {
-    let value = MenuBarDashboardRenderer.render(
-        snapshot: fixtureCombinedSnapshot(),
-        configuration: crowdedConfiguration(providers: [.claude, .codex]),
-        availableWidth: 240,
-        now: fixtureNow
-    )
-    #expect(value.overflowProviderNames == ["Codex"])
-
-    var withoutAI = crowdedConfiguration(providers: [.claude, .codex])
-    withoutAI.visibleModules = [.cpu, .memory]
-    let hidden = MenuBarDashboardRenderer.render(
-        snapshot: fixtureCombinedSnapshot(), configuration: withoutAI, availableWidth: 240, now: fixtureNow
-    )
-    #expect(hidden.overflowProviderNames.isEmpty)
-}
-
-@Test func theHoverHelpIsNotChangedByTheOverflowRule() {
-    let crowded = MenuBarDashboardRenderer.render(
-        snapshot: fixtureCombinedSnapshot(),
-        configuration: crowdedConfiguration(providers: [.claude, .codex]),
-        availableWidth: 240,
-        now: fixtureNow
-    )
-    #expect(crowded.hoverHelp == nil)
 }
 
 @Test func theTextFallbackKeepsAIAtEveryCountAndCountsTheRest() {
@@ -465,5 +435,9 @@ private func crowdedConfiguration(providers: Set<ProviderID>) -> SystemMonitorCo
     presenter.present(value)
 
     #expect(button.image != nil)
-    #expect(button.toolTip == "Not shown: Network, Battery, AI usage")
+    #expect(button.toolTip == nil)
+    // What the image leaves out is the segments its layout does not carry.
+    let layout = MenuBarDashboardTwoLineLayout.fit(segments: value.segments, width: 240, height: 24, scale: 2)
+    let hidden = value.segments.map(\.moduleID).filter { !(layout?.moduleIDs.contains($0) ?? false) }
+    #expect(hidden == [.network, .battery, .ai])
 }

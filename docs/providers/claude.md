@@ -82,7 +82,7 @@ reading wins regardless of source, and no source invents a value.
 - **The figure shown (since 2026-11-30):** the menu bar, the dashboard row and
   Settings show one figure, the lower of Session and Weekly among the readings that are still
   valid, even when that one is last known and the other is current. A last-known figure is dimmed
-  in the menu bar, whose tooltip and VoiceOver label read like "Claude 64%, last known, checked
+  in the menu bar, whose VoiceOver label reads like "Claude 64%, last known, checked
   14:05" ("received" for a status-line reading); the row says **Last known** with the age of the
   reading, and Settings says it with the time. A reading whose limit has reset since it was taken is no longer shown as a percent: the
   figure moves to the other window or to "—", and the row and Settings say **Awaiting fresh

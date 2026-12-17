@@ -38,8 +38,7 @@ import Testing
     let result = try #require(item.dashboardResults.last)
 
     #expect(!result.segments.isEmpty)
-    #expect(item.tooltip == (result.hoverHelp ?? ""))
-    #expect(item.accessibilityLabel == result.tooltip)
+    #expect(item.accessibilityLabel == result.accessibilityText)
     #expect(item.action != nil)
     #expect(item.presentationAnchor() == FakeStatusItemHandle.literalAnchor)
 
@@ -1612,7 +1611,6 @@ private final class FakeStatusItemHandle: StatusItemHandle {
     )
     var anchorForPresentation: StatusItemPresentationAnchor?
     var title = ""
-    var tooltip = ""
     var accessibilityLabel = ""
     var usesIconFallback = false
     private(set) var dashboardResults: [MenuBarDashboardRenderResult] = []
@@ -1635,8 +1633,7 @@ private final class FakeStatusItemHandle: StatusItemHandle {
 
     func presentDashboard(_ result: MenuBarDashboardRenderResult) {
         title = result.title
-        tooltip = result.hoverHelp ?? ""
-        accessibilityLabel = result.usesIconFallback ? "Needlbar" : result.tooltip
+        accessibilityLabel = result.usesIconFallback ? "Needlbar" : result.accessibilityText
         usesIconFallback = result.usesIconFallback
         dashboardResults.append(result)
     }

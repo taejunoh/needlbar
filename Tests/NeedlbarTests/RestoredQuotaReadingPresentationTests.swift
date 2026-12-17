@@ -183,7 +183,7 @@ struct RestoredQuotaReadingPresentationTests {
     }
 
     // The live menu bar (spec 2026-11-30 "label last-known quota" §5): a restored
-    // percent is dimmed, marked in the plain title and named in the tooltip.
+    // percent is dimmed, marked in the plain title and named in the spoken text.
     @Test func theMenuBarDimsTheRestoredPercentAndNamesItLastKnown() async throws {
         let claude = await restored(.claude, try claudeQuota())
         let codex = await restored(.codex, try codexQuota())
@@ -200,8 +200,8 @@ struct RestoredQuotaReadingPresentationTests {
         #expect(rendered.segments.map(\.label) == ["Claude"])
         #expect(rendered.segments.map(\.primary.text) == ["64%"])
         #expect(rendered.segments.map(\.primary.isDimmed) == [true])
-        #expect(rendered.tooltip.contains("Claude 64%, last known, checked 08:00"))
-        #expect(rendered.tooltip.contains("Codex 70%, last known, checked 08:00"))
+        #expect(rendered.accessibilityText.contains("Claude 64%, last known, checked 08:00"))
+        #expect(rendered.accessibilityText.contains("Codex 70%, last known, checked 08:00"))
         #expect(rendered.textCandidates.contains { $0.contains("64%?") })
     }
 }

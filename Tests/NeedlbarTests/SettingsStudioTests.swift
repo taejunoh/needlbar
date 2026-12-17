@@ -379,7 +379,7 @@ struct SettingsStudioTests {
         model.update(snapshot: Self.emptySnapshot, configuration: configuration)
         #expect(model.result == MenuBarDashboardRenderer.render(snapshot: Self.emptySnapshot,
             configuration: configuration, availableWidth: 240))
-        #expect(model.result.tooltip == "CPU —")
+        #expect(model.result.accessibilityText == "CPU —")
         #expect(model.result.configuredModuleIDs == [.cpu])
     }
 
@@ -455,7 +455,7 @@ struct SettingsStudioTests {
             configuration: configuration, availableWidth: 240)
         let dashboard = SystemDashboardPresentation(snapshot: Self.emptySnapshot, configuration: configuration)
         #expect(menu.configuredModuleIDs == [.cpu, .ai])
-        #expect(!menu.tooltip.contains("Claude"))
+        #expect(!menu.accessibilityText.contains("Claude"))
         #expect(dashboard.moduleIDs == [.ai, .memory])
         #expect(dashboard.ai.map(\.provider) == [.claude])
         configuration.menuBarVisibleModules = []

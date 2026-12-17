@@ -236,143 +236,56 @@ struct MenuBarDashboardButtonPresenterTests {
         #expect(assigned <= CGFloat(budget))
     }
 
-    @Test func aRefreshWithTheSameHoverHelpAssignsNoToolTipEvenWhenTheSegmentsChange() {
+    @Test func theButtonNeverGetsAToolTipWhateverTheResultCarries() {
         let button = RecordingToolTipButton(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
         button.isBordered = false
-        let presenter = MenuBarDashboardButtonPresenter(button: button, width: { 240 }, setLength: { _ in })
-
-        presenter.present(result(cpu: "24%", hoverHelp: "Claude 64%, last known, checked 08:00"))
-        let afterFirst = button.assignedToolTips.count
-        #expect(button.toolTip == "Claude 64%, last known, checked 08:00")
-        #expect(afterFirst > 0)
-
-        presenter.present(result(cpu: "25%", network: "↑1K", hoverHelp: "Claude 64%, last known, checked 08:00"))
-        #expect(button.assignedToolTips.count == afterFirst)
-    }
-
-    @Test func aChangedHoverHelpClearsTheToolTipBeforeAssigningTheNewOne() {
-        let button = RecordingToolTipButton(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
-        button.isBordered = false
-        let presenter = MenuBarDashboardButtonPresenter(button: button, width: { 240 }, setLength: { _ in })
-
-        presenter.present(result(hoverHelp: "Claude 64%, last known, checked 08:00"))
-        let before = button.assignedToolTips.count
-        presenter.present(result(hoverHelp: "Claude 63%, last known, checked 08:05"))
-
-        let added: [String?] = Array(button.assignedToolTips.dropFirst(before))
-        #expect(added == [nil, "Claude 63%, last known, checked 08:05"])
-    }
-
-    @Test func aNilHoverHelpAfterANonNilOneLeavesTheToolTipNil() {
-        let button = RecordingToolTipButton(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
-        button.isBordered = false
-        let presenter = MenuBarDashboardButtonPresenter(button: button, width: { 240 }, setLength: { _ in })
-
-        presenter.present(result(hoverHelp: "Claude 64%, last known, checked 08:00"))
-        presenter.present(result(hoverHelp: nil))
-
-        #expect(button.toolTip == nil)
-        #expect(button.assignedToolTips.last == .some(nil))
-        let count = button.assignedToolTips.count
-        presenter.present(result(cpu: "26%", hoverHelp: nil))
-        #expect(button.assignedToolTips.count == count)
-    }
-
-    @Test func theToolTipNamesTheModulesTheImageLeavesOut() {
-        let button = RecordingToolTipButton(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
-        button.isBordered = false
-        let presenter = MenuBarDashboardButtonPresenter(button: button, width: { 240 }, setLength: { _ in })
-
-        presenter.present(crowdedResult())
-
-        #expect(button.toolTip == "Not shown: Disk, Network")
-    }
-
-    @Test func theHiddenLineFollowsTheQuotaPhraseOnItsOwnLine() {
-        let button = RecordingToolTipButton(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
-        button.isBordered = false
-        let presenter = MenuBarDashboardButtonPresenter(button: button, width: { 240 }, setLength: { _ in })
-
-        presenter.present(crowdedResult(hoverHelp: "Claude 64%, last known, checked 2:05 PM", providerNames: ["Codex"]))
-
-        #expect(button.toolTip == "Claude 64%, last known, checked 2:05 PM\nNot shown: Disk, Network, Codex")
-    }
-
-    @Test func aChangedLiveValueAssignsNoToolTipWhileTheHiddenListIsTheSame() {
-        let button = RecordingToolTipButton(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
-        button.isBordered = false
-        let presenter = MenuBarDashboardButtonPresenter(button: button, width: { 240 }, setLength: { _ in })
-
-        presenter.present(crowdedResult(cpu: "24%"))
-        let afterFirst = button.assignedToolTips.count
-        #expect(afterFirst > 0)
-
-        presenter.present(crowdedResult(cpu: "25%"))
-        #expect(button.assignedToolTips.count == afterFirst)
-    }
-
-    @Test func aFailedValidationLeavesTheQuotaPhraseAloneAssignedOnce() {
-        let button = RecordingToolTipButton(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
-        button.isBordered = false
+        var budget = 240.0
+        var validationFails = false
         let presenter = MenuBarDashboardButtonPresenter(
-            button: button, width: { 240 }, setLength: { _ in }, validateImage: { _ in false }
+            button: button,
+            width: { budget },
+            setLength: { _ in },
+            validateImage: { _ in !validationFails }
         )
-        let help = "Claude 64%, last known, checked 2:05 PM"
+        let lastKnown = "AI Claude 64%, last known, checked 08:00"
 
-        presenter.present(crowdedResult(hoverHelp: help))
+        presenter.present(shownResult(accessibilityText: lastKnown))
+        #expect(button.image != nil)
+        #expect(button.accessibilityLabel() == lastKnown)
 
+        let changed = "AI Claude 63%, last known, checked 08:05"
+        presenter.present(shownResult(accessibilityText: changed))
+        #expect(button.accessibilityLabel() == changed)
+
+        presenter.present(crowdedResult(accessibilityText: lastKnown))
+        #expect(button.image != nil)
+        #expect(button.accessibilityLabel() == lastKnown)
+
+        validationFails = true
+        presenter.present(crowdedResult(cpu: "30%", accessibilityText: lastKnown))
         #expect(button.image == nil)
-        #expect(button.toolTip == help)
-        #expect(button.assignedToolTips == [nil, help])
-    }
+        #expect(button.title == "CPU 30%")
+        #expect(button.accessibilityLabel() == lastKnown)
 
-    @Test func nothingHiddenMeansNoHiddenLineEvenWithAProviderTheAIColumnLeavesOut() throws {
-        let button = RecordingToolTipButton(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
-        button.isBordered = false
-        let presenter = MenuBarDashboardButtonPresenter(button: button, width: { 240 }, setLength: { _ in })
+        budget = 1
+        presenter.present(crowdedResult(cpu: "31%", accessibilityText: lastKnown))
+        #expect(button.image?.accessibilityDescription == "Needlbar")
+        #expect(button.accessibilityLabel() == "Needlbar")
 
-        presenter.present(shownResult(providerNames: ["Codex"]))
-
-        #expect(button.image != nil)
+        #expect(button.assignedToolTips.isEmpty, "\(button.assignedToolTips)")
         #expect(button.toolTip == nil)
-    }
-
-    @Test func nothingHiddenWithALastKnownQuotaShowsTheQuotaPhraseAlone() throws {
-        let button = RecordingToolTipButton(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
-        button.isBordered = false
-        let presenter = MenuBarDashboardButtonPresenter(button: button, width: { 240 }, setLength: { _ in })
-        let help = "Claude 64%, last known, checked 2:05 PM"
-
-        presenter.present(shownResult(hoverHelp: help, providerNames: ["Codex"]))
-
-        #expect(button.image != nil)
-        #expect(button.toolTip == help)
-    }
-
-    @Test func theHoverHelpTextJoinsTheQuotaPhraseAndTheHiddenNames() {
-        #expect(MenuBarHoverHelp.text(quotaHelp: nil, hiddenModules: [], hiddenProviderNames: []) == nil)
-        #expect(MenuBarHoverHelp.text(quotaHelp: "Claude 64%", hiddenModules: [], hiddenProviderNames: []) == "Claude 64%")
-        #expect(MenuBarHoverHelp.text(
-            quotaHelp: nil, hiddenModules: [.disk, .network, .battery], hiddenProviderNames: []
-        ) == "Not shown: Disk, Network, Battery")
-        #expect(MenuBarHoverHelp.text(
-            quotaHelp: "Claude 64%", hiddenModules: [.disk], hiddenProviderNames: ["Codex"]
-        ) == "Claude 64%\nNot shown: Disk, Codex")
     }
 
     /// CPU, RAM and AI, all three shown: nothing is left out of the image.
     private func shownResult(
-        hoverHelp: String? = nil,
-        providerNames: [String] = []
+        accessibilityText: String = "CPU 24%"
     ) -> MenuBarDashboardRenderResult {
         let samples = ["100%", "—"]
         return .init(
             layout: .compact,
             title: "CPU 24%",
             moduleIDs: [.cpu, .memory, .ai],
-            tooltip: "CPU 24%",
-            hoverHelp: hoverHelp,
-            overflowProviderNames: providerNames,
+            accessibilityText: accessibilityText,
             segments: [
                 .init(.cpu, label: "CPU", primary: .init("24%", samples: samples)),
                 .init(.memory, label: "RAM", primary: .init("40%", samples: samples)),
@@ -386,8 +299,7 @@ struct MenuBarDashboardButtonPresenterTests {
     /// CPU, RAM, Disk, Network and AI (kept when crowded): the image shows CPU, RAM and AI.
     private func crowdedResult(
         cpu: String = "24%",
-        hoverHelp: String? = nil,
-        providerNames: [String] = []
+        accessibilityText: String? = nil
     ) -> MenuBarDashboardRenderResult {
         let samples = ["100%", "—"]
         let segments: [MenuBarDashboardSegment] = [
@@ -403,9 +315,7 @@ struct MenuBarDashboardButtonPresenterTests {
             layout: .compact,
             title: "CPU \(cpu)",
             moduleIDs: [.cpu, .memory, .ai],
-            tooltip: "CPU \(cpu)",
-            hoverHelp: hoverHelp,
-            overflowProviderNames: providerNames,
+            accessibilityText: accessibilityText ?? "CPU \(cpu)",
             segments: segments,
             textCandidates: ["CPU \(cpu)"]
         )
@@ -419,8 +329,7 @@ struct MenuBarDashboardButtonPresenterTests {
 
     private func result(
         cpu: String = "24%",
-        network: String? = nil,
-        hoverHelp: String? = nil
+        network: String? = nil
     ) -> MenuBarDashboardRenderResult {
         var segments: [MenuBarDashboardSegment] = [
             .init(.cpu, label: "CPU", primary: .init(cpu, samples: ["100%", "—"])),
@@ -436,8 +345,7 @@ struct MenuBarDashboardButtonPresenterTests {
             layout: .compact,
             title: "CPU \(cpu)",
             moduleIDs: [.cpu],
-            tooltip: "CPU \(cpu)",
-            hoverHelp: hoverHelp,
+            accessibilityText: "CPU \(cpu)",
             segments: segments,
             textCandidates: ["CPU \(cpu)"]
         )
