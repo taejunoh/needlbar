@@ -16,6 +16,9 @@ No product code changed. `README.md` went from 735 to about 160 lines and descri
 - **Disclosed.** The README and `docs/privacy.md` now say that `tokscale-core` downloads public price lists
   (LiteLLM on GitHub, OpenRouter) about once an hour, and that the Codex access token is sent to OpenAI for the
   quota request. Both were already true and were missing from the documents.
+- **Picture.** One README picture shows the open dashboard under a menu bar at its real size, in light and dark.
+  It replaces the separate dashboard picture and the enlarged menu bar strips. It is composed from the app's own
+  renders with sample data; the bar, the system icons, the clock and the background are drawn.
 - **Open, not fixed here.** After a failed public-IP lookup `SystemMetricsService` tries again at the next
   one-second refresh, because only successes are cached.
 
