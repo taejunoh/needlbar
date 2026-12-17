@@ -21,7 +21,7 @@
 #
 # Test hook (used only by scripts/tests/install-local-tests.sh):
 #   NEEDLBAR_INSTALL_TEST_ROOT=DIR   installs into DIR/install and takes every system tool
-#                                    (codesign ditto lsregister pluginkit open pgrep kill lsof)
+#                                    (codesign ditto lsregister pluginkit open pgrep kill lsof mv)
 #                                    from DIR/bin, with short waits. A DIR that is, or is inside,
 #                                    /Applications is refused.
 #
@@ -98,20 +98,20 @@ if [[ -n "$TEST_ROOT" ]]; then
   INSTALL_ROOT="$TEST_ROOT/install"
   mkdir -p "$INSTALL_ROOT"
   TOOLS="$TEST_ROOT/bin"
-  for tool in codesign ditto lsregister pluginkit open pgrep kill lsof; do
+  for tool in codesign ditto lsregister pluginkit open pgrep kill lsof mv; do
     [[ -x "$TOOLS/$tool" ]] || fail "test root lacks the fake tool: $TOOLS/$tool"
   done
   CODESIGN="$TOOLS/codesign"; DITTO="$TOOLS/ditto"; LSREGISTER="$TOOLS/lsregister"
-  PLUGINKIT="$TOOLS/pluginkit"; OPEN="$TOOLS/open"; PGREP="$TOOLS/pgrep"; KILL="$TOOLS/kill"; LSOF="$TOOLS/lsof"
+  PLUGINKIT="$TOOLS/pluginkit"; OPEN="$TOOLS/open"; PGREP="$TOOLS/pgrep"; KILL="$TOOLS/kill"; LSOF="$TOOLS/lsof"; MV="$TOOLS/mv"
   STOP_WAIT=2; CONFIRM_WAIT=4; POLL=0.1; PER_SECOND=10
 else
   [[ "$(uname -s)" == Darwin ]] || fail 'this script installs a macOS app and runs only on macOS'
   INSTALL_ROOT="$PRODUCTION_ROOT"
   CODESIGN=/usr/bin/codesign; DITTO=/usr/bin/ditto
   LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-  PLUGINKIT=/usr/bin/pluginkit; OPEN=/usr/bin/open; PGREP=/usr/bin/pgrep; KILL=/bin/kill; LSOF=/usr/sbin/lsof
+  PLUGINKIT=/usr/bin/pluginkit; OPEN=/usr/bin/open; PGREP=/usr/bin/pgrep; KILL=/bin/kill; LSOF=/usr/sbin/lsof; MV=/bin/mv
   STOP_WAIT=20; CONFIRM_WAIT=60; POLL=0.5; PER_SECOND=2
-  for tool in "$CODESIGN" "$DITTO" "$LSREGISTER" "$PLUGINKIT" "$OPEN" "$PGREP" "$KILL" "$LSOF"; do
+  for tool in "$CODESIGN" "$DITTO" "$LSREGISTER" "$PLUGINKIT" "$OPEN" "$PGREP" "$KILL" "$LSOF" "$MV"; do
     [[ -x "$tool" ]] || fail "required tool not found: $tool"
   done
 fi
@@ -268,10 +268,10 @@ compare_cdhash_file() {
 SCRATCH=''        # a temporary folder for an extracted --zip, removed on every exit
 STAGE=''          # the staging folder inside the install root
 BK=''             # this run's backup folder
-STOPPED=0         # the running host was stopped
-OLD_MOVED=0       # the old app was moved into $STAGE/old
-NEW_PLACED=0      # the new app is at $INSTALLED
+STOPPED=0         # set before the first TERM is sent to the host, so a failure reopens the app
+SWAP_STARTED=0    # set before the first mv; the rollback reads the file system, not later flags
 ROLLBACK_FAILED=0
+RECOVERY_PRINTED=0
 SUCCEEDED=0
 FROM_DIST=0
 
@@ -282,46 +282,55 @@ reopen_installed() {
   "$OPEN" "$INSTALLED" >/dev/null 2>&1 || warn "could not open $INSTALLED; open it by hand"
 }
 
+print_recovery() {
+  [[ $RECOVERY_PRINTED -eq 0 ]] || return 0
+  RECOVERY_PRINTED=1
+  printf 'install-local: %s\n' "$1" >&2
+  printf '  old app: %s\n  backup zip: %s\n  restore by hand: stop Needlbar, move the old app to %s, then open it.\n' \
+    "$STAGE/old/$APP_NAME" "${BK:+$BK/Needlbar.app.zip}" "$INSTALLED" >&2
+}
+
+# Puts the old app back. What was moved is read from the file system: a signal can arrive between a
+# mv and the next statement, so no variable set after a mv can be trusted.
+#   $STAGE/old/Needlbar.app exists  -> the old app was moved aside
+#   ... and $INSTALLED exists       -> the new app is in place and goes to $STAGE/rejected first
 rollback() {
-  say 'restoring the previous app'
-  if [[ $NEW_PLACED -eq 1 ]]; then
-    stop_procs "$INSTALLED_HOST_EXE" || warn 'the new host did not stop'
-    stop_procs "$INSTALLED_WIDGET_EXE" || warn 'a new widget process did not stop'
-    mkdir -p "$STAGE/rejected"
-    if mv "$INSTALLED" "$STAGE/rejected/$APP_NAME"; then
-      NEW_PLACED=0
-      "$LSREGISTER" -u "$STAGE/rejected/$APP_NAME" >/dev/null 2>&1 || true
-    else
-      ROLLBACK_FAILED=1
+  if [[ $SWAP_STARTED -eq 1 ]]; then say 'restoring the previous app'; else say 'reopening the app'; fi
+  if [[ $SWAP_STARTED -eq 1 && -n "$STAGE" ]]; then
+    if [[ -d "$STAGE/old/$APP_NAME" && -e "$INSTALLED" ]]; then
+      stop_procs "$INSTALLED_HOST_EXE" || warn 'the new host did not stop'
+      stop_procs "$INSTALLED_WIDGET_EXE" || warn 'a new widget process did not stop'
+      mkdir -p "$STAGE/rejected"
+      if "$MV" "$INSTALLED" "$STAGE/rejected/$APP_NAME"; then
+        "$LSREGISTER" -u "$STAGE/rejected/$APP_NAME" >/dev/null 2>&1 || true
+      else
+        ROLLBACK_FAILED=1
+      fi
     fi
-  fi
-  if [[ $OLD_MOVED -eq 1 && $ROLLBACK_FAILED -eq 0 ]]; then
-    if mv "$STAGE/old/$APP_NAME" "$INSTALLED"; then
-      OLD_MOVED=0
-    else
-      ROLLBACK_FAILED=1
+    if [[ -d "$STAGE/old/$APP_NAME" && $ROLLBACK_FAILED -eq 0 ]]; then
+      "$MV" "$STAGE/old/$APP_NAME" "$INSTALLED" || ROLLBACK_FAILED=1
     fi
   fi
   if [[ $ROLLBACK_FAILED -eq 1 ]]; then
-    printf 'install-local: the old app could not be put back.\n' >&2
-    printf '  old app: %s\n  backup zip: %s\n  restore by hand: stop Needlbar, move the old app to %s, then open it.\n' \
-      "$STAGE/old/$APP_NAME" "${BK:+$BK/Needlbar.app.zip}" "$INSTALLED" >&2
+    print_recovery 'the old app could not be put back.'
     return 0
   fi
   reopen_installed
-  say 'the previous app is back in place and reopened'
+  if [[ $SWAP_STARTED -eq 1 ]]; then say 'the previous app is back in place and reopened'; else say 'the app was reopened'; fi
 }
 
 on_exit() {
   local status=$?
   trap '' INT TERM HUP
   set +e
-  if [[ $SUCCEEDED -ne 1 && ( $STOPPED -eq 1 || $OLD_MOVED -eq 1 || $NEW_PLACED -eq 1 ) ]]; then
+  if [[ $SUCCEEDED -ne 1 && ( $STOPPED -eq 1 || $SWAP_STARTED -eq 1 ) ]]; then
     rollback
   fi
   if [[ -n "$SCRATCH" ]]; then rm -rf -- "$SCRATCH"; fi
   if [[ -n "$STAGE" ]]; then
-    if [[ $ROLLBACK_FAILED -eq 1 ]]; then
+    # Never delete the staging folder while it holds the old app, unless the install succeeded.
+    if [[ $SUCCEEDED -ne 1 && ( $ROLLBACK_FAILED -eq 1 || -e "$STAGE/old/$APP_NAME" ) ]]; then
+      print_recovery 'the old app is still in the staging folder.'
       printf 'install-local: left %s in place for recovery\n' "$STAGE" >&2
     else
       "$LSREGISTER" -u "$STAGE/new/$APP_NAME" >/dev/null 2>&1
@@ -430,17 +439,16 @@ say 'ok: backup written and tested'
 
 if [[ -n "$(pids_of "$INSTALLED_HOST_EXE")" ]]; then
   say 'stopping the host'
+  STOPPED=1   # before the first TERM: a signal or a late exit during the wait must reopen the app
   if ! stop_procs "$INSTALLED_HOST_EXE"; then
     fail "the host did not stop within ${STOP_WAIT}s; the installed app was not changed"
   fi
-  STOPPED=1
 fi
 
 say 'moving the old app aside and putting the new one in place'
-mv "$INSTALLED" "$STAGE/old/$APP_NAME" || fail 'could not move the old app aside'
-OLD_MOVED=1
-mv "$STAGE/new/$APP_NAME" "$INSTALLED" || fail 'could not move the new app into place'
-NEW_PLACED=1
+SWAP_STARTED=1   # before the first mv; the rollback looks at the file system from here on
+"$MV" "$INSTALLED" "$STAGE/old/$APP_NAME" || fail 'could not move the old app aside'
+"$MV" "$STAGE/new/$APP_NAME" "$INSTALLED" || fail 'could not move the new app into place'
 
 "$CODESIGN" --verify --deep --strict "$INSTALLED" >/dev/null 2>&1 || fail "the installed app fails codesign --verify --deep --strict"
 NEW_HOST_CDHASH="$(cdhash_of "$INSTALLED")" || NEW_HOST_CDHASH=''
@@ -502,6 +510,8 @@ confirm_installed || fail "the install could not be confirmed within ${CONFIRM_W
 
 # ---- 8. done ---------------------------------------------------------------------------------
 
+# From here a signal must not undo a confirmed install: ignore them, then record the success.
+trap '' INT TERM HUP
 SUCCEEDED=1
 say "installed: version $CAND_VERSION build $CAND_BUILD at $INSTALLED"
 say "old CDHash: host $OLD_HOST_CDHASH widget $OLD_WIDGET_CDHASH (version $OLD_VERSION build $OLD_BUILD)"

@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Contract tests for scripts/install-local.sh. Every run goes through the script's test hook,
 # NEEDLBAR_INSTALL_TEST_ROOT: the install root is <temp>/install, and codesign, ditto, lsregister,
-# pluginkit, open, pgrep, kill and lsof are fakes in <temp>/bin that log to <temp>/state/calls.log
+# pluginkit, open, pgrep, kill, lsof and mv are fakes in <temp>/bin that log to <temp>/state/calls.log
 # and keep a made-up process table. The script refuses a test root that is /Applications, so a run
 # from here cannot touch the real app, the real Launch Services database or a real process. These
 # tests never start the script without the hook.
@@ -91,6 +91,34 @@ cat > "$T/bin/lsregister" <<'SH'
 #!/usr/bin/env bash
 source "$(dirname "$0")/common.sh"
 log "lsregister $*"
+# int-on-lsregister-u holds N: raise INT in the script on the Nth lsregister -u call.
+if [[ "$1" == -u && -e "$STATE/int-on-lsregister-u" ]]; then
+  count=$(( $(cat "$STATE/lsregister-u-count" 2>/dev/null || echo 0) + 1 ))
+  echo "$count" > "$STATE/lsregister-u-count"
+  [[ "$count" != "$(cat "$STATE/int-on-lsregister-u")" ]] || kill -INT "$PPID"
+fi
+exit 0
+SH
+
+# mv: logs, then moves. int-after-mv holds a glob: after a mv whose source matches it, the flag is
+# removed and INT is raised in the script, which handles it when this command returns. mv-fail-src
+# holds a glob: a mv whose source matches fails without moving anything.
+cat > "$T/bin/mv" <<'SH'
+#!/usr/bin/env bash
+source "$(dirname "$0")/common.sh"
+log "mv $*"
+if [[ -e "$STATE/mv-fail-src" ]]; then
+  pattern="$(cat "$STATE/mv-fail-src")"
+  # shellcheck disable=SC2053
+  if [[ "$1" == $pattern ]]; then echo "mv: fake failure for $1" >&2; exit 1; fi
+fi
+/bin/mv "$@" || exit $?
+if [[ -e "$STATE/int-after-mv" ]]; then
+  pattern="$(cat "$STATE/int-after-mv")"
+  # shellcheck disable=SC2053
+  if [[ "$1" == $pattern ]]; then rm -f "$STATE/int-after-mv"; kill -INT "$PPID"; fi
+fi
+exit 0
 SH
 
 cat > "$T/bin/pluginkit" <<'SH'
@@ -159,6 +187,11 @@ source "$(dirname "$0")/common.sh"
 log "kill $*"
 pid="$2"
 if grep -qx "$pid" "$STATE/unkillable" 2>/dev/null; then exit 0; fi
+if [[ -e "$STATE/slow-stop" ]]; then
+  # the process exits 6 s after it is asked, well after the script's 2 s wait (about 4 s with polling)
+  ( sleep 6; grep -v "^$pid"$'\t' "$STATE/procs" > "$STATE/procs.slow" || true; /bin/mv "$STATE/procs.slow" "$STATE/procs" 2>/dev/null; : > "$STATE/slow-done" ) >/dev/null 2>&1 &
+  exit 0
+fi
 grep -v "^$pid"$'\t' "$STATE/procs" > "$STATE/procs.new" || true
 mv "$STATE/procs.new" "$STATE/procs"
 exit 0
@@ -349,8 +382,11 @@ echo 41001 > "$STATE/unkillable"
 run_script --app "$T/cand/Needlbar.app" --yes
 [[ "$STATUS" -ne 0 ]] || fail 'host that will not stop: the script succeeded'
 assert_out 'the host did not stop' 'host that will not stop'
+assert_out 'the installed app was not changed' 'host that will not stop'
 assert_installed_is old 'host that will not stop'
-! grep -q '^open' "$LOG" || fail 'host that will not stop: something was opened'
+[[ "$(grep -c '^open' "$LOG")" == 1 ]] || fail 'host that will not stop: expected one reopen of the installed app'
+grep -q "^open $T/install/Needlbar.app\$" "$LOG" || fail 'host that will not stop: the installed app was not reopened'
+! grep -q '^mv' "$LOG" || fail 'host that will not stop: an app was moved'
 grep -q "^kill -TERM 41001" "$LOG" || fail 'host that will not stop: the host was never asked to stop'
 ! grep -q '^kill.* 41002' "$LOG" || fail 'host that will not stop: the widget was stopped'
 assert_no_staging 'host that will not stop'
@@ -402,6 +438,85 @@ grep -q "${TAB}$OLD_HOST_EXE${TAB}$OLD_HOST_INODE\$" "$STATE/procs" || fail 'Ctr
 assert_no_staging 'Ctrl-C after the move'
 assert_never_applications 'Ctrl-C after the move'
 
+# ---- 9b. a signal right after the first mv, and right after the second ------------------------
+# The script handles the signal when mv returns, before it could record the move in a variable.
+
+for pattern in "*/install/Needlbar.app" "*/new/Needlbar.app"; do
+  case "$pattern" in
+    */install/*) which='the first mv' ;;
+    *) which='the second mv' ;;
+  esac
+  reset_world
+  printf '%s' "$pattern" > "$STATE/int-after-mv"
+  run_script --app "$T/cand/Needlbar.app" --yes
+  assert_status 130 "INT after $which"
+  [[ ! -e "$STATE/int-after-mv" ]] || fail "INT after $which: the interrupt was never raised"
+  assert_installed_is old "INT after $which"
+  assert_out 'the previous app is back in place and reopened' "INT after $which"
+  grep -q "^open $T/install/Needlbar.app\$" "$LOG" || fail "INT after $which: the installed app was not reopened"
+  grep -q "${TAB}$OLD_HOST_EXE${TAB}$OLD_HOST_INODE\$" "$STATE/procs" || fail "INT after $which: no host process maps the restored executable"
+  [[ -f "$T/install/Needlbar.app/Contents/MacOS/Needlbar" ]] || fail "INT after $which: the installed app is incomplete"
+  assert_no_staging "INT after $which"
+  assert_never_applications "INT after $which"
+done
+
+# ---- 9c. the safety net: a restore that fails keeps the old app and says where it is ---------
+
+reset_world
+printf '%s' "*/install/Needlbar.app" > "$STATE/int-after-mv"
+printf '%s' "*/old/Needlbar.app" > "$STATE/mv-fail-src"
+run_script --app "$T/cand/Needlbar.app" --yes
+[[ "$STATUS" -ne 0 ]] || fail 'failed restore: the script succeeded'
+assert_out 'the old app could not be put back' 'failed restore'
+assert_out 'restore by hand' 'failed restore'
+old_copy="$(find "$T/install" -path '*/old/Needlbar.app/Contents/Resources/marker' | head -n 1)"
+[[ -n "$old_copy" && "$(cat "$old_copy")" == old ]] || fail 'failed restore: the old app was deleted or changed'
+assert_out "$(dirname "$(dirname "$(dirname "$(dirname "$old_copy")")")")" 'failed restore'
+[[ ! -e "$T/install/Needlbar.app" ]] || fail 'failed restore: something is at the installed path'
+
+# ---- 9d. a signal while waiting for the host to stop ------------------------------------------
+
+reset_world
+echo 41001 > "$STATE/unkillable"
+set -m
+env NEEDLBAR_INSTALL_TEST_ROOT="$T" NEEDLBAR_BACKUP_DIR="$T/backups" HOME="$T/home" TMPDIR="$T/tmp" \
+  bash "$SCRIPT" --app "$T/cand/Needlbar.app" --yes >"$OUT" 2>&1 </dev/null &
+script_pid=$!
+set +m
+waited=0
+until grep -q '^kill -TERM 41001' "$LOG" 2>/dev/null; do
+  sleep 0.05
+  waited=$((waited + 1))
+  [[ $waited -lt 400 ]] || { kill -KILL -- "-$script_pid" 2>/dev/null || true; fail 'INT during the stop wait: the host was never asked to stop'; }
+done
+kill -INT -- "-$script_pid" 2>/dev/null || kill -INT "$script_pid"
+set +e
+wait "$script_pid"
+STATUS=$?
+set -e
+assert_status 130 'INT during the stop wait'
+assert_installed_is old 'INT during the stop wait'
+grep -q "^open $T/install/Needlbar.app\$" "$LOG" || fail 'INT during the stop wait: the app was not reopened'
+! grep -q '^mv' "$LOG" || fail 'INT during the stop wait: an app was moved'
+assert_no_staging 'INT during the stop wait'
+
+# ---- 9e. a host that stops just after the timeout is reopened ---------------------------------
+
+reset_world
+: > "$STATE/slow-stop"
+run_script --app "$T/cand/Needlbar.app" --yes
+[[ "$STATUS" -ne 0 ]] || fail 'slow host: the script succeeded'
+assert_out 'the installed app was not changed' 'slow host'
+grep -q "^41001${TAB}" "$STATE/procs" || fail 'slow host: the host had already exited when the script gave up, so the case is not exercised'
+assert_installed_is old 'slow host'
+grep -q "^open $T/install/Needlbar.app\$" "$LOG" || fail 'slow host: the app was not reopened'
+waited=0   # let the fake host finish exiting before the state is reset
+until [[ -e "$STATE/slow-done" ]]; do
+  sleep 0.1
+  waited=$((waited + 1))
+  [[ $waited -lt 200 ]] || fail 'slow host: the fake host never exited'
+done
+
 # ---- 10. success, from an app, with a matching CDHash file ------------------------------------
 
 reset_world
@@ -445,6 +560,19 @@ assert_out 'note: no widget process is running yet' 'success from a ZIP'
 assert_no_staging 'success from a ZIP'
 assert_no_scratch 'success from a ZIP'
 rm -f "$T/cand.zip"
+
+# ---- 11b. a signal after success does not roll back ------------------------------------------
+# The third lsregister -u call is the one the exit handler makes, after the install succeeded.
+
+reset_world
+echo 3 > "$STATE/int-on-lsregister-u"
+run_script --app "$T/cand/Needlbar.app" --yes
+assert_status 0 'INT after success'
+[[ "$(cat "$STATE/lsregister-u-count")" -ge 3 ]] || fail 'INT after success: the interrupt point was never reached'
+assert_installed_is new 'INT after success'
+! grep -q 'restoring the previous app' "$OUT" || fail 'INT after success: the script rolled back'
+assert_out 'old CDHash' 'INT after success'
+assert_no_staging 'INT after success'
 
 # ---- 12. a candidate from dist/ gets the clean-dist reminder, and dist/ is left alone ---------
 

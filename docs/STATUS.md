@@ -1,6 +1,6 @@
 # Needlbar Development Status
 
-## 2026-12-17 Steering documents trimmed, local install script (branch `claude/handoff-and-install`, not pushed)
+## 2026-12-17 Steering documents trimmed, local install script (branch `claude/handoff-and-install`)
 
 No product code changed.
 
@@ -32,7 +32,8 @@ No product code changed.
   backs up the installed app and tests the ZIP, stops the host by PID, swaps the apps, registers the new
   one, stops the old widget process by PID, opens the app and waits up to 60 s for the host and widget to
   map the installed inodes and for one plug-in. A failure after the swap, or Ctrl-C, restores and reopens
-  the old app. Backups go to `needlbar-runtime/backups/` beside the primary checkout, or
+  the old app; what was moved is read from the file system, not from flags, and the staging folder is never
+  deleted while it holds the old app unless the install succeeded. A signal after success is ignored. Backups go to `needlbar-runtime/backups/` beside the primary checkout, or
   `NEEDLBAR_BACKUP_DIR`. `scripts/tests/install-local-tests.sh` (`make install-local-test`, part of
   `make test`) runs it through the hook `NEEDLBAR_INSTALL_TEST_ROOT` with fake system tools and an install
   root in a temp folder; the script refuses a hook root that is or is inside `/Applications`. The script
