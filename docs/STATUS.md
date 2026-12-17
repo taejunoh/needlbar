@@ -1,5 +1,24 @@
 # Needlbar Development Status
 
+## 2026-12-17 README shortened, details moved to docs (branch `claude/shorter-readme`)
+
+No product code changed. `README.md` went from 735 to about 160 lines and describes only the current release.
+
+- **Moved.** Feature behaviour is in the new `docs/features.md`, rewritten for the current release. The full
+  Anthropic terms text is in `docs/anthropic-terms.md`, unchanged; the README keeps a short version under the
+  same heading. The maintainer acceptance procedure is in `docs/native-acceptance.md`, with example paths in
+  place of local ones. The status-line source and the billing feasibility harness are in
+  `docs/providers/claude.md`.
+- **Removed.** The "New in" sections and the per-version sections. `docs/releases/` holds v0.3.4 and later;
+  GitHub Releases and this file hold the earlier ones. A release no longer adds a "New in" section to the README.
+- **Corrected.** The provider table said Claude quota uses existing provider authentication and named only
+  three providers. It now says `/usage` through the installed Claude Code, and includes Gemini.
+- **Disclosed.** The README and `docs/privacy.md` now say that `tokscale-core` downloads public price lists
+  (LiteLLM on GitHub, OpenRouter) about once an hour, and that the Codex access token is sent to OpenAI for the
+  quota request. Both were already true and were missing from the documents.
+- **Open, not fixed here.** After a failed public-IP lookup `SystemMetricsService` tries again at the next
+  one-second refresh, because only successes are cached.
+
 ## 2026-12-17 Release contract trimmed to a data file, a checker and an opt-in hook
 
 No product code changed. The release metadata contract in `scripts/tests/notarize-app-tests.sh` (4,241 of its

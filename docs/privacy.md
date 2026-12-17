@@ -13,7 +13,8 @@ only timestamps and numeric readings, never IP addresses. There is no system
 history database or history export.
 
 - There is no Needlbar backend, account, hosted sync service, or telemetry.
-- Needlbar does not upload token history, prompts, assistant responses, source code, file paths, account identifiers, or provider credentials.
+- Needlbar does not upload token history, prompts, assistant responses, source code, or file paths.
+  The only credential it sends is the Codex access token already saved on this Mac, to OpenAI, for the Codex quota request.
 - It does not display prompt/response text or source-code content. The local usage engine reads known provider sources only to derive token metadata and cost information.
 - Codex quota requests go directly to the provider. Since v0.3.15, Claude quota comes from `/usage` run by the user's installed `claude`, and Needlbar makes no Claude request itself. Needlbar does not proxy or relay these requests.
 - Codex browser sign-in is explicit. Its button launches the installed provider CLI, which owns
@@ -135,7 +136,7 @@ Usage and quota have separate network behavior:
   or credential file. v0.3.14 and earlier called the Anthropic usage endpoint with the token they read from
   Claude Code's Keychain item or credentials file.
   Needlbar does not bundle or modify Claude Code and has no Claude sign-in; how this relates to
-  Anthropic's terms is described in the README section "Claude Code and Anthropic's terms".
+  Anthropic's terms is described in [Claude Code and Anthropic's terms](anthropic-terms.md).
 - Codex quota tries the provider usage API first and can use the installed Codex CLI app-server RPC fallback when the API credential route is unavailable.
 - Cursor makes no authentication, usage-export, or personal-quota request. Clicking
   `Open Cursor Spending` (`Open Grok Spending` since the rename of 2026-12-03) hands only `https://cursor.com/dashboard/spending` to the macOS
@@ -144,6 +145,12 @@ Usage and quota have separate network behavior:
   user enables it. The response is bounded to an IPv4/IPv6 address, cached in memory for
   at least five minutes, and discarded on failure or shutdown; it is not a provider or
   analytics request.
+- To estimate cost, the usage engine (`tokscale-core`) downloads public model price lists from
+  `raw.githubusercontent.com` (the LiteLLM project's list) and `openrouter.ai`, including
+  OpenRouter's per-model price pages. It does this about once an hour while Needlbar runs and keeps
+  the lists in its cache folder, normally `~/.config/tokscale/cache`. The requests name public models
+  from the price lists and contain no usage, account or device data beyond what any web request shows.
+  Without a connection the saved lists are used.
 
 Requests are bounded and errors are redacted. Needlbar does not log authorization headers,
 cookies, response bodies, prompt text, response text, command output, or source code. A failed request leaves the previous valid snapshot available where the
@@ -167,8 +174,9 @@ open it is transient UI state and does not mutate usage or quota snapshots.
 
 ## What may leave the machine
 
-Only the minimum normalized data needed for Codex quota requests leaves the machine, and those
-requests go directly to the provider. Since v0.3.15, Needlbar sends
+Only the data needed for Codex quota requests leaves the machine: the saved Codex access token, sent
+directly to OpenAI. Price-list downloads, and the public-IP lookup
+when it is on, are plain web requests that carry no usage data. Since v0.3.15, Needlbar sends
 nothing for Claude quota; the installed `claude` does its own work when Needlbar runs `/usage`. Opening Cursor Spending navigates the
 user's browser to Cursor's provider-owned page; Needlbar sends no Cursor credential, local
 usage cache, or private endpoint request. Needlbar has no destination to receive telemetry or
