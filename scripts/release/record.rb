@@ -38,6 +38,7 @@ end
 
 record = {}
 fields.each { |name, (key, _, _)| record[name] = values[key] if values[key] && !values[key].empty? }
+skipped = fields.reject { |name, (_, _, required)| required || record.key?(name) }.values.map(&:first)
 data = begin
   JSON.parse(File.read(data_path, encoding: 'UTF-8'))
 rescue JSON::ParserError => e
@@ -50,11 +51,21 @@ latest = releases.last
 if latest
   order = ReleaseContract.ver(record['version']) <=> ReleaseContract.ver(latest['version'])
   abort "record: VERSION #{record['version']} is not newer than v#{latest['version']}" if order == -1
-  releases.pop if order.zero?
+  if order.zero?
+    # A rerun may correct values, but G (a tag is never moved) and the release itself stay.
+    %w[commit release_id].each do |name|
+      abort "record: v#{record['version']} is already recorded with a different #{fields[name][0]}; a rerun keeps it" unless latest[name] == record[name]
+    end
+    releases.pop
+  end
 end
 releases = (releases + [record]).last(2)
 problems = ReleaseContract.data_errors(releases)
 abort(problems.map { |problem| "record: #{problem}" }.join("\n")) unless problems.empty?
 
-File.write(data_path, JSON.pretty_generate('schema' => 1, 'releases' => releases) + "\n")
+# Write beside the file and rename, so an interrupted run cannot leave half a data file.
+temporary = "#{data_path}.tmp#{Process.pid}"
+File.write(temporary, JSON.pretty_generate('schema' => 1, 'releases' => releases) + "\n")
+File.rename(temporary, data_path)
 puts "record: wrote v#{record['version']} build #{record['build']} to #{data_path}"
+puts "record: left out #{skipped.join(', ')} (no value in #{env_path})" unless skipped.empty?

@@ -25,6 +25,12 @@ jobs:
         with:
           submodules: recursive
 
+      # A tag push cannot be undone, so the release contract (tag matches the plist, README, STATUS and data
+      # agree) is checked before the long steps. The ref comes from the environment, not from the script text.
+      - name: Check the release contract for this tag
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        run: ruby scripts/release/release-contract.rb --tag "$GITHUB_REF_NAME"
+
       - name: Install Rust if needed
         shell: bash
         run: |

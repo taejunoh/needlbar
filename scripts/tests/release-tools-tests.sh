@@ -185,17 +185,24 @@ sed 's/^BUILD=.*/BUILD=0/' "$temp_root/r1.env" > "$temp_root/r1-build.env"
 expect_fail 'record malformed build' 'build is malformed' ruby "$TOOLS/record.rb" "$temp_root/r1-build.env" "$data"
 [[ "$(record_versions "$data")" == '' ]] || fail 'record.rb wrote the data file although it refused'
 
-ruby "$TOOLS/record.rb" "$temp_root/r1.env" "$data" >/dev/null
+output="$(ruby "$TOOLS/record.rb" "$temp_root/r1.env" "$data")"
+grep -F 'left out TAG_OBJECT, CI_RUN, TAGLESS_ZIP_SHA, CDHASH_HOST, CDHASH_WIDGET' <<<"$output" >/dev/null ||
+  fail "record.rb did not name the optional keys it left out: $output"
 write_evidence "$temp_root/r2.env" 2 1.2.10 30
 ruby "$TOOLS/record.rb" "$temp_root/r2.env" "$data" >/dev/null
 [[ "$(record_versions "$data")" == '1.2.9 1.2.10' ]] || fail "record.rb did not append: $(record_versions "$data")"
 [[ "$(tail -c 2 "$data" | od -An -c | tr -d ' ')" == '}\n' ]] || fail 'record.rb did not end the file with a newline'
 grep -Fx '      "version": "1.2.10",' "$data" >/dev/null || fail 'record.rb did not write 2-space JSON'
 expect_fail 'record lower version' 'VERSION 1.2.9 is not newer than v1.2.10' ruby "$TOOLS/record.rb" "$temp_root/r1.env" "$data"
+sed 's/^G=.*/G=0123456789012345678901234567890123456789/' "$temp_root/r2.env" > "$temp_root/r2-g.env"
+expect_fail 'record rerun with another G' 'different G' ruby "$TOOLS/record.rb" "$temp_root/r2-g.env" "$data"
+sed 's/^RELEASE_ID=.*/RELEASE_ID=1/' "$temp_root/r2.env" > "$temp_root/r2-id.env"
+expect_fail 'record rerun with another release' 'different RELEASE_ID' ruby "$TOOLS/record.rb" "$temp_root/r2-id.env" "$data"
 sed 's/^ZIP_BYTES=.*/ZIP_BYTES=777/' "$temp_root/r2.env" > "$temp_root/r2-again.env"
 ruby "$TOOLS/record.rb" "$temp_root/r2-again.env" "$data" >/dev/null
 [[ "$(record_versions "$data")" == '1.2.9 1.2.10' ]] || fail "record.rb rerun did not replace: $(record_versions "$data")"
 grep -Fx '      "zip_bytes": "777",' "$data" >/dev/null || fail 'record.rb rerun did not write the new value'
+! compgen -G "$temp_root/data.json.tmp*" >/dev/null || fail 'record.rb left a temporary file beside the data file'
 write_evidence "$temp_root/r3.env" 3 1.2.11 31
 ruby "$TOOLS/record.rb" "$temp_root/r3.env" "$data" >/dev/null
 [[ "$(record_versions "$data")" == '1.2.10 1.2.11' ]] || fail "record.rb kept more than the newest two: $(record_versions "$data")"

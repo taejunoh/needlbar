@@ -573,6 +573,11 @@ end
 
 validate_steps = sequence(validate['steps'], 'validate steps').map { |step| mapping(step, 'validate step') }
 publish_steps = sequence(publish['steps'], 'publish steps').map { |step| mapping(step, 'publish step') }
+contract_steps = validate_steps.select { |step| step['run'].to_s.include?('release-contract.rb') }
+assert_contract(contract_steps.length == 1, 'validate must run the release contract exactly once')
+assert_contract(contract_steps.first['run'] == 'ruby scripts/release/release-contract.rb --tag "$GITHUB_REF_NAME"', 'release contract step must read the tag from GITHUB_REF_NAME')
+assert_contract(contract_steps.first['if'] == "github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')", 'release contract step must run only for tag pushes')
+assert_contract(validate_steps.index(contract_steps.first) == 1 && validate_steps[0]['uses'].to_s.start_with?('actions/checkout@'), 'release contract step must follow the checkout')
 publish_checkouts = publish_steps.select { |step| step['uses'].to_s.start_with?('actions/checkout@') }
 assert_contract(publish_checkouts.length == 1, 'publish must contain exactly one actions/checkout step')
 publish_checkout = publish_checkouts.first
@@ -798,6 +803,36 @@ RUBY
   [[ "$decoy_status" -ne 0 ]] || fail 'missing-body-path decoy was accepted'
   [[ "$decoy_output" == *'release action body_path is wrong'* ]] ||
     fail 'missing-body-path decoy failed for an unexpected reason'
+
+  # The release contract step must exist, run only for tags, and read the ref from the environment.
+  for variant in missing interpolated untagged late; do
+    ruby - "$valid_workflow" "$temp_root/release-contract-$variant.yml" "$variant" <<'RUBY'
+source, destination, variant = ARGV
+document = File.read(source)
+step = /      # A tag push cannot be undone.*?--tag "\$GITHUB_REF_NAME"\n\n/m
+abort 'fixture setup: contract step was not found' unless document =~ step
+text = document[step]
+document = case variant
+           when 'missing' then document.sub(step, '')
+           when 'interpolated' then document.sub(step, text.sub('"$GITHUB_REF_NAME"', '"${{ github.ref_name }}"'))
+           when 'untagged' then document.sub(step, text.sub(/        if: .*\n/, ''))
+           else document.sub(step, '').sub("      - name: Package arm64 app\n", "#{text}      - name: Package arm64 app\n")
+           end
+File.write(destination, document)
+RUBY
+    set +e
+    decoy_output="$(release_workflow_contract_is_valid "$temp_root/release-contract-$variant.yml" "$ci_workflow" 2>&1)"
+    decoy_status=$?
+    set -e
+    [[ "$decoy_status" -ne 0 ]] || fail "release-contract-step decoy ($variant) was accepted"
+    case "$variant" in
+      missing) want='exactly once' ;;
+      interpolated) want='read the tag from GITHUB_REF_NAME' ;;
+      untagged) want='only for tag pushes' ;;
+      *) want='follow the checkout' ;;
+    esac
+    [[ "$decoy_output" == *"$want"* ]] || fail "release-contract-step decoy ($variant) failed for an unexpected reason: $decoy_output"
+  done
 
   ruby - "$valid_workflow" "$decoy_generated_notes" <<'RUBY'
 source, destination = ARGV

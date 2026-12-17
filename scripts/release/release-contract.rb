@@ -35,11 +35,13 @@ module ReleaseContract
   # Two releases must never share these; a copied record is the usual mistake.
   DISTINCT = %w[commit tagless_run tagged_run release_id published_at zip_asset_id sha_asset_id
                 zip_sha256 sidecar_sha256 cask_commit].freeze
-  # Each names the version it is about; a stale one is a stale README.
-  CLAIMS = [/Download Needlbar v(#{V})/i, /Needlbar v(#{V}) is publicly available/i,
-            /install the public v(#{V})/i, /public v(#{V}) ZIP/i, /from the v(#{V}) GitHub Release/i,
-            /distribution is v(#{V})/i].freeze
-  PREPARATION = /not yet released|prepared for (?:the next|public) release|describes the next release|prepared v#{V}|v#{V} (?:is )?prepared/i
+  # Each names the version it is about; a stale one is a stale README. The v and Markdown emphasis
+  # or backticks around the version are optional, so `1.2.1` and **v1.2.1** are still caught.
+  VP = "[*_`]*v?(#{V})[*_`]*".freeze
+  CLAIMS = [/Download Needlbar #{VP}/i, /Needlbar #{VP} is publicly available/i, /install the public #{VP}/i,
+            /public #{VP} ZIP/i, /from the #{VP} GitHub Release/i, /distribution is #{VP}/i].freeze
+  PREPARATION = /not yet released|prepared for (?:the next|public) release|describes the next release|prepared v?#{V}|v?#{V} (?:is )?prepared/i
+  NEGATION = /\b(?:never|not|no|cannot|can't|without|doesn't|don't|won't|isn't)\b/i
   # Promises the README must keep making, and overclaims it and the notes must never make.
   REQUIRED = {
     'the Cursor privacy boundary' => /does not use Cursor credentials/i,
@@ -50,9 +52,18 @@ module ReleaseContract
     'the native macOS 14 acceptance caveat' => /native[^.]{0,80}macOS 14[^.]{0,120}acceptance[^.]{0,40}(?:pending|require|unverified)/i
   }.freeze
   FORBIDDEN = {
-    'Claude authentication recovery' => /Claude.{0,80}(?:auth(?:entication)? recovery|reauthentication|automatic(?:ally)? renew)|automatically renews? Claude auth/i,
+    'Claude authentication recovery' => /Claude.{0,80}(?:auth(?:entication)? recovery|reauthentication|automatic(?:ally)? renew)|automatic(?:ally)? renews? Claude auth/i,
     'native macOS 14 acceptance passed' => /macOS 14[^.\n]{0,60}acceptance (?:passed|is complete)/i
   }.freeze
+
+  # Values that can be swapped must sit with their own label in one sentence: [field, label, may lack any label].
+  TIES = [[['tagged_run', /\btagged\b/i], ['tagless_run', /\btagless\b/i]],
+          [['zip_sha256', /\bZIP\b/i], ['sidecar_sha256', /\b(?:sidecar|checksum)\b/i]],
+          [['zip_sha256', /\bpublic\b/i, true], ['tagless_zip_sha256', /\btagless\b/i]],
+          [['zip_asset_id', /\bZIP\b/i], ['sha_asset_id', /\b(?:sidecar|checksum)\b/i]],
+          [['zip_bytes', /\bZIP\b/i], ['sidecar_bytes', /\b(?:sidecar|checksum)\b/i]],
+          [['host_cdhash', /\bhost\b/i], ['widget_cdhash', /\bwidget\b/i]],
+          [['commit', /\bG\b/i], ['tag_object', /\btag object\b/i]]].freeze
 
   class Stop < StandardError; end
 
@@ -89,13 +100,20 @@ module ReleaseContract
   def self.read(root, path)
     file = File.join(root, path)
     raise Stop, "missing file: #{path}" unless File.file?(file)
-    File.read(file, encoding: 'UTF-8').scrub
+    File.read(file, encoding: 'UTF-8').scrub.gsub(/\r\n?/, "\n")
+  end
+
+  # Sentences and list items, whitespace collapsed; a negation or a label must sit in the same one.
+  def self.sentences(text)
+    text.split(/(?<=[.!?])\s+|\n\s*\n|\n[ \t]*(?:[-*+]|\d+\.|#+)[ \t]/).map { |s| s.gsub(/\s+/, ' ') }
   end
 
   def self.plist(root, path)
-    text = read(root, path)
+    text = read(root, path).gsub(/<!--.*?(?:-->|\z)/m, '')
     %w[CFBundleShortVersionString CFBundleVersion].map do |key|
-      text[%r{<key>#{key}</key>\s*<string>([^<]*)</string>}, 1] || raise(Stop, "#{path} has no #{key}")
+      found = text.scan(%r{<key>#{key}</key>\s*<string>([^<]*)</string>}).flatten
+      raise Stop, "#{path} has #{found.size} values for #{key}" unless found.size == 1
+      found[0]
     end
   end
 
@@ -122,8 +140,32 @@ module ReleaseContract
       count = heads.count(v)
       (errors << "STATUS has #{count.zero? ? 'no' : count} public record section#{'s' if count > 1} for v#{v}"; next) unless count == 1
       section = status[/^## \d{4}-\d\d-\d\d v#{Regexp.escape(v)} public artifact verified[ \t]*\n(.*?)(?=^## |\z)/m, 1]
-      status_tokens(r).each do |k, re|
+      tokens = status_tokens(r)
+      tokens.each do |k, re|
         errors << "STATUS record for v#{v} does not contain #{k}#{r[k] ? " #{r[k]}" : ''}" unless section =~ re
+      end
+      errors.concat(tie_errors(section, r, tokens))
+    end
+    errors
+  end
+
+  # The nearest label before a value, in its own sentence, must be its own and not its twin's.
+  def self.tie_errors(section, r, tokens)
+    errors = []
+    TIES.each do |pair|
+      pair.each_with_index do |(field, label, lenient), i|
+        next unless r[field] && section =~ tokens[field]
+        twin = pair[1 - i][1]
+        tied = sentences(section).any? do |sentence|
+          starts = []
+          sentence.scan(tokens[field]) { starts << $~.begin(0) }
+          starts.any? do |at|
+            mine = sentence[0, at].rindex(label)
+            other = sentence[0, at].rindex(twin)
+            mine ? (other.nil? || mine > other) : (lenient && other.nil?)
+          end
+        end
+        errors << "STATUS record for v#{r['version']} does not tie #{field} to its label (#{label.source.gsub('\\b', '')})" unless tied
       end
     end
     errors
@@ -151,7 +193,7 @@ module ReleaseContract
       errors << "tag #{tag} does not match the plist version #{sv}" unless tag == "v#{sv}"
       errors << "v#{sv} already has a public record; a tag is never moved or reused" unless state == 'prepared'
     end
-    bodies = read(root, '.github/workflows/release.yml').scan(/^\s*body_path:\s*(\S+)\s*$/).flatten
+    bodies = read(root, '.github/workflows/release.yml').scan(/^[ \t]*body_path:[ \t]*["']?([^\s#"']+)["']?[ \t]*(?:#.*)?$/).flatten
     notes = "docs/releases/v#{sv}.md"
     errors << "release.yml body_path is #{bodies.empty? ? 'missing' : bodies.join(', ')}; expected #{notes}" unless bodies == [notes]
     notes_text = File.file?(File.join(root, notes)) ? read(root, notes) : nil
@@ -166,6 +208,7 @@ module ReleaseContract
   def self.readme_errors(readme, records, state, notes, notes_text)
     errors = []
     pv = records.last['version']
+    readme = readme.gsub(/<!--.*?(?:-->|\z)/m, '') # a link or promise in a hidden comment (even an unclosed one) does not count
     flat = readme.gsub(/\s+/, ' ')
     linked = readme.scan(%r{releases/download/v(#{V})/}).flatten.uniq.sort_by { |v| ver(v) }
     if linked.empty? then errors << 'README has no versioned download link'
@@ -180,10 +223,13 @@ module ReleaseContract
       errors << "README has no download link for #{asset} at v#{pv}" unless readme =~ /#{Regexp.escape(url)}(?![.\w])/
     end
     CLAIMS.each { |re| flat.scan(re) { errors << "README says #{$~[0].inspect}; the public release is v#{pv}" unless $~[1] == pv } }
+    errors << "README does not say that Needlbar v#{pv} is publicly available" unless flat.scan(CLAIMS[1]).flatten.include?(pv)
     errors << "README has preparation wording (#{$~[0].inspect}) although v#{pv} is public" if state == 'settled' && flat =~ PREPARATION
     REQUIRED.each { |name, re| errors << "README no longer has #{name} (#{re.source})" unless flat =~ re }
-    { 'README' => flat, notes => notes_text.to_s.gsub(/\s+/, ' ') }.each do |where, text|
-      FORBIDDEN.each { |name, re| (m = text.match(re)) && errors << "#{where} claims #{name}: #{m[0].inspect}" }
+    { 'README' => readme, notes => notes_text.to_s }.each do |where, text|
+      sentences(text).reject { |sentence| sentence =~ NEGATION }.each do |sentence|
+        FORBIDDEN.each { |name, re| (m = sentence.match(re)) && errors << "#{where} claims #{name}: #{m[0].inspect}" }
+      end
     end
     errors
   end

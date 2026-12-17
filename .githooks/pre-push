@@ -2,6 +2,8 @@
 # Runs the release contract on pushed commits that change what it reads, so a stale README, STATUS or
 # data file fails in under a second instead of after a CI run. It reads the pushed commit, never the
 # working tree, so a parallel session switching the branch of a shared checkout cannot change the result.
+# A v* tag push cannot be undone, so it is always checked, and a check that cannot run fails it. A branch
+# push only gets a note then (CI runs the contract anyway).
 # Opt in with `make hooks`. Skip once with `git push --no-verify` or NEEDLBAR_SKIP_RELEASE_CONTRACT=1.
 remote="$1"
 [ -z "${NEEDLBAR_SKIP_RELEASE_CONTRACT:-}" ] || exit 0
@@ -10,38 +12,50 @@ data=docs/releases/public-releases.json
 paths="README.md docs/STATUS.md docs/releases Resources/Info.plist WidgetExtension/NeedlbarWidgetExtension-Info.plist .github/workflows/release.yml $checker"
 ruby=
 for candidate in "${NEEDLBAR_RUBY:-}" "$(command -v ruby 2>/dev/null)" /opt/homebrew/opt/ruby/bin/ruby /usr/local/opt/ruby/bin/ruby /usr/bin/ruby; do
-  if [ -n "$candidate" ] && [ -x "$candidate" ]; then ruby="$candidate"; break; fi
+  if [ -n "$candidate" ] && [ -x "$candidate" ] && "$candidate" -e 1 >/dev/null 2>&1; then ruby="$candidate"; break; fi
 done
-if [ -z "$ruby" ]; then echo 'pre-push: no ruby found; release contract not run (CI still runs it)' >&2; exit 0; fi
 tmp=
 trap '[ -z "$tmp" ] || rm -rf "$tmp"' EXIT
 status=0
+tag=
+# cannot REF REASON [loud]: the check cannot run. A tag push fails; a branch push gets a note when loud.
+cannot() {
+  if [ -n "$tag" ]; then
+    echo "pre-push: cannot check $1: $2. A tag push cannot be undone; fix this, or skip once with git push --no-verify." >&2
+    status=1
+  elif [ -n "${3:-}" ]; then
+    echo "pre-push: $2; release contract not run for $1 (CI still runs it)" >&2
+  fi
+}
 # shellcheck disable=SC2034 # git sends the local ref name too; only the shas and the remote ref matter
 while read -r local_ref local_sha remote_ref remote_sha; do
   case "$local_sha" in *[!0]*) ;; *) continue ;; esac                         # a deleted ref
-  commit=$(git rev-parse --verify --quiet "$local_sha^{commit}") || continue   # not a commit
-  # A branch from before the contract has nothing to check.
-  { git cat-file -e "$commit:$checker" && git cat-file -e "$commit:$data"; } 2>/dev/null || continue
   tag=
   case "$remote_ref" in
-    refs/tags/v[0-9]*) tag="${remote_ref#refs/tags/}" ;; # a tag push cannot be undone: always check
+    refs/tags/v*) tag="${remote_ref#refs/tags/}" ;;
     refs/tags/*) continue ;;
-    *)
-      base=
-      case "$remote_sha" in
-        *[!0]*) git cat-file -e "$remote_sha^{commit}" 2>/dev/null && base="$remote_sha" ;;
-      esac
-      # A new branch has no remote tip; compare with the remote default branch instead.
-      [ -n "$base" ] || base=$(git merge-base "$commit" "refs/remotes/$remote/HEAD" 2>/dev/null) ||
-        base=$(git merge-base "$commit" "refs/remotes/$remote/main" 2>/dev/null) || base=
-      # shellcheck disable=SC2086
-      if [ -n "$base" ] && git diff --quiet "$base" "$commit" -- $paths; then continue; fi
-      ;;
   esac
-  tmp=$(mktemp -d "${TMPDIR:-/tmp}/needlbar-pre-push.XXXXXX") || exit 0
+  commit=$(git rev-parse --verify --quiet "$local_sha^{commit}") || { cannot "$remote_ref" "$local_sha is not a commit"; continue; }
+  # A branch from before the contract has nothing to check.
+  { git cat-file -e "$commit:$checker" && git cat-file -e "$commit:$data"; } 2>/dev/null ||
+    { cannot "$remote_ref" "$commit has no release contract"; continue; }
+  if [ -z "$tag" ]; then
+    base=
+    case "$remote_sha" in
+      *[!0]*) git cat-file -e "$remote_sha^{commit}" 2>/dev/null && base="$remote_sha" ;;
+    esac
+    # A new branch has no remote tip; compare with the remote default branch instead.
+    [ -n "$base" ] || base=$(git merge-base "$commit" "refs/remotes/$remote/HEAD" 2>/dev/null) ||
+      base=$(git merge-base "$commit" "refs/remotes/$remote/main" 2>/dev/null) || base=
+    # shellcheck disable=SC2086
+    if [ -n "$base" ] && git diff --quiet "$base" "$commit" -- $paths; then continue; fi
+  fi
+  [ -n "$ruby" ] || { cannot "$remote_ref" 'no working ruby found' loud; continue; }
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/needlbar-pre-push.XXXXXX") || { tmp=; cannot "$remote_ref" 'could not make a temporary directory' loud; continue; }
   # shellcheck disable=SC2086
   if ! git archive "$commit" -o "$tmp/src.tar" -- $paths || ! tar -x -C "$tmp" -f "$tmp/src.tar"; then
-    echo "pre-push: could not read $commit; release contract not run" >&2; rm -rf "$tmp"; tmp=; continue
+    cannot "$remote_ref" "could not read $commit" loud
+    rm -rf "$tmp"; tmp=; continue
   fi
   if ! "$ruby" "$tmp/$checker" --root "$tmp" ${tag:+--tag "$tag"} >&2; then
     echo "pre-push: release contract failed for $remote_ref ($(git rev-parse --short "$commit")). Fix it, or skip once with git push --no-verify." >&2
