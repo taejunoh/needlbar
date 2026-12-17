@@ -58,8 +58,8 @@ for later. The competitor checkpoint behind it is
 - The public release is v0.3.18, build 21, for macOS 14+ on Apple Silicon,
   published 2026-12-17. Its release and distribution checks are evidence
   recorded in `docs/STATUS.md`; they do not establish what is installed or
-  running later. `/Applications` still holds the local build of `78c35f2`
-  (0.3.17 build 20), not the public v0.3.18. The Homebrew Cask
+  running later. The public v0.3.18 build was installed to `/Applications` on 2026-12-16 US Eastern
+  (see STATUS). The Homebrew Cask
   (`taejunoh/homebrew-tap` commit `90e612e`) points at v0.3.18. To release again, follow
   `docs/RELEASING.md`.
 - Treat prior local runtime receipts in STATUS as private machine history.

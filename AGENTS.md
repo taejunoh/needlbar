@@ -30,6 +30,7 @@ Changing the app icon, menu-bar glyph or brand colours: read `docs/brand.md`, th
 - Do not add presentation logic to `needlbar-bridge`.
 - Do not change the pinned `tokscale-core` revision without the fixture cross-check required by the design.
 - Prefer focused commits and avoid unrelated refactors.
+- Tests and probes stay off the user's desktop: never order a window, activate an app, start a drag or post events; test a drop with a fake `NSDraggingInfo`, inject `WindowPresentation.Show`, and leave real clicks and drags to the maintainer's hand checks. `make swift-test` fails when a test puts a window on screen; a program you write yourself is not covered by it.
 - After any `make package` or `make smoke`, run `make clean-dist` (or use `make verify-local`, which does both). It unregisters `dist/Needlbar.app` and deletes `dist/`; a leftover copy shares the installed app's IDs and took over the widget registration on 2026-11-18 and 2026-11-24.
 - Update `docs/STATUS.md` whenever a task is completed, a blocker changes, or the next continuation point moves.
 

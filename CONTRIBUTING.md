@@ -11,7 +11,7 @@ git submodule update --init --recursive
 source "$HOME/.cargo/env"  # when Rust was installed with rustup
 ```
 
-The `vendor/tokscale-core` submodule must remain at commit `53f9eefffd3278fd430076531548f7b1f5861f9a`. Do not update that revision without the fixture cross-check required by the approved design.
+The `vendor/tokscale-core` submodule must remain at the commit this repository pins; read it with `git submodule status vendor/tokscale-core`. Do not update that revision without the fixture cross-check required by the approved design.
 
 The supported baseline is macOS 14 or later on Apple Silicon (`arm64`) with Swift 6 and Rust 2021. CI selects Xcode 16.2 for the Swift toolchain.
 
@@ -26,7 +26,7 @@ swift build -c release
 git diff --check
 ```
 
-`make test` initializes the Rust build and runs the workspace and Swift tests. Fixture tests must use synthetic data; never add reusable provider credentials or private user content.
+`make test` initializes the Rust build and runs the workspace and Swift tests. `make swift-test` also fails when a test puts a window on screen (see `AGENTS.md`). Fixture tests must use synthetic data; never add reusable provider credentials or private user content.
 
 ## Implementation rules
 

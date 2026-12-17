@@ -1,5 +1,32 @@
 # Needlbar Development Status
 
+## 2026-12-16 Retro guards: window check in `make swift-test`, early Swift compile job
+
+Two checks that earlier runs showed were missing, and a few documentation lines. No product code changed.
+
+- **Window check.** `make swift-test` now runs `swift test` through `scripts/tests/run-swift-tests.sh`. It compiles
+  `scripts/tests/window-watch.swift` once into a temporary directory, runs the tests as a child and watches that
+  child's process tree: every 50 ms it reads the window list and reports any on-screen window the tree owns (owner, size,
+  layer, time). It reads only; windows of other processes are never printed or stored. The target fails with a message
+  that names the windows and points to AGENTS.md; a test failure's own status wins. Opt-in fixtures
+  (`NEEDLBAR_SETTINGS_NATIVE_REVIEW`, `NEEDLBAR_ANALYTICS_FIXTURE_CAPTURE_DIRECTORY`) skip it, and a session whose window
+  list cannot be read says so on stderr and continues. It can miss a window shown for less than one poll. A slower look
+  (250 ms) also fails on a tree-owned window at the status window level (25), which does not show in the on-screen list;
+  that was checked only on made-up lists and on earlier logs where every unordered render window sat at level 0, not
+  against a real status item.
+- **Contract tests.** `scripts/tests/window-watch-tests.sh` (`make window-watch-test`, part of `make test`) covers the
+  classification on made-up lists, exit codes, the message, the opt-in skip, a test failure winning, SIGINT and SIGTERM
+  leaving no process behind, all with stubs in place of `swift test`. Its one end-to-end proof, with a real tiny window,
+  runs only when `CI=true` and is skipped locally.
+- **CI.** A second job, `swift-compile`, runs beside `test` on macos-15 with Xcode 16.2: the bridge with
+  `bridge-test-runtime`, then `swift build --build-tests`, 20 minute timeout. Three of the last eleven CI failures were
+  compile errors that only the pinned Swift 6.0.3 reports, found after about 8 minutes of Rust steps. The release
+  workflow contract in `scripts/tests/notarize-app-tests.sh` now pins both CI jobs.
+- **Documentation.** AGENTS.md (tests stay off the desktop), `docs/RELEASING.md` step 0 (read every CI failure since the
+  previous release; fix a rerun-passed test before the preparation PR), CONTRIBUTING.md (the `tokscale-core` pin is read
+  with `git submodule status`, and the window check), and the v0.3.18 record below, which now says the public build was
+  installed to `/Applications` (its pinned sentence moved with it; `docs/HANDOFF.md` said the same stale thing).
+
 ## 2026-12-17 v0.3.18 public artifact verified
 
 The independent tagged Release run `49946685590` (push of tag `v0.3.18`)
@@ -48,9 +75,11 @@ Main CI at G: run `49934369817` failed on attempt 1 in one test, `RefreshCoordin
 asserted Claude at once, while the coordinator records failures one provider at a time; the app code had not changed
 since v0.3.17. Attempt 2 passed. The test now polls until both providers hold (a test-only change after this release).
 
-Not installed: the public v0.3.18 build has NOT been installed. `/Applications/Needlbar.app` still holds the
-local build of `78c35f2`, which reports 0.3.17 build 20, so nothing seen on the installed build is a
-check of the public artifact.
+Installed: the public v0.3.18 build was installed to `/Applications` on 2026-12-16 US Eastern
+(2026-12-17T01:55Z). The staged CDHashes equalled the public ones above, the host and widget processes
+mapped the installed executables, one plug-in registered, and the startup `quotaRefresh` completed with
+success. The backup is `needlbar-runtime/backups/pre-v0318-78c35f2.wlkNs5`. The maintainer saw the widget
+with the last-known Claude reading dimmed, "Last known" with its time, the Critical mark kept and Fable dimmed.
 
 Still open: the hand checks listed in the preparation entry below; Anthropic's answer to the
 2026-11-25 inquiry; native macOS 14 acceptance; the Codex move off `auth.json`.
