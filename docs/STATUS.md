@@ -1,8 +1,28 @@
 # Needlbar Development Status
 
-## 2026-12-17 The menu bar item has no tooltip (branch `claude/no-menu-bar-tooltip`)
+## 2026-12-17 v0.3.19 release preparation (not released)
 
-Not released. The status item's button never gets a `toolTip`.
+- **Version.** 0.3.19 build 22 in both Info.plist files, because build 21 is public.
+  `.github/workflows/release.yml` selects `docs/releases/v0.3.19.md`.
+- **Scope.** Two app fixes merged since v0.3.18: the menu bar item has no tooltip (PR #116) and the public-IP lookup
+  waits 60 seconds after a failure and no longer delays readings (PR #115). PRs #109 to #114 changed only
+  documentation, images, release tooling, tests or the install script, not the app.
+- **Installed check.** A local Developer ID build of `68a757a` has been in `/Applications` since 2026-12-17: signature
+  and CDHash checked, host and widget running the installed files, one widget plug-in, and a startup quota check that
+  completed with success. The stray tooltip was not reproduced before or after, so the fix is checked by its test
+  (no `toolTip` assignment), not by hand.
+- **CI failures since v0.3.18.** Main run 50093634598 (`3ceb6e3`, PR #113) failed in `window-watch-tests.sh` with
+  "SIGTERM: the stray script never started its sleep": the test signalled the runner before the background script had
+  written its pid. This change makes the test wait for that pid, and the stray-process run wait for it before exiting.
+  Runs 49953271766 and 49966571431 failed on their branches before merge (a v0.3.18 record sentence, and the
+  window check while it was being written) and were fixed there. No run was rerun.
+- **Still open:** the same hand checks as v0.3.18 (VoiceOver, Increase Contrast, always-visible scroll bars, drops from
+  other apps, the dashboard in light mode, macOS 14 and 15 by hand).
+- Nothing was tagged or released by this change.
+
+## 2026-12-17 The menu bar item has no tooltip (merged, PR #116)
+
+Prepared for v0.3.19. The status item's button never gets a `toolTip`.
 
 - **What was seen.** On 2026-12-17, in v0.3.18, a tooltip ("Claude 92%, last known, checked 11:06 AM / Not shown:
   Disk, Codex") appeared over another app, away from the menu bar.
@@ -24,9 +44,9 @@ Not released. The status item's button never gets a `toolTip`.
   still in the accessibility label. Hover-help tests were deleted; the spoken-text, dimming and fitting
   assertions stay, and the hidden-module list is asserted through the layout's `moduleIDs`.
 
-## 2026-12-17 Public-IP lookup waits after a failure and no longer delays readings (branch `claude/exciting-allen-841a2c`)
+## 2026-12-17 Public-IP lookup waits after a failure and no longer delays readings (merged, PR #115)
 
-Not released or installed. Only `SystemMetricsService` changed; showing the public IP stays off by default.
+Prepared for v0.3.19. Only `SystemMetricsService` changed; showing the public IP stays off by default.
 
 - **Problem.** Only successful lookups were cached, so after a failure every one-second refresh asked
   `api64.ipify.org` again, and every reading waited for the answer, up to the two-second timeout.
@@ -41,7 +61,7 @@ Not released or installed. Only `SystemMetricsService` changed; showing the publ
 - **Known effect.** If a lookup fails right after the Mac wakes, before the network is back, the address
   stays blank for about a minute.
 
-## 2026-12-17 README shortened, details moved to docs (branch `claude/shorter-readme`)
+## 2026-12-17 README shortened, details moved to docs (merged, PR #113)
 
 No product code changed. `README.md` went from 735 to about 160 lines and describes only the current release.
 
@@ -91,7 +111,7 @@ chain of rewritten copies of the same checks. It is replaced by:
 - **Size.** `notarize-app-tests.sh` went from 5,400 to 1,167 lines; `make notarize-test` plus
   `make release-contract-test` take about 9 s together (the old script alone took 25 to 43 s).
 
-## 2026-12-17 Steering documents trimmed, local install script (branch `claude/handoff-and-install`)
+## 2026-12-17 Steering documents trimmed, local install script (merged, PR #111)
 
 No product code changed.
 
