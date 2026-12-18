@@ -1,6 +1,51 @@
 # Needlbar Development Status
 
-## 2026-12-17 v0.3.19 release preparation (not released)
+## 2026-12-18 v0.3.19 public artifact verified
+
+The independent tagged Release run `50253008525` (push of tag `v0.3.19`) completed with both validate and publish
+SUCCESS at frozen release G `f5e3ef199445c487ea829eb5ac04b26ef97c0282`, the PR #117 merge commit. Tagless run
+`50249290089` previously completed validation SUCCESS with publish SKIPPED at the same G. Tag `v0.3.19` was created
+at G and must never be retargeted. Its tag object is `79b0f24c8bd1d8395e03cc6f700f8a066607e410`. Both runs succeeded
+on attempt 1. Main CI run `50190124163` at G passed on attempt 1.
+The tagless run's ZIP (SHA-256 `e85f3f0760c8453057f7e5f6082d2771d8e9dc0c3d6c9656b9eb56aca1ebd7c4`) is not the public asset: its host CDHash
+is `ca4da182de69fab44bd0398fe4f9b7a55ed34059`, which differs from the public host's below, while the widget CDHash
+is the same.
+
+Public release: https://github.com/taejunoh/needlbar/releases/tag/v0.3.19
+Release ID: `487593885`; published `2026-12-18T08:31:10Z`.
+The release has exactly two assets. Public ZIP asset ID: `900130502`; checksum sidecar asset ID: `900130493`.
+Public ZIP (9989429 bytes) SHA-256:
+`e0bac326ce2fb62e2f128cf2795a46d02a71123f427e31cda43ff45fad1747b4`.
+Public checksum sidecar (91 bytes) SHA-256:
+`d7d5295dcb9cbb2e66bf7a55e29c12ceb8ef2d6d0f4fadd41b9e3e2ad74441b0`.
+
+A fresh download of the public ZIP and its checksum sidecar passed the checksum check, and both file hashes and sizes
+match the GitHub asset digests. The release body equals `docs/releases/v0.3.19.md` at G. `verify-bundle.sh` passed on
+the extracted bundle: host and widget report 0.3.19 / 22, team `3BMF4LM6TM`, strict deep Developer ID signature,
+stapled ticket and Gatekeeper acceptance. Code directory hashes of the public bundle: host
+`526364333a87a8dfb3643f5fa1b37aa22b7a41c1`, widget `7825426b0046f366ecd663c28eb1229a952d5b0c`. The app-bundle smoke
+ran against the public bundle in an isolated temporary root and passed. Public verification does not establish native
+macOS 14, overnight/reset, authentication renewal or sustained unattended recovery acceptance.
+
+v0.3.19 ships two fixes over v0.3.18: the menu bar item has no tooltip (PR #116) and the public-IP lookup waits
+60 seconds after a failure and no longer delays readings (PR #115), prepared in PR #117. Quota reading, the timing of
+Claude checks and stored data did not change.
+
+Homebrew: `taejunoh/homebrew-tap` commit `20d7ceffc86ccfd92026057d8ea19d21aaaea8f0` ("needlbar 0.3.19") updates the
+Cask to the measured public ZIP SHA-256 above. `cask-edit.py`, `ruby -c`, `brew style`, strict online
+`brew audit --cask` and `brew fetch --cask --force` passed, and the fetched cache file's SHA-256 matched. The Cask was
+not installed.
+
+Installed: the public v0.3.19 build was installed to `/Applications` on 2026-12-18 at 14:11Z with
+`scripts/install-local.sh`. The new CDHashes equalled the public ones above, the host mapped the installed executable,
+the widget process started from the installed plug-in, one plug-in registered, and the startup `quotaRefresh`
+completed with success at 14:12:01Z. The backup is `needlbar-runtime/backups/pre-v0.3.19.abpImx` (a local build of
+`68a757a`, the same app code, showing v0.3.18).
+
+Still open: the hand checks listed in the preparation entry below; whether the stray menu bar tooltip stays away in
+daily use; Anthropic's answer to the 2026-11-25 inquiry; native macOS 14 acceptance; the Codex move off `auth.json`.
+
+## 2026-12-17 v0.3.19 release preparation (released 2026-12-18 as v0.3.19)
 
 - **Version.** 0.3.19 build 22 in both Info.plist files, because build 21 is public.
   `.github/workflows/release.yml` selects `docs/releases/v0.3.19.md`.
@@ -22,7 +67,7 @@
 
 ## 2026-12-17 The menu bar item has no tooltip (merged, PR #116)
 
-Prepared for v0.3.19. The status item's button never gets a `toolTip`.
+Released in v0.3.19. The status item's button never gets a `toolTip`.
 
 - **What was seen.** On 2026-12-17, in v0.3.18, a tooltip ("Claude 92%, last known, checked 11:06 AM / Not shown:
   Disk, Codex") appeared over another app, away from the menu bar.
@@ -46,7 +91,7 @@ Prepared for v0.3.19. The status item's button never gets a `toolTip`.
 
 ## 2026-12-17 Public-IP lookup waits after a failure and no longer delays readings (merged, PR #115)
 
-Prepared for v0.3.19. Only `SystemMetricsService` changed; showing the public IP stays off by default.
+Released in v0.3.19. Only `SystemMetricsService` changed; showing the public IP stays off by default.
 
 - **Problem.** Only successful lookups were cached, so after a failure every one-second refresh asked
   `api64.ipify.org` again, and every reading waited for the answer, up to the two-second timeout.

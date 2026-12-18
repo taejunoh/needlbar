@@ -2,23 +2,6 @@
   "schema": 1,
   "releases": [
     {
-      "version": "0.3.17",
-      "build": "20",
-      "commit": "ada4d61283a107b75d0318fe5bd421212a8cc90e",
-      "tag_object": "a6d22eceb4081083c6f61e9a5bcca571cc3d0d08",
-      "tagless_run": "49533901350",
-      "tagged_run": "49536683425",
-      "release_id": "483188062",
-      "published_at": "2026-12-15T12:25:35Z",
-      "zip_asset_id": "885004700",
-      "sha_asset_id": "885004696",
-      "zip_bytes": "9833435",
-      "sidecar_bytes": "91",
-      "zip_sha256": "8599da5fe431b02d583ddfc4f9f7bf97b803d6284842d0b14962c5e25e4e5d0a",
-      "sidecar_sha256": "34211a4ce00c8f2a2c57f09ac48ca94a415f0661298c7fc1ed46d5a4815524c3",
-      "cask_commit": "27b2a31"
-    },
-    {
       "version": "0.3.18",
       "build": "21",
       "commit": "6a36b5704add7737583c52d41b00a29eef323bc5",
@@ -38,6 +21,27 @@
       "host_cdhash": "7823af09e27078aafd0005d67d708966bedb26c5",
       "widget_cdhash": "f51918d79945f7b1ef1c29cea6cbe80b3da9eeb3",
       "cask_commit": "90e612ece962b98365c6906bcc7180537ea8d58b"
+    },
+    {
+      "version": "0.3.19",
+      "build": "22",
+      "commit": "f5e3ef199445c487ea829eb5ac04b26ef97c0282",
+      "tag_object": "79b0f24c8bd1d8395e03cc6f700f8a066607e410",
+      "tagless_run": "50249290089",
+      "tagged_run": "50253008525",
+      "ci_run": "50190124163",
+      "release_id": "487593885",
+      "published_at": "2026-12-18T08:31:10Z",
+      "zip_asset_id": "900130502",
+      "sha_asset_id": "900130493",
+      "zip_bytes": "9989429",
+      "sidecar_bytes": "91",
+      "zip_sha256": "e0bac326ce2fb62e2f128cf2795a46d02a71123f427e31cda43ff45fad1747b4",
+      "sidecar_sha256": "d7d5295dcb9cbb2e66bf7a55e29c12ceb8ef2d6d0f4fadd41b9e3e2ad74441b0",
+      "tagless_zip_sha256": "e85f3f0760c8453057f7e5f6082d2771d8e9dc0c3d6c9656b9eb56aca1ebd7c4",
+      "host_cdhash": "526364333a87a8dfb3643f5fa1b37aa22b7a41c1",
+      "widget_cdhash": "7825426b0046f366ecd663c28eb1229a952d5b0c",
+      "cask_commit": "20d7ceffc86ccfd92026057d8ea19d21aaaea8f0"
     }
   ]
 }

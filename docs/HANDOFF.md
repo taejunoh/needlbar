@@ -1,17 +1,14 @@
 # Claude continuation handoff
 
-Checkpoint: 2026-12-17, after v0.3.18. This file holds what a new session cannot find by looking.
+Checkpoint: 2026-12-18, after v0.3.19. This file holds what a new session cannot find by looking.
 History is in `docs/STATUS.md`, the specs, `docs/releases/` and `docs/providers/`, not here.
 
 ## Current state
 
-- **Public release:** v0.3.18 (build 21), macOS 14+ on Apple Silicon, published 2026-12-17. Its record
-  (run IDs, digests, CDHashes, the install) is the 2026-12-17 entry of `docs/STATUS.md`; the upgrader
-  notes are `docs/releases/v0.3.18.md`. A record says what was true then, not what is installed or
+- **Public release:** v0.3.19 (build 22), macOS 14+ on Apple Silicon, published 2026-12-18. Its record
+  (run IDs, digests, CDHashes, the install) is the 2026-12-18 entry of `docs/STATUS.md`; the upgrader
+  notes are `docs/releases/v0.3.19.md`. A record says what was true then, not what is installed or
   running now. To release again, follow `docs/RELEASING.md`.
-- **In preparation (2026-12-17):** v0.3.19 build 22 is prepared and not released. It carries the menu bar
-  tooltip removal (PR #116) and the public-IP wait (PR #115); see the 2026-12-17 v0.3.19 entry of `docs/STATUS.md`.
-  Next step: `docs/RELEASING.md`, step 2, once the preparation PR is merged.
 - **Primary checkout:** the directory that holds the repository's `.git` (`git rev-parse
   --git-common-dir`). Leave it alone: other sessions and the maintainer use it, it is far behind
   `origin/main`, and it carries local changes (a modified `vendor/tokscale-core` pointer, untracked
