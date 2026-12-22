@@ -89,6 +89,54 @@ struct DashboardActionButtonStyle: ButtonStyle {
     }
 }
 
+/// "› Title": an arrow and a caption that open more lines below. The arrow, the gap and the
+/// caption are one button, 24 pt tall over a 16 pt line.
+struct DashboardDisclosure: View {
+    let title: String
+    var hint: String?
+    let isExpanded: Bool
+    let setExpanded: (Bool) -> Void
+
+    var body: some View {
+        DisclosureGroup(
+            isExpanded: Binding(
+                get: { isExpanded },
+                // A closure, not the property itself: Swift 6.0 (Xcode 16.2) crashes compiling that.
+                set: { setExpanded($0) }
+            )
+        ) {
+            EmptyView()
+        } label: {
+            if let hint { Text(title).accessibilityHint(hint) } else { Text(title) }
+        }
+        .disclosureGroupStyle(DashboardDisclosureStyle())
+        .font(DesignStyle.label)
+        .fixedSize()
+        .frame(height: 16)
+    }
+}
+
+/// Draws the arrow in the caption's grey. The system's own arrow takes no colour and is nearly
+/// invisible in light mode (1.8:1 on white). A style, so VoiceOver still finds a disclosure triangle.
+private struct DashboardDisclosureStyle: DisclosureGroupStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isExpanded.toggle() } label: {
+            HStack(spacing: DesignTokens.Spacing.small) {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 8, weight: .bold))
+                    .rotationEffect(.degrees(configuration.isExpanded ? 90 : 0))
+                    .frame(width: 8)
+                    .accessibilityHidden(true)
+                configuration.label
+            }
+            .foregroundStyle(.secondary)
+            .frame(height: DesignTokens.Size.minimumClickTargetHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 /// The footer's text buttons: a 24 pt tall target with a rounded hover and pressed background.
 struct DashboardFooterButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -345,31 +393,12 @@ struct AIActionLine: View {
         return progressTitle ?? SystemDashboardPopoverView.accessibilityActionTitle(for: action)
     }
 
-    /// "› Quota details". The triangle opens it, and so does a 24 pt tall area over the triangle,
-    /// the gap and the label, while the row stays 16 high. The hint belongs to the disclosure alone.
+    /// "› Quota details". The hint belongs to the disclosure alone.
     private var disclosure: some View {
-        DisclosureGroup(
-            isExpanded: Binding(
-                get: { isExpanded },
-                // A closure, not the method itself: Swift 6.0 (Xcode 16.2) crashes compiling that.
-                set: { setExpanded($0) }
-            )
-        ) {
-            EmptyView()
-        } label: {
-            Text("Quota details")
-                .foregroundStyle(.secondary)
-                .accessibilityHint("Shows when quota was checked, when it resets, and more actions.")
-        }
-        .fixedSize()
-        // The disclosure row is taller than the 16 pt action line; its label is centred in it.
-        .frame(height: 16)
-        .overlay {
-            Color.clear
-                .frame(height: DesignTokens.Size.minimumClickTargetHeight)
-                .contentShape(Rectangle())
-                .onTapGesture { setExpanded(!isExpanded) }
-        }
+        DashboardDisclosure(
+            title: "Quota details",
+            hint: "Shows when quota was checked, when it resets, and more actions.",
+            isExpanded: isExpanded, setExpanded: setExpanded)
     }
 }
 
