@@ -14,7 +14,8 @@ input they miss.
 ```bash
 REPO=taejunoh/needlbar; VERSION=X.Y.Z; BUILD=N          # the release, and its CFBundleVersion
 TAG="v$VERSION"; PREV_VERSION=A.B.C; PREV_TAG="v$PREV_VERSION"   # the previous public release
-WORK=$(mktemp -d "${TMPDIR:-/tmp}/release-$VERSION.XXXXXX")   # evidence and downloads; no credentials
+PARENT=$(dirname "$(cd "$(git rev-parse --git-common-dir)/.." && pwd)")   # the folder holding the primary checkout
+WORK="$PARENT/needlbar-runtime/release-$VERSION"; mkdir "$WORK"   # evidence and downloads; no credentials
 EVID="$WORK/evidence.env"; TOOLS="$PWD/scripts/release"       # run from a worktree of origin/main
 LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 printf 'VERSION=%s\nBUILD=%s\n' "$VERSION" "$BUILD" >> "$EVID"
@@ -25,7 +26,12 @@ from it and `record.rb` writes `docs/releases/public-releases.json` from it. `re
 `BUILD`, `G`, `TAGLESS_RUN`, `TAGGED_RUN`, `RELEASE_ID`, `PUBLISHED_AT`, `ZIP_ASSET_ID`, `SHA_ASSET_ID`,
 `ZIP_BYTES`, `SIDECAR_BYTES`, `ZIP_DIGEST`, `SIDECAR_DIGEST`, `ZIP_SHA`, `SIDECAR_SHA` and `CASK_COMMIT`, and
 takes `TAG_OBJECT`, `CI_RUN`, `TAGLESS_ZIP_SHA`, `CDHASH_HOST` and `CDHASH_WIDGET` when they exist.
-Do release work in a new worktree from `origin/main`, never in the primary checkout.
+`$WORK` sits beside the backups, so the evidence outlives a reboot and has the same path inside and
+outside a sandbox; `mkdir` fails if a run for this version already left one (read it before reusing it).
+Do release work in a new worktree from `origin/main`, never in the primary checkout. Give
+`git worktree add` an absolute path: a relative one is resolved against `git -C`'s directory and can land
+inside the primary checkout:
+`git worktree add -b "claude/release-$VERSION" "$PARENT/needlbar-release-$VERSION" origin/main`.
 
 ## 0. Preconditions
 
@@ -40,6 +46,10 @@ Do release work in a new worktree from `origin/main`, never in the primary check
     --json databaseId,headSha,headBranch,attempt,conclusion,displayTitle \
     --jq '.[] | select(.attempt > 1 or .conclusion == "failure") | "\(.databaseId) \(.headSha[0:7]) \(.headBranch) attempt \(.attempt) \(.conclusion) \(.displayTitle)"'
   ```
+
+  For each listed run, the lines before its first error usually name the cause (a test's own message
+  comes a few lines above `make: *** ... Error`):
+  `gh run view <databaseId> --repo "$REPO" --log-failed | cut -f3- | grep -m1 -B12 '##\[error\]'`.
 
 - `git status --porcelain` is clean in the worktree and `make clean-dist` leaves no `dist/`.
 
@@ -118,8 +128,9 @@ mkdir "$WORK/public" && gh release download "$TAG" --repo "$REPO" -D "$WORK/publ
 ```
 
 Compare the measured SHA-256 and byte size of both files with `ZIP_DIGEST`, `SIDECAR_DIGEST` and
-`ZIP_BYTES`; save `ZIP_SHA` and `SIDECAR_SHA` to `$EVID` (`echo "ZIP_SHA=$(shasum -a 256 "$WORK/public/Needlbar-macos-arm64.zip" | cut -d' ' -f1)" >> "$EVID"`, and the same for `SIDECAR_SHA` with the `.sha256` file). Diff `docs/releases/v$VERSION.md` at G
-against `gh release view "$TAG" --repo "$REPO" --json body --jq .body`. Extract the ZIP into a
+`ZIP_BYTES`; save `ZIP_SHA` and `SIDECAR_SHA` to `$EVID` (`echo "ZIP_SHA=$(shasum -a 256 "$WORK/public/Needlbar-macos-arm64.zip" | cut -d' ' -f1)" >> "$EVID"`, and the same for `SIDECAR_SHA` with the `.sha256` file). Compare the body with
+`diff -B <(git show "$G:docs/releases/v$VERSION.md") <(gh release view "$TAG" --repo "$REPO" --json body --jq .body)`;
+no output means they match (`-B` ignores the blank line `gh` adds at the end). Extract the ZIP into a
 scratch root, run verify-bundle on it (save its `CDHASH_` lines to `$WORK/public-cdhash.txt` and append its
 `CDHASH_HOST=` and `CDHASH_WIDGET=` lines to `$EVID`), run
 that root's `scripts/smoke-app.sh`, then `"$LSREG" -u` the extracted app and delete the root. The
@@ -237,6 +248,9 @@ log gate uses `ruby "$TOOLS/g1-summary.rb" --capture-start ISO8601 file.ndjson..
 
 ## Gotchas
 
+- Inside Claude Code's sandbox, `gh` fails TLS verification (`OSStatus -26276`), `$TMPDIR` is a different
+  folder than outside it, and Launch Services, other processes and `/Applications` are out of reach. Run the
+  `gh`, `brew`, `lsregister`, `pluginkit` and `install-local.sh` steps outside the sandbox.
 - The release job timeout is 90 minutes (`release.yml`) because notarytool can wait 25 minutes or more.
 - `gh api .../contents/...` can return a cached cask after a push: add `?ref=main`.
 - `git show <rev>:path > file` drops the exec bit: `chmod +x`, or use `git checkout <rev> -- path`.
