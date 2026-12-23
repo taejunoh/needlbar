@@ -1,8 +1,24 @@
 # Needlbar Development Status
 
-## 2026-12-22 Disclosure arrows readable in light mode (branch `claude/disclosure-arrow`)
+## 2026-12-23 v0.3.20 release preparation (not released)
 
-Not released.
+- **Version.** 0.3.20 build 23 in both Info.plist files, because build 22 is public.
+  `.github/workflows/release.yml` selects `docs/releases/v0.3.20.md`.
+- **Scope.** One app fix merged since v0.3.19: the disclosure arrows are readable in light mode (PR #120). PRs #118
+  and #119 changed only documentation.
+- **Installed check.** A local Developer ID build of `67d8c89` has been in `/Applications` since 2026-12-22: signature
+  and CDHash checked, host and widget running the installed files, one widget plug-in, and a startup quota check that
+  completed with success. The maintainer looked at the arrows in it and found them right.
+- **CI failures since v0.3.19.** None, and no run was rerun.
+- **Hand checks.** On 2026-12-22 the maintainer decided that VoiceOver and macOS 14 and 15 need no check by hand; they
+  stay listed as unverified in the release notes. Drops from other apps are still unchecked.
+- **README pictures.** The light dashboard picture still shows the old arrow, as public v0.3.19 does. Replace the
+  dashboard pictures in the public-record PR.
+- Nothing was tagged or released by this change.
+
+## 2026-12-22 Disclosure arrows readable in light mode (merged, PR #120)
+
+Prepared for v0.3.20.
 
 - **Fault.** The arrow beside "Quota details" and "Additional addresses" was 1.8:1 on white in light mode. It is
   the system's, and ignores `foregroundStyle` and `tint`.
@@ -13,7 +29,7 @@ Not released.
   and with always-visible scroll bars, found no clipping or overlap. Not covered by it: the real window's material and
   shadow, a drawn scroll bar, and Settings with Increase Contrast.
 - **Tests.** `DashboardDisclosureTests` compares the drawn strength of arrow and caption in light and dark, open and
-  closed, and presses the triangle. Not checked by hand on an installed build.
+  closed, and presses the triangle. The maintainer confirmed the arrows by eye on an installed build of `67d8c89`.
 
 ## 2026-12-18 v0.3.19 public artifact verified
 
