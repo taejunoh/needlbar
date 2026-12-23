@@ -6,7 +6,7 @@ History is in `docs/STATUS.md`, the specs, `docs/releases/` and `docs/providers/
 ## Current state
 
 - **Public release:** v0.3.20 (build 23), macOS 14+ on Apple Silicon, published 2026-12-23. Its record
-  (run IDs, digests, CDHashes) is the 2026-12-23 entry of `docs/STATUS.md`; the upgrader
+  (run IDs, digests, CDHashes, the install) is the 2026-12-23 entry of `docs/STATUS.md`; the upgrader
   notes are `docs/releases/v0.3.20.md`. A record says what was true then, not what is installed or
   running now. To release again, follow `docs/RELEASING.md`.
 - **Primary checkout:** the directory that holds the repository's `.git` (`git rev-parse

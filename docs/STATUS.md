@@ -36,8 +36,11 @@ Cask to the measured public ZIP SHA-256 above. `cask-edit.py`, `ruby -c`, `brew 
 `brew audit --cask` and `brew fetch --cask --force` passed, and the fetched cache file's SHA-256 matched. The Cask was
 not installed.
 
-Not installed: `/Applications` still held the local build of `67d8c89` from 2026-12-22 when this was written. It has the
-same app code and shows v0.3.19.
+Installed: the public v0.3.20 build was installed to `/Applications` on 2026-12-23 at 20:30Z with
+`scripts/install-local.sh`. The new CDHashes equalled the public ones above, the host and widget processes mapped the
+installed executables, one plug-in registered, and the startup `quotaRefresh` completed with success at 20:30:30Z. The
+backup is `needlbar-runtime/backups/pre-v0.3.20.6Y3dvc` (a local build of `67d8c89`, the same app code, showing
+v0.3.19).
 
 ## 2026-12-23 v0.3.20 release preparation
 
