@@ -9,6 +9,9 @@ History is in `docs/STATUS.md`, the specs, `docs/releases/` and `docs/providers/
   (run IDs, digests, CDHashes, the install) is the 2026-12-18 entry of `docs/STATUS.md`; the upgrader
   notes are `docs/releases/v0.3.19.md`. A record says what was true then, not what is installed or
   running now. To release again, follow `docs/RELEASING.md`.
+- **In preparation (2026-12-23):** v0.3.20 build 23 is prepared and not released. It carries the disclosure arrow fix
+  (PR #120); see the 2026-12-23 v0.3.20 entry of `docs/STATUS.md`. Next step: `docs/RELEASING.md`, step 2, once the
+  preparation PR is merged.
 - **Primary checkout:** the directory that holds the repository's `.git` (`git rev-parse
   --git-common-dir`). Leave it alone: other sessions and the maintainer use it, it is far behind
   `origin/main`, and it carries local changes (a modified `vendor/tokscale-core` pointer, untracked
@@ -63,8 +66,8 @@ Retired; do not bring these back:
   (`crates/needlbar-quota/src/providers/codex.rs`). The planned change, the Codex app-server only, is in
   the backlog of `docs/superpowers/plans/2026-11-25-v0.3.15-roadmap.md`. The README's "reads no
   credentials" claim is limited to Claude until then.
-- **Hand checks** the agent cannot do: the "Still open" list of the 2026-12-16 "v0.3.18 release
-  preparation" entry in STATUS (physical drags, macOS 14 and 15, VoiceOver, Increase Contrast, light mode).
+- **Hand checks.** Drops from other apps on the Settings lists are unchecked. On 2026-12-22 the maintainer decided that
+  VoiceOver and macOS 14 and 15 need no check by hand; public docs keep calling them unverified.
 - **Native macOS 14 acceptance** needs a provisioned guest with a logged-in GUI user, the Developer ID
   acceptance build and no network, plus GUI interaction for the widget and notifications. See
   `docs/superpowers/specs/2026-09-01-needlbar-v0.2.1-native-acceptance-driver-design.md` and
