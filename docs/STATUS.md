@@ -1,6 +1,48 @@
 # Needlbar Development Status
 
-## 2026-12-23 v0.3.20 release preparation (not released)
+## 2026-12-23 v0.3.20 public artifact verified
+
+The independent tagged Release run `51423995842` (push of tag `v0.3.20`) completed with both validate and publish
+SUCCESS at frozen release G `a42e374e4d257cc371ae88ffdca4b73a796f27b9`, the PR #121 merge commit. Tagless run
+`51396651050` previously completed validation SUCCESS with publish SKIPPED at the same G. Tag `v0.3.20` was created
+at G and must never be retargeted. Its tag object is `5c2cedb01e2f2551cacf2228a8d2e537092d0b82`. Both runs succeeded
+on attempt 1. Main CI run `51396630421` at G passed on attempt 1.
+The tagless run's ZIP (SHA-256 `a42d2f9442eb1eaf13ed8d732a5e66d2415b11a2bbc4b861db6d355d465026d4`) is not the public asset: its host CDHash
+is `515260cb5167472a6dd4407f79ee30cead02f453`, which differs from the public host's below, while the widget CDHash
+is the same.
+
+Public release: https://github.com/taejunoh/needlbar/releases/tag/v0.3.20
+Release ID: `495177336`; published `2026-12-23T20:17:53Z`.
+The release has exactly two assets. Public ZIP asset ID: `930230182`; checksum sidecar asset ID: `930230180`.
+Public ZIP (9988880 bytes) SHA-256:
+`4f65dc5575b14bfc5bc3b88b759786f0ba0b7756d57a65f849e23aa5da702bf1`.
+Public checksum sidecar (91 bytes) SHA-256:
+`06e23933f32675a4363b7d067ecb3e6b6917a7e21383dd636de242d0c0a965ba`.
+
+A fresh download of the public ZIP and its checksum sidecar passed the checksum check, and both file hashes and sizes
+match the GitHub asset digests. The release body equals `docs/releases/v0.3.20.md` at G. `verify-bundle.sh` passed on
+the extracted bundle: host and widget report 0.3.20 / 23, team `3BMF4LM6TM`, strict deep Developer ID signature,
+stapled ticket and Gatekeeper acceptance. Code directory hashes of the public bundle: host
+`bd974a5a258f8dba123a856e961695b889ecebe4`, widget `88130aab8005b1b41b1583d47bd9dbb16966660c`. The app-bundle smoke
+ran against the public bundle in an isolated temporary root and passed. Public verification does not establish native
+macOS 14, overnight/reset, authentication renewal or sustained unattended recovery acceptance.
+
+v0.3.20 ships one fix over v0.3.19: the disclosure arrows in the dashboard are readable in light mode (PR #120),
+prepared in PR #121. Quota reading, the timing of Claude checks and stored data did not change. The README's dashboard
+pictures, light and dark, were rendered again with the new arrow; nothing else in them changed.
+
+Homebrew: `taejunoh/homebrew-tap` commit `f836664a579f4ebd6b8c861efde7fc6976ebbaa2` ("needlbar 0.3.20") updates the
+Cask to the measured public ZIP SHA-256 above. `cask-edit.py`, `ruby -c`, `brew style`, strict online
+`brew audit --cask` and `brew fetch --cask --force` passed, and the fetched cache file's SHA-256 matched. The Cask was
+not installed.
+
+Installed: the public v0.3.20 build was installed to `/Applications` on 2026-12-23 at 20:30Z with
+`scripts/install-local.sh`. The new CDHashes equalled the public ones above, the host and widget processes mapped the
+installed executables, one plug-in registered, and the startup `quotaRefresh` completed with success at 20:30:30Z. The
+backup is `needlbar-runtime/backups/pre-v0.3.20.6Y3dvc` (a local build of `67d8c89`, the same app code, showing
+v0.3.19).
+
+## 2026-12-23 v0.3.20 release preparation
 
 - **Version.** 0.3.20 build 23 in both Info.plist files, because build 22 is public.
   `.github/workflows/release.yml` selects `docs/releases/v0.3.20.md`.
@@ -12,13 +54,12 @@
 - **CI failures since v0.3.19.** None, and no run was rerun.
 - **Hand checks.** On 2026-12-22 the maintainer decided that VoiceOver and macOS 14 and 15 need no check by hand; they
   stay listed as unverified in the release notes. Drops from other apps are still unchecked.
-- **README pictures.** The light dashboard picture still shows the old arrow, as public v0.3.19 does. Replace the
-  dashboard pictures in the public-record PR.
-- Nothing was tagged or released by this change.
+- **README pictures.** The dashboard pictures with the new arrow went into the public-record PR.
+- Nothing was tagged or released by this change; the release is the entry above.
 
 ## 2026-12-22 Disclosure arrows readable in light mode (merged, PR #120)
 
-Prepared for v0.3.20.
+Shipped in v0.3.20.
 
 - **Fault.** The arrow beside "Quota details" and "Additional addresses" was 1.8:1 on white in light mode. It is
   the system's, and ignores `foregroundStyle` and `tint`.

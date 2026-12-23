@@ -2,27 +2,6 @@
   "schema": 1,
   "releases": [
     {
-      "version": "0.3.18",
-      "build": "21",
-      "commit": "6a36b5704add7737583c52d41b00a29eef323bc5",
-      "tag_object": "a4bcb4847d85cd7064337951f92b31ded949e623",
-      "tagless_run": "49934372024",
-      "tagged_run": "49946685590",
-      "ci_run": "49934369817",
-      "release_id": "485697271",
-      "published_at": "2026-12-17T01:30:45Z",
-      "zip_asset_id": "893383404",
-      "sha_asset_id": "893383401",
-      "zip_bytes": "9993028",
-      "sidecar_bytes": "91",
-      "zip_sha256": "fabd6baa4bf3369188c2db27b672170694530034980d18d5c4e73b609a4aea94",
-      "sidecar_sha256": "191cfa9f13fe9abbb55bc7885391c86c25adcd37ff400b88159bc9a177135289",
-      "tagless_zip_sha256": "4172748203fd1c630d5bc02aa31af352f732aa29cf8ec2fab3c15b867d43cca7",
-      "host_cdhash": "7823af09e27078aafd0005d67d708966bedb26c5",
-      "widget_cdhash": "f51918d79945f7b1ef1c29cea6cbe80b3da9eeb3",
-      "cask_commit": "90e612ece962b98365c6906bcc7180537ea8d58b"
-    },
-    {
       "version": "0.3.19",
       "build": "22",
       "commit": "f5e3ef199445c487ea829eb5ac04b26ef97c0282",
@@ -42,6 +21,27 @@
       "host_cdhash": "526364333a87a8dfb3643f5fa1b37aa22b7a41c1",
       "widget_cdhash": "7825426b0046f366ecd663c28eb1229a952d5b0c",
       "cask_commit": "20d7ceffc86ccfd92026057d8ea19d21aaaea8f0"
+    },
+    {
+      "version": "0.3.20",
+      "build": "23",
+      "commit": "a42e374e4d257cc371ae88ffdca4b73a796f27b9",
+      "tag_object": "5c2cedb01e2f2551cacf2228a8d2e537092d0b82",
+      "tagless_run": "51396651050",
+      "tagged_run": "51423995842",
+      "ci_run": "51396630421",
+      "release_id": "495177336",
+      "published_at": "2026-12-23T20:17:53Z",
+      "zip_asset_id": "930230182",
+      "sha_asset_id": "930230180",
+      "zip_bytes": "9988880",
+      "sidecar_bytes": "91",
+      "zip_sha256": "4f65dc5575b14bfc5bc3b88b759786f0ba0b7756d57a65f849e23aa5da702bf1",
+      "sidecar_sha256": "06e23933f32675a4363b7d067ecb3e6b6917a7e21383dd636de242d0c0a965ba",
+      "tagless_zip_sha256": "a42d2f9442eb1eaf13ed8d732a5e66d2415b11a2bbc4b861db6d355d465026d4",
+      "host_cdhash": "bd974a5a258f8dba123a856e961695b889ecebe4",
+      "widget_cdhash": "88130aab8005b1b41b1583d47bd9dbb16966660c",
+      "cask_commit": "f836664a579f4ebd6b8c861efde7fc6976ebbaa2"
     }
   ]
 }

@@ -57,7 +57,7 @@ Needlbar reads no Claude credentials, tokens, or browser cookies. It has no acco
 
 ## Install
 
-Needlbar v0.3.19 is publicly available for macOS 14 or later on Apple Silicon. It is Developer ID-signed and notarized.
+Needlbar v0.3.20 is publicly available for macOS 14 or later on Apple Silicon. It is Developer ID-signed and notarized.
 
 ### Homebrew
 
@@ -75,7 +75,7 @@ Uninstalling with Homebrew does not remove Needlbar's settings or other user dat
 
 ### Download the ZIP
 
-1. [Download Needlbar v0.3.19 for Apple Silicon](https://github.com/taejunoh/needlbar/releases/download/v0.3.19/Needlbar-macos-arm64.zip) and its [SHA-256 checksum](https://github.com/taejunoh/needlbar/releases/download/v0.3.19/Needlbar-macos-arm64.zip.sha256).
+1. [Download Needlbar v0.3.20 for Apple Silicon](https://github.com/taejunoh/needlbar/releases/download/v0.3.20/Needlbar-macos-arm64.zip) and its [SHA-256 checksum](https://github.com/taejunoh/needlbar/releases/download/v0.3.20/Needlbar-macos-arm64.zip.sha256).
 2. In the folder with both files, run `shasum -a 256 -c Needlbar-macos-arm64.zip.sha256`.
 3. Open the ZIP, drag `Needlbar.app` into `/Applications`, and launch it from there. It appears in the menu bar. If you open it from somewhere else, Needlbar reminds you to move it.
 
