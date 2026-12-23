@@ -1,5 +1,20 @@
 # Needlbar Development Status
 
+## 2026-12-22 Disclosure arrows readable in light mode (branch `claude/disclosure-arrow`)
+
+Not released.
+
+- **Fault.** The arrow beside "Quota details" and "Additional addresses" was 1.8:1 on white in light mode. It is
+  the system's, and ignores `foregroundStyle` and `tint`.
+- **Fix.** Both lines are now `DashboardDisclosure`, whose `DisclosureGroupStyle` draws the arrow in the caption's
+  grey. VoiceOver still finds an `AXDisclosureTriangle` with its state, hint and press. An
+  `accessibilityRepresentation` was tried first and rejected: its press did nothing.
+- **How it was found.** An offscreen look check of the dashboard on 2026-12-22, in light mode, with Increase Contrast
+  and with always-visible scroll bars, found no clipping or overlap. Not covered by it: the real window's material and
+  shadow, a drawn scroll bar, and Settings with Increase Contrast.
+- **Tests.** `DashboardDisclosureTests` compares the drawn strength of arrow and caption in light and dark, open and
+  closed, and presses the triangle. Not checked by hand on an installed build.
+
 ## 2026-12-18 v0.3.19 public artifact verified
 
 The independent tagged Release run `50253008525` (push of tag `v0.3.19`) completed with both validate and publish

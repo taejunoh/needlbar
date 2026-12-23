@@ -426,31 +426,12 @@ public struct SystemDashboardPopoverView: View {
         .accessibilityValue(value.accessibilityValue)
     }
 
-    /// "› Additional addresses": the triangle opens it, and so does a 24 pt tall area over the
-    /// triangle and the label, while the line stays 16 high. Open, it lists one address per line,
-    /// monospaced and selectable.
+    /// "› Additional addresses". Open, it lists one address per line, monospaced and selectable.
     private var additionalAddresses: some View {
         VStack(alignment: .leading, spacing: 0) {
-            DisclosureGroup(
-                isExpanded: Binding(
-                    get: { layout.additionalAddressesExpanded },
-                    // A closure, not the method itself: Swift 6.0 (Xcode 16.2) crashes compiling that.
-                    set: { setAdditionalAddressesExpanded($0) }
-                )
-            ) {
-                EmptyView()
-            } label: {
-                Text("Additional addresses").foregroundStyle(.secondary)
-            }
-            .font(DesignStyle.label)
-            .fixedSize()
-            .frame(height: SystemRowMetrics.ipLineHeight)
-            .overlay {
-                Color.clear
-                    .frame(height: DesignTokens.Size.minimumClickTargetHeight)
-                    .contentShape(Rectangle())
-                    .onTapGesture { setAdditionalAddressesExpanded(!layout.additionalAddressesExpanded) }
-            }
+            DashboardDisclosure(
+                title: "Additional addresses", isExpanded: layout.additionalAddressesExpanded,
+                setExpanded: { setAdditionalAddressesExpanded($0) })
             .frame(maxWidth: .infinity, alignment: .leading)
             if layout.additionalAddressesExpanded {
                 ForEach(model.presentation.network.additionalLocalAddresses, id: \.self) { address in
